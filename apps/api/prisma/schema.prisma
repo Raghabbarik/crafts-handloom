@@ -1,0 +1,399 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+enum SellerStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum ProductStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum OrderPaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum SellerOrderStatus {
+  PLACED_AND_PAID
+  ACCEPTED
+  PACKED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  ATTEMPT_FAILED
+  RETURNED_TO_SELLER
+  CANCELLED
+}
+
+enum ShipmentStatus {
+  LABEL_CREATED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  ATTEMPT_FAILED
+  RETURNED_TO_SELLER
+}
+
+enum ReturnReason {
+  DAMAGED
+  WRONG_ITEM
+  NOT_AS_DESCRIBED
+  CHANGED_MIND
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PICKED_UP
+  IN_TRANSIT
+  RECEIVED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  ON_HOLD_RETURN_WINDOW
+  ON_HOLD_OPEN_RETURN
+  READY_FOR_PAYOUT
+  PAID
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  mobile       String?  @unique
+  email        String?  @unique
+  role         UserRole @default(BUYER)
+  language     String   @default("en")
+  addressLine  String?
+  city         String?
+  district     String?
+  state        String?  @default("Odisha")
+  pincode      String?
+  isSample     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  seller       Seller?
+  orders       Order[]
+  reviews      Review[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model OtpSession {
+  id         String   @id @default(cuid())
+  identifier String
+  channel    String   // "sms" | "email"
+  otpCode    String
+  roleHint   UserRole @default(BUYER)
+  verified   Boolean  @default(false)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([identifier])
+  @@map("otp_sessions")
+}
+
+model Seller {
+  id                  String       @id @default(cuid())
+  userId              String       @unique
+  shopName            String
+  makerName           String
+  bio                 String?
+  photoUrl            String?
+  village             String
+  district            String
+  state               String       @default("Odisha")
+  pincode             String
+  gstinOrEnrolment    String
+  hasGstRegistration  Boolean      @default(false)
+  bankAccountName     String
+  bankAccountNumber   String       // Stored masked/encrypted in production
+  bankIfsc            String
+  upiId               String?
+  status              SellerStatus @default(PENDING)
+  verifiedBy          String?
+  verifiedAt          DateTime?
+  rejectionReason     String?
+  isSample            Boolean      @default(false)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products            Product[]
+  sellerOrders        SellerOrder[]
+  payouts             Payout[]
+
+  @@map("sellers")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  nameEn      String
+  nameHi      String
+  nameOr      String
+  description String?
+  isSample    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("categories")
+}
+
+model Product {
+  id             String        @id @default(cuid())
+  sellerId       String
+  name           String
+  category       String
+  district       String
+  priceInr       Int
+  stock          Int           @default(1)
+  weightGrams    Int           @default(400)
+  dimensions     String        @default("30x25x5 cm")
+  description    String
+  images         String[]
+  status         ProductStatus @default(PENDING_APPROVAL)
+  rejectionNote  String?
+  isSample       Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  seller         Seller        @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  makingStory    MakingStory?
+  orderItems     OrderItem[]
+  reviews        Review[]
+
+  @@index([category])
+  @@index([district])
+  @@index([status])
+  @@map("products")
+}
+
+model MakingStory {
+  id             String    @id @default(cuid())
+  productId      String    @unique
+  storyCode      String    @unique
+  makerName      String
+  makerPhotoUrl  String?
+  village        String
+  district       String
+  processSummary String
+  daysTaken      Int
+  material       String
+  meaning        String
+  processPhotos  String[]
+  videoUrl       String?
+  makerConsent   Boolean   @default(false)
+  checkedBy      String?
+  checkedOn      DateTime?
+  isSample       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("making_stories")
+}
+
+model Order {
+  id              String             @id @default(cuid())
+  orderNumber     String             @unique
+  buyerId         String
+  recipientName   String
+  recipientMobile String
+  addressLine     String
+  city            String
+  state           String
+  pincode         String
+  subtotalInr     Int
+  deliveryInr     Int
+  totalInr        Int
+  paymentStatus   OrderPaymentStatus @default(PENDING)
+  isSample        Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  buyer           User               @relation(fields: [buyerId], references: [id])
+  sellerOrders    SellerOrder[]
+  payments        Payment[]
+
+  @@map("orders")
+}
+
+model SellerOrder {
+  id             String            @id @default(cuid())
+  orderId        String
+  sellerId       String
+  subOrderNumber String            @unique
+  subtotalInr    Int
+  deliveryInr    Int
+  commissionInr  Int               // 15%
+  tcsInr         Int               // 0.5%
+  amountInr      Int
+  status         SellerOrderStatus @default(PLACED_AND_PAID)
+  acceptBy       DateTime
+  acceptedAt     DateTime?
+  packedAt       DateTime?
+  deliveredAt    DateTime?
+  packingPhoto   String?
+  isSample       Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  order          Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller         Seller            @relation(fields: [sellerId], references: [id])
+  items          OrderItem[]
+  shipment       Shipment?
+  payout         Payout?
+
+  @@index([sellerId, status])
+  @@map("seller_orders")
+}
+
+model OrderItem {
+  id            String          @id @default(cuid())
+  sellerOrderId String
+  productId     String
+  productName   String
+  quantity      Int
+  priceInr      Int
+
+  sellerOrder   SellerOrder     @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+  product       Product         @relation(fields: [productId], references: [id])
+  returns       ReturnRequest[]
+
+  @@map("order_items")
+}
+
+model Payment {
+  id               String             @id @default(cuid())
+  orderId          String
+  gatewayReference String             @unique
+  idempotencyKey   String             @unique
+  method           String             // "TEST_UPI" | "TEST_CARD"
+  amountInr        Int
+  status           OrderPaymentStatus @default(PENDING)
+  rawPayload       Json?
+  isSample         Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+
+  order            Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Shipment {
+  id              String         @id @default(cuid())
+  sellerOrderId   String         @unique
+  courierName     String         @default("KalaSetu Test Courier")
+  trackingNumber  String         @unique
+  shippingLabel   String
+  status          ShipmentStatus @default(LABEL_CREATED)
+  timeline        Json           // Array of { status, note, timestamp }
+  isSample        Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  sellerOrder     SellerOrder    @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+
+  @@map("shipments")
+}
+
+model ReturnRequest {
+  id              String       @id @default(cuid())
+  orderItemId     String
+  reason          ReturnReason
+  buyerNote       String
+  photoUrl        String?
+  sellerComment   String?
+  deliveryPaidBy  String       // "SELLER" | "COURIER" | "BUYER"
+  status          ReturnStatus @default(REQUESTED)
+  refundAmountInr Int          @default(0)
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  refundedAt      DateTime?
+  isSample        Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  orderItem       OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@map("returns")
+}
+
+model Payout {
+  id              String       @id @default(cuid())
+  sellerOrderId   String       @unique
+  sellerId        String
+  grossInr        Int
+  commissionInr   Int          // 15%
+  taxCollectedInr Int          // 0.5% TCS
+  netPayableInr   Int
+  status          PayoutStatus @default(ON_HOLD_RETURN_WINDOW)
+  eligibleAfter   DateTime
+  paidOn          DateTime?
+  bankReference   String?
+  isSample        Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  sellerOrder     SellerOrder  @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+  seller          Seller       @relation(fields: [sellerId], references: [id])
+
+  @@map("payouts")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  buyerId   String
+  rating    Int
+  comment   String
+  isSample  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  buyer     User     @relation(fields: [buyerId], references: [id])
+
+  @@map("reviews")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  actor      User     @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

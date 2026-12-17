@@ -1,0 +1,299 @@
+'use client';
+
+import { ArrowLeft, Search, SlidersHorizontal } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { ProductCard } from '@/components/ProductCard';
+import { useApp } from '@/context/AppContext';
+import { apiFetch } from '@/lib/api';
+import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
+
+const ODISHA_DISTRICTS = ['Bargarh', 'Puri', 'Dhenkanal', 'Koraput', 'Sonepur', 'Cuttack', 'Khordha'];
+
+function ExploreInner() {
+  const { t } = useApp();
+  const searchParams = useSearchParams();
+
+  const [q, setQ] = useState(searchParams.get('q') || '');
+  const [category, setCategory] = useState(searchParams.get('category') || 'all');
+  const [subcategory, setSubcategory] = useState('');
+  const [district, setDistrict] = useState(searchParams.get('district') || 'all');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [visualCats, setVisualCats] = useState<FeaturedCategoryConfig[]>(
+    DEFAULT_SITE_SETTINGS.featuredCategories,
+  );
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    apiFetch('/site-settings')
+      .then((s) => {
+        if (Array.isArray(s?.featuredCategories) && s.featuredCategories.length > 0) {
+          setVisualCats(s.featuredCategories);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    setQ(searchParams.get('q') || '');
+    setCategory(searchParams.get('category') || 'all');
+    setSubcategory('');
+  }, [searchParams]);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (category !== 'all') params.set('category', category);
+    if (district !== 'all') params.set('district', district);
+    if (maxPrice) params.set('maxPrice', maxPrice);
+    if (sort) params.set('sort', sort);
+
+    apiFetch(`/products?${params.toString()}`)
+      .then(setProducts)
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  }, [q, category, district, maxPrice, sort]);
+
+  const activeCategoryObj =
+    visualCats.find(
+      (c) =>
+        c.slug?.toLowerCase() === category?.toLowerCase() ||
+        c.label?.toLowerCase() === category?.toLowerCase(),
+    ) || null;
+  const defaultCatObj =
+    DEFAULT_SITE_SETTINGS.featuredCategories.find(
+      (c) =>
+        c.slug?.toLowerCase() === category?.toLowerCase() ||
+        (activeCategoryObj?.label &&
+          c.label.toLowerCase().includes(activeCategoryObj.label.toLowerCase().split(' ')[0])),
+    ) || null;
+  const activeSubcategories =
+    activeCategoryObj?.subcategories && activeCategoryObj.subcategories.length > 0
+      ? activeCategoryObj.subcategories
+      : defaultCatObj?.subcategories || [];
+
+  const displayedProducts = subcategory
+    ? products.filter(
+        (p) =>
+          p.subcategory === subcategory ||
+          p.name?.toLowerCase().includes(subcategory.replace(/-/g, ' ')) ||
+          p.description?.toLowerCase().includes(subcategory.replace(/-/g, ' ')),
+      )
+    : products;
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-5 space-y-5">
+      <div className="bg-white rounded-2xl border border-[#E7DCCB] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {category !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setCategory('all');
+                setSubcategory('');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] text-xs font-semibold text-[#9C3D24] hover:bg-[#F5EFE0]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> All Crafts
+            </button>
+          )}
+          <div>
+            <h1 className="font-serif-display text-xl font-bold text-[#241610]">
+              {category !== 'all' ? activeCategoryObj?.label || category : 'Explore Odisha Crafts'}
+            </h1>
+            <p className="text-[11px] text-[#6F5E53]">
+              {displayedProducts.length} handcrafted items found
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* LEFT SIDEBAR FILTERS + RIGHT PRODUCTS GRID */}
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <aside className="lg:col-span-3 bg-white rounded-2xl border border-[#DFD1BE] p-4 space-y-5 text-xs lg:sticky lg:top-20">
+          <div className="flex items-center justify-between border-b border-[#F2E8D9] pb-2.5">
+            <span className="font-bold text-sm text-[#241610] inline-flex items-center gap-1.5">
+              <SlidersHorizontal className="w-4 h-4 text-[#9C3D24]" /> Filters
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setQ('');
+                setCategory('all');
+                setSubcategory('');
+                setDistrict('all');
+                setMaxPrice('');
+                setSort('newest');
+              }}
+              className="text-[11px] font-semibold text-[#9C3D24] hover:underline"
+            >
+              Clear All
+            </button>
+          </div>
+
+          {/* Search */}
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#6F5E53]">Search Craft</label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#6B5B50] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t('searchPlaceholder')}
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE] focus:outline-none focus:border-[#A33B20]"
+              />
+            </div>
+          </div>
+
+          {/* Category Select */}
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#6F5E53]">Category</label>
+            <select
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setSubcategory('');
+              }}
+              className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+            >
+              <option value="all">{t('allCategories')}</option>
+              {visualCats.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Subcategories (always shown when a particular category is selected) */}
+          {category !== 'all' && (
+            <div className="space-y-2">
+              <label className="font-semibold text-[#6F5E53]">
+                Subcategories ({activeCategoryObj?.label || category})
+              </label>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setSubcategory('')}
+                  className={`w-full text-left px-3 py-1.5 rounded-lg border transition ${
+                    subcategory === ''
+                      ? 'bg-[#9C3D24] text-white border-[#9C3D24] font-semibold'
+                      : 'bg-[#FAF5EC] border-[#E7DCCB] text-[#241610]'
+                  }`}
+                >
+                  All {activeCategoryObj?.label || 'Items'}
+                </button>
+                {activeSubcategories.length > 0 ? (
+                  activeSubcategories.map((sub) => (
+                    <button
+                      key={sub.slug}
+                      type="button"
+                      onClick={() => setSubcategory(sub.slug)}
+                      className={`w-full text-left px-3 py-1.5 rounded-lg border transition ${
+                        subcategory === sub.slug
+                          ? 'bg-[#9C3D24] text-white border-[#9C3D24] font-semibold'
+                          : 'bg-[#FAF5EC] border-[#E7DCCB] text-[#241610]'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))
+                ) : (
+                  <div className="text-[11px] text-[#6F5E53] px-1">
+                    No subcategories added for this category yet.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Price Filter */}
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#6F5E53]">Price Range</label>
+            <div className="space-y-1">
+              {[
+                ['', 'Any Price'],
+                ['1500', 'Under ₹1,500'],
+                ['2500', 'Under ₹2,500'],
+                ['5000', 'Under ₹5,000'],
+              ].map(([val, lbl]) => (
+                <label key={lbl} className="flex items-center gap-2 cursor-pointer py-0.5">
+                  <input
+                    type="radio"
+                    name="priceFilter"
+                    checked={maxPrice === val}
+                    onChange={() => setMaxPrice(val)}
+                    className="accent-[#9C3D24]"
+                  />
+                  <span>{lbl}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* District Filter */}
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#6F5E53]">Craft District</label>
+            <select
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+            >
+              <option value="all">{t('allDistricts')}</option>
+              {ODISHA_DISTRICTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Sort By */}
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#6F5E53]">Sort By</label>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+            >
+              <option value="newest">Newest First</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </div>
+        </aside>
+
+        <div className="lg:col-span-9">
+          {loading ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-72 rounded-2xl bg-[#F2E8D9] animate-pulse" />
+              ))}
+            </div>
+          ) : displayedProducts.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#DFD1BE] p-10 text-center text-sm text-[#6B5B50]">
+              No crafts matched your filters. Try clearing filters.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+              {displayedProducts.map((p) => (
+                <ProductCard key={p.id} product={p} compact />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense fallback={<div className="max-w-6xl mx-auto p-6">Loading...</div>}>
+      <ExploreInner />
+    </Suspense>
+  );
+}

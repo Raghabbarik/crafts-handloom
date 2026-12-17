@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js / NestJS build outputs
+.next/
+apps/web/.next/
+apps/api/dist/
+out/
+build/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+apps/web/.env.local
+apps/api/.env
+
+# Local runtime data & uploads
+.kalasetu-data/
+apps/web/.kalasetu-data/
+apps/web/public/uploads/
+
+# Vercel & logs
+.vercel/
+*.log
+npm-debug.log*

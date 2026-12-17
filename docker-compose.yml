@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kalasetu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kalasetu
+      POSTGRES_PASSWORD: kalasetu_dev_password
+      POSTGRES_DB: kalasetu
+    ports:
+      - "5432:5432"
+    volumes:
+      - kalasetu_pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: kalasetu-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  kalasetu_pgdata:
