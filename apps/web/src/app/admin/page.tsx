@@ -65,6 +65,11 @@ export default function AdminConsolePage() {
   // Dashboard state
   const [tab, setTab] = useState<AdminTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [sellers, setSellers] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -457,7 +462,13 @@ export default function AdminConsolePage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F5F6F8] text-zinc-900">
+    <div className="min-h-screen flex bg-[#F5F6F8] text-zinc-900 overflow-x-hidden">
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 bg-black/40 z-20 md:hidden"
+        />
+      )}
       {/* COLLAPSIBLE FIXED DARK SIDEBAR */}
       <aside
         className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#121214] text-zinc-300 flex flex-col justify-between transition-all duration-300 ${
@@ -547,7 +558,11 @@ export default function AdminConsolePage() {
       </aside>
 
       {/* MAIN CONTENT */}
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? 'ml-60' : 'ml-[72px]'}`}>
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
+          sidebarOpen ? 'ml-[72px] md:ml-60' : 'ml-[72px]'
+        }`}
+      >
         {/* SECTION HEADER BAR (shown for every section) */}
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-zinc-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -788,26 +803,32 @@ export default function AdminConsolePage() {
                 {siteSettings.heroSlides.map((sl, idx) => (
                   <div key={idx} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 grid sm:grid-cols-2 gap-3 text-xs">
                     <div className="sm:col-span-2 font-bold text-zinc-700">Slide {idx + 1}</div>
-                    <input
-                      value={sl.eyebrow}
-                      onChange={(e) => {
-                        const next = [...siteSettings.heroSlides];
-                        next[idx] = { ...sl, eyebrow: e.target.value };
-                        setSiteSettings({ ...siteSettings, heroSlides: next });
-                      }}
-                      placeholder="Eyebrow"
-                      className="px-3 py-2 rounded-lg border border-zinc-300 bg-white"
-                    />
-                    <input
-                      value={sl.title}
-                      onChange={(e) => {
-                        const next = [...siteSettings.heroSlides];
-                        next[idx] = { ...sl, title: e.target.value };
-                        setSiteSettings({ ...siteSettings, heroSlides: next });
-                      }}
-                      placeholder="Headline"
-                      className="px-3 py-2 rounded-lg border border-zinc-300 bg-white"
-                    />
+                    <div>
+                      <label className="font-semibold text-zinc-700">Eyebrow Text</label>
+                      <input
+                        value={sl.eyebrow}
+                        onChange={(e) => {
+                          const next = [...siteSettings.heroSlides];
+                          next[idx] = { ...sl, eyebrow: e.target.value };
+                          setSiteSettings({ ...siteSettings, heroSlides: next });
+                        }}
+                        placeholder="Eyebrow"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Slide Headline</label>
+                      <input
+                        value={sl.title}
+                        onChange={(e) => {
+                          const next = [...siteSettings.heroSlides];
+                          next[idx] = { ...sl, title: e.target.value };
+                          setSiteSettings({ ...siteSettings, heroSlides: next });
+                        }}
+                        placeholder="Headline"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
                     <div className="sm:col-span-2">
                       <ImageUploader
                         folder="admin"
@@ -820,27 +841,33 @@ export default function AdminConsolePage() {
                         }}
                       />
                     </div>
-                    <input
-                      value={sl.ctaText}
-                      onChange={(e) => {
-                        const next = [...siteSettings.heroSlides];
-                        next[idx] = { ...sl, ctaText: e.target.value };
-                        setSiteSettings({ ...siteSettings, heroSlides: next });
-                      }}
-                      placeholder="Button Text"
-                      className="px-3 py-2 rounded-lg border border-zinc-300 bg-white"
-                    />
-                    <textarea
-                      value={sl.subtitle}
-                      onChange={(e) => {
-                        const next = [...siteSettings.heroSlides];
-                        next[idx] = { ...sl, subtitle: e.target.value };
-                        setSiteSettings({ ...siteSettings, heroSlides: next });
-                      }}
-                      placeholder="Subtitle"
-                      className="sm:col-span-2 px-3 py-2 rounded-lg border border-zinc-300 bg-white"
-                      rows={2}
-                    />
+                    <div>
+                      <label className="font-semibold text-zinc-700">Button Text</label>
+                      <input
+                        value={sl.ctaText}
+                        onChange={(e) => {
+                          const next = [...siteSettings.heroSlides];
+                          next[idx] = { ...sl, ctaText: e.target.value };
+                          setSiteSettings({ ...siteSettings, heroSlides: next });
+                        }}
+                        placeholder="Button Text"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="font-semibold text-zinc-700">Slide Subtitle</label>
+                      <textarea
+                        value={sl.subtitle}
+                        onChange={(e) => {
+                          const next = [...siteSettings.heroSlides];
+                          next[idx] = { ...sl, subtitle: e.target.value };
+                          setSiteSettings({ ...siteSettings, heroSlides: next });
+                        }}
+                        placeholder="Subtitle"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                        rows={2}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1161,29 +1188,38 @@ export default function AdminConsolePage() {
                   <Gift className="w-5 h-5 text-amber-500" /> Send Gift Card to Buyer
                 </h2>
                 <div className="grid sm:grid-cols-3 gap-3 text-xs">
-                  <input
-                    type="email"
-                    value={gcEmail}
-                    onChange={(e) => setGcEmail(e.target.value)}
-                    placeholder="Buyer Email (e.g. buyer@example.com)"
-                    className="px-3.5 py-2.5 rounded-xl border border-zinc-300"
-                    required
-                  />
-                  <input
-                    type="number"
-                    min={50}
-                    value={gcAmount}
-                    onChange={(e) => setGcAmount(Number(e.target.value))}
-                    placeholder="Amount ₹"
-                    className="px-3.5 py-2.5 rounded-xl border border-zinc-300"
-                    required
-                  />
-                  <input
-                    value={gcMessage}
-                    onChange={(e) => setGcMessage(e.target.value)}
-                    placeholder="Personal message"
-                    className="px-3.5 py-2.5 rounded-xl border border-zinc-300"
-                  />
+                  <div>
+                    <label className="font-semibold text-zinc-700">Buyer Email *</label>
+                    <input
+                      type="email"
+                      value={gcEmail}
+                      onChange={(e) => setGcEmail(e.target.value)}
+                      placeholder="buyer@example.com"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Gift Card Amount (₹) *</label>
+                    <input
+                      type="number"
+                      min={50}
+                      value={gcAmount}
+                      onChange={(e) => setGcAmount(Number(e.target.value))}
+                      placeholder="Amount ₹"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Personal Message</label>
+                    <input
+                      value={gcMessage}
+                      onChange={(e) => setGcMessage(e.target.value)}
+                      placeholder="Personal message"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-zinc-300"
+                    />
+                  </div>
                 </div>
                 <button
                   type="submit"

@@ -9,6 +9,7 @@ export function ProductCard({ product, compact = false }: { product: any; compac
   const { addToCart, t } = useApp();
   const [liked, setLiked] = useState(false);
   const [added, setAdded] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   const image = product.images?.[0] || '/sample-media/saree-pasapalli.svg';
   const story = product.makingStory;
@@ -16,12 +17,19 @@ export function ProductCard({ product, compact = false }: { product: any; compac
 
   return (
     <div className="group bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
-      <div className={`relative ${compact ? 'h-32 sm:h-36' : 'h-40 sm:h-44'} bg-[#FDFBF2] overflow-hidden`}>
+      <div className={`relative ${compact ? 'h-32 sm:h-36' : 'h-40 sm:h-44'} bg-[#F5EDE1] overflow-hidden`}>
+        {!imgLoaded && (
+          <div className="absolute inset-0 bg-[#F5EDE1] animate-pulse" />
+        )}
         <Link href={`/products/${product.id}`} className="block w-full h-full">
           <img
             src={image}
             alt={product.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+            onLoad={() => setImgLoaded(true)}
+            onError={() => setImgLoaded(true)}
+            className={`w-full h-full object-cover group-hover:scale-105 transition duration-300 ${
+              imgLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         </Link>
 

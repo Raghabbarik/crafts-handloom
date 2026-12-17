@@ -24,6 +24,9 @@ export default function HomePage() {
   const [settings, setSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
   const [slide, setSlide] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadedImgs, setLoadedImgs] = useState<Record<string, boolean>>({});
+  const markImgLoaded = (key: string) =>
+    setLoadedImgs((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   useEffect(() => {
     Promise.all([
@@ -88,11 +91,18 @@ export default function HomePage() {
       {loading ? (
         <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] bg-[#F5EDE1] animate-pulse border-b border-[#E7DCCB]" />
       ) : (
-      <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] overflow-hidden border-b border-[#E7DCCB]">
+      <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
+        {!loadedImgs[`hero-${slide}`] && (
+          <div className="absolute inset-0 bg-[#F5EDE1] animate-pulse" />
+        )}
         <img
           src={activeSlide.image}
           alt={activeSlide.title}
-          className="absolute inset-0 w-full h-full object-cover transition-all duration-700"
+          onLoad={() => markImgLoaded(`hero-${slide}`)}
+          onError={() => markImgLoaded(`hero-${slide}`)}
+          className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${
+            loadedImgs[`hero-${slide}`] ? 'opacity-100' : 'opacity-0'
+          }`}
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#FCF9F4] via-[#FCF9F4]/88 to-transparent" />
 
@@ -206,11 +216,18 @@ export default function HomePage() {
                     href={`/explore?category=${encodeURIComponent(cat.slug)}`}
                     className="group flex flex-col items-center gap-2.5"
                   >
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-[#E7DCCB] bg-[#FDFBF2] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition duration-300">
+                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-[#E7DCCB] bg-[#F5EDE1] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition duration-300">
+                      {!loadedImgs[`cat-${cat.slug}-${idx}`] && (
+                        <div className="absolute inset-0 bg-[#F5EDE1] animate-pulse" />
+                      )}
                       <img
                         src={cat.image}
                         alt={cat.label}
-                        className="w-full h-full object-cover"
+                        onLoad={() => markImgLoaded(`cat-${cat.slug}-${idx}`)}
+                        onError={() => markImgLoaded(`cat-${cat.slug}-${idx}`)}
+                        className={`w-full h-full object-cover transition-opacity duration-300 ${
+                          loadedImgs[`cat-${cat.slug}-${idx}`] ? 'opacity-100' : 'opacity-0'
+                        }`}
                       />
                     </div>
                     <div className="space-y-0.5">

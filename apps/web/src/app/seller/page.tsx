@@ -151,6 +151,12 @@ export default function SellerHubPage() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, []);
+
+  useEffect(() => {
     if (user) loadData();
     else setLoading(false);
   }, [user]);
@@ -278,60 +284,87 @@ export default function SellerHubPage() {
                 }));
               }}
             />
-            <div className="grid sm:grid-cols-2 gap-3">
-              <input
-                placeholder="Shop / Collective Name"
-                value={reg.shopName}
-                onChange={(e) => setReg({ ...reg, shopName: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
-              />
-              <input
-                placeholder="Primary Maker Name"
-                value={reg.makerName}
-                onChange={(e) => setReg({ ...reg, makerName: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
-              />
-              <input
-                placeholder="Village / Street"
-                value={reg.village}
-                onChange={(e) => setReg({ ...reg, village: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
-              />
-              <PincodeAutoInput
-                value={reg.pincode}
-                onChange={(pin) => setReg((prev) => ({ ...prev, pincode: pin }))}
-                placeholder="6-Digit PIN Code *"
-                className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                onResolved={(res) =>
-                  setReg((prev) => ({
-                    ...prev,
-                    state: res.state || prev.state,
-                    district: res.district || prev.district,
-                    village: prev.village || res.city || '',
-                  }))
-                }
-              />
-              <StateSelect
-                value={reg.state}
-                onChange={(st) => setReg({ ...reg, state: st, district: '' })}
-                className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-              />
-              <DistrictSelect
-                state={reg.state}
-                value={reg.district}
-                onChange={(dist) => setReg({ ...reg, district: dist })}
-                className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-              />
-              <input
-                placeholder="GSTIN or Enrolment Number"
-                value={reg.gstinOrEnrolment}
-                onChange={(e) => setReg({ ...reg, gstinOrEnrolment: e.target.value })}
-                className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
-              />
+            <div className="grid sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-semibold text-zinc-700">Shop / Collective Name *</label>
+                <input
+                  placeholder="Shop / Collective Name"
+                  value={reg.shopName}
+                  onChange={(e) => setReg({ ...reg, shopName: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">Primary Maker Name *</label>
+                <input
+                  placeholder="Primary Maker Name"
+                  value={reg.makerName}
+                  onChange={(e) => setReg({ ...reg, makerName: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">Village / Street *</label>
+                <input
+                  placeholder="Village / Street"
+                  value={reg.village}
+                  onChange={(e) => setReg({ ...reg, village: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">6-Digit PIN Code *</label>
+                <div className="mt-1">
+                  <PincodeAutoInput
+                    value={reg.pincode}
+                    onChange={(pin) => setReg((prev) => ({ ...prev, pincode: pin }))}
+                    placeholder="6-Digit PIN Code *"
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                    onResolved={(res) =>
+                      setReg((prev) => ({
+                        ...prev,
+                        state: res.state || prev.state,
+                        district: res.district || prev.district,
+                        village: prev.village || res.city || '',
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">State *</label>
+                <div className="mt-1">
+                  <StateSelect
+                    value={reg.state}
+                    onChange={(st) => setReg({ ...reg, state: st, district: '' })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">District *</label>
+                <div className="mt-1">
+                  <DistrictSelect
+                    state={reg.state}
+                    value={reg.district}
+                    onChange={(dist) => setReg({ ...reg, district: dist })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-semibold text-zinc-700">GSTIN or Enrolment Number *</label>
+                <input
+                  placeholder="GSTIN or Enrolment Number"
+                  value={reg.gstinOrEnrolment}
+                  onChange={(e) => setReg({ ...reg, gstinOrEnrolment: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
             </div>
             <label className="flex items-center gap-2 text-xs">
               <input
@@ -341,36 +374,48 @@ export default function SellerHubPage() {
               />
               I have GST registration (required to ship outside Odisha)
             </label>
-            <div className="grid sm:grid-cols-3 gap-3">
-              <input
-                placeholder="Bank Account Name"
-                value={reg.bankAccountName}
-                onChange={(e) => setReg({ ...reg, bankAccountName: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
-              />
-              <input
-                placeholder="Account Number"
-                value={reg.bankAccountNumber}
-                onChange={(e) => setReg({ ...reg, bankAccountNumber: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
-              />
-              <input
-                placeholder="IFSC Code"
-                value={reg.bankIfsc}
-                onChange={(e) => setReg({ ...reg, bankIfsc: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                required
+            <div className="grid sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="font-semibold text-zinc-700">Bank Account Name *</label>
+                <input
+                  placeholder="Bank Account Name"
+                  value={reg.bankAccountName}
+                  onChange={(e) => setReg({ ...reg, bankAccountName: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">Account Number *</label>
+                <input
+                  placeholder="Account Number"
+                  value={reg.bankAccountNumber}
+                  onChange={(e) => setReg({ ...reg, bankAccountNumber: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-700">IFSC Code *</label>
+                <input
+                  placeholder="IFSC Code"
+                  value={reg.bankIfsc}
+                  onChange={(e) => setReg({ ...reg, bankIfsc: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                  required
+                />
+              </div>
+            </div>
+            <div className="text-xs">
+              <label className="font-semibold text-zinc-700">About Your Craft &amp; Workshop</label>
+              <textarea
+                placeholder="About your craft & workshop"
+                value={reg.bio}
+                onChange={(e) => setReg({ ...reg, bio: e.target.value })}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                rows={2}
               />
             </div>
-            <textarea
-              placeholder="About your craft & workshop"
-              value={reg.bio}
-              onChange={(e) => setReg({ ...reg, bio: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-              rows={2}
-            />
             <button type="submit" className="px-5 py-3 rounded-xl bg-[#A33B20] text-white font-semibold">
               Submit Seller Registration
             </button>
@@ -447,7 +492,13 @@ export default function SellerHubPage() {
   const liveProductsCount = (seller.products || []).filter((p: any) => p.status === 'APPROVED').length;
 
   return (
-    <div className="min-h-screen flex bg-[#F5F6F8] text-zinc-900">
+    <div className="min-h-screen flex bg-[#F5F6F8] text-zinc-900 overflow-x-hidden">
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 bg-black/40 z-20 md:hidden"
+        />
+      )}
       {/* COLLAPSIBLE DARK SELLER SIDEBAR */}
       <aside
         className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#121214] text-zinc-300 flex flex-col justify-between transition-all duration-300 ${
@@ -546,9 +597,13 @@ export default function SellerHubPage() {
       </aside>
 
       {/* MAIN CONTENT */}
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? 'ml-60' : 'ml-[72px]'}`}>
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
+          sidebarOpen ? 'ml-[72px] md:ml-60' : 'ml-[72px]'
+        }`}
+      >
         {/* SECTION HEADER BAR (shown for every section) */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-zinc-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-zinc-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#9C3D24]/10 text-[#9C3D24] flex items-center justify-center shrink-0">
               <ActiveIcon className="w-4 h-4" />
@@ -870,14 +925,17 @@ export default function SellerHubPage() {
                         Close
                       </button>
                     </div>
-                    <input
-                      placeholder="Product Name"
-                      value={prod.name}
-                      onChange={(e) => setProd({ ...prod, name: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                      required
-                    />
-                    <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[11px] font-semibold text-zinc-600">Product Name *</label>
+                      <input
+                        placeholder="e.g. Sambalpuri Pasapalli Cotton Saree"
+                        value={prod.name}
+                        onChange={(e) => setProd({ ...prod, name: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                        required
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <label className="text-[11px] font-semibold text-zinc-600">1. Select Category *</label>
                         <select
@@ -914,22 +972,28 @@ export default function SellerHubPage() {
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="number"
-                        placeholder="Your Base Price ₹"
-                        value={prod.priceInr}
-                        onChange={(e) => setProd({ ...prod, priceInr: Number(e.target.value) })}
-                        className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                        required
-                      />
-                      <input
-                        type="number"
-                        placeholder="Stock"
-                        value={prod.stock}
-                        onChange={(e) => setProd({ ...prod, stock: Number(e.target.value) })}
-                        className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                        required
-                      />
+                      <div>
+                        <label className="text-[11px] font-semibold text-zinc-600">Your Base Price (₹) *</label>
+                        <input
+                          type="number"
+                          placeholder="Your Base Price ₹"
+                          value={prod.priceInr}
+                          onChange={(e) => setProd({ ...prod, priceInr: Number(e.target.value) })}
+                          className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-zinc-600">Available Stock *</label>
+                        <input
+                          type="number"
+                          placeholder="Stock"
+                          value={prod.stock}
+                          onChange={(e) => setProd({ ...prod, stock: Number(e.target.value) })}
+                          className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                          required
+                        />
+                      </div>
                     </div>
                     <ImageUploader
                       folder="seller"
@@ -937,63 +1001,84 @@ export default function SellerHubPage() {
                       value={prod.imageUrl}
                       onChange={(url) => setProd({ ...prod, imageUrl: url })}
                     />
-                    <textarea
-                      placeholder="Product description"
-                      value={prod.description}
-                      onChange={(e) => setProd({ ...prod, description: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                      rows={2}
-                      required
-                    />
+                    <div>
+                      <label className="text-[11px] font-semibold text-zinc-600">Product Description *</label>
+                      <textarea
+                        placeholder="Describe weave, dimensions, care instructions..."
+                        value={prod.description}
+                        onChange={(e) => setProd({ ...prod, description: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                        rows={2}
+                        required
+                      />
+                    </div>
                     <div className="pt-2 border-t border-zinc-200 font-semibold text-xs text-[#9C3D24]">
                       Making Story Details (Checked by KalaSetu before publishing)
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-zinc-600">Maker Name *</label>
+                        <input
+                          placeholder="Maker Name"
+                          value={prod.makerName}
+                          onChange={(e) => setProd({ ...prod, makerName: e.target.value })}
+                          className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-zinc-600">Village *</label>
+                        <input
+                          placeholder="Village"
+                          value={prod.village}
+                          onChange={(e) => setProd({ ...prod, village: e.target.value })}
+                          className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-zinc-600">Days Taken *</label>
+                        <input
+                          type="number"
+                          placeholder="Days taken"
+                          value={prod.daysTaken}
+                          onChange={(e) => setProd({ ...prod, daysTaken: Number(e.target.value) })}
+                          className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-zinc-600">Material &amp; Origin *</label>
                       <input
-                        placeholder="Maker Name"
-                        value={prod.makerName}
-                        onChange={(e) => setProd({ ...prod, makerName: e.target.value })}
-                        className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                        required
-                      />
-                      <input
-                        placeholder="Village"
-                        value={prod.village}
-                        onChange={(e) => setProd({ ...prod, village: e.target.value })}
-                        className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                        required
-                      />
-                      <input
-                        type="number"
-                        placeholder="Days taken"
-                        value={prod.daysTaken}
-                        onChange={(e) => setProd({ ...prod, daysTaken: Number(e.target.value) })}
-                        className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                        placeholder="e.g. 80s count cotton yarn from Bargarh"
+                        value={prod.material}
+                        onChange={(e) => setProd({ ...prod, material: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
                         required
                       />
                     </div>
-                    <input
-                      placeholder="Material & origin (e.g. 80s count cotton yarn)"
-                      value={prod.material}
-                      onChange={(e) => setProd({ ...prod, material: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                      required
-                    />
-                    <input
-                      placeholder="Design meaning"
-                      value={prod.meaning}
-                      onChange={(e) => setProd({ ...prod, meaning: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                      required
-                    />
-                    <textarea
-                      placeholder="How it was made (process steps)"
-                      value={prod.processSummary}
-                      onChange={(e) => setProd({ ...prod, processSummary: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
-                      rows={2}
-                      required
-                    />
+                    <div>
+                      <label className="text-[11px] font-semibold text-zinc-600">Design Meaning / Heritage *</label>
+                      <input
+                        placeholder="Cultural meaning of the motif or craft"
+                        value={prod.meaning}
+                        onChange={(e) => setProd({ ...prod, meaning: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-zinc-600">How It Was Made (Process Steps) *</label>
+                      <textarea
+                        placeholder="Step-by-step craft process..."
+                        value={prod.processSummary}
+                        onChange={(e) => setProd({ ...prod, processSummary: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                        rows={2}
+                        required
+                      />
+                    </div>
                     <label className="flex items-center gap-2 text-xs">
                       <input
                         type="checkbox"

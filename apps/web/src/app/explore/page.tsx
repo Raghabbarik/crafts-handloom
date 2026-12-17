@@ -25,6 +25,7 @@ function ExploreInner() {
   );
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     apiFetch('/site-settings')
@@ -38,15 +39,33 @@ function ExploreInner() {
 
   useEffect(() => {
     setQ(searchParams.get('q') || '');
-    setCategory(searchParams.get('category') || 'all');
+    setCategory((searchParams.get('category') || 'all').trim());
     setSubcategory('');
   }, [searchParams]);
+
+  const catClean = category.trim().toLowerCase();
+  const activeCategoryObj =
+    catClean !== 'all'
+      ? visualCats.find(
+          (c) =>
+            c.slug?.trim().toLowerCase() === catClean ||
+            c.label?.trim().toLowerCase() === catClean,
+        ) ||
+        visualCats.find(
+          (c) =>
+            c.label?.trim().toLowerCase().includes(catClean) ||
+            c.slug?.trim().toLowerCase().includes(catClean),
+        ) ||
+        null
+      : null;
+
+  const resolvedCategorySlug = activeCategoryObj?.slug || category;
 
   useEffect(() => {
     setLoading(true);
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
-    if (category !== 'all') params.set('category', category);
+    if (resolvedCategorySlug !== 'all') params.set('category', resolvedCategorySlug);
     if (district !== 'all') params.set('district', district);
     if (maxPrice) params.set('maxPrice', maxPrice);
     if (sort) params.set('sort', sort);
@@ -55,18 +74,12 @@ function ExploreInner() {
       .then(setProducts)
       .catch(() => undefined)
       .finally(() => setLoading(false));
-  }, [q, category, district, maxPrice, sort]);
+  }, [q, resolvedCategorySlug, district, maxPrice, sort]);
 
-  const activeCategoryObj =
-    visualCats.find(
-      (c) =>
-        c.slug?.toLowerCase() === category?.toLowerCase() ||
-        c.label?.toLowerCase() === category?.toLowerCase(),
-    ) || null;
   const defaultCatObj =
     DEFAULT_SITE_SETTINGS.featuredCategories.find(
       (c) =>
-        c.slug?.toLowerCase() === category?.toLowerCase() ||
+        c.slug?.toLowerCase() === resolvedCategorySlug.toLowerCase() ||
         (activeCategoryObj?.label &&
           c.label.toLowerCase().includes(activeCategoryObj.label.toLowerCase().split(' ')[0])),
     ) || null;
@@ -101,7 +114,7 @@ function ExploreInner() {
             </button>
           )}
           <div>
-            <h1 className="font-serif-display text-xl font-bold text-[#241610]">
+            <h1 className="font-serif-display text-lg sm:text-xl font-bold text-[#241610]">
               {category !== 'all' ? activeCategoryObj?.label || category : 'Explore Odisha Crafts'}
             </h1>
             <p className="text-[11px] text-[#6F5E53]">
@@ -109,11 +122,23 @@ function ExploreInner() {
             </p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((v) => !v)}
+          className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE] text-xs font-semibold text-[#241610]"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#9C3D24]" />
+          {mobileFiltersOpen ? 'Hide Filters' : 'Filters'}
+        </button>
       </div>
 
       {/* LEFT SIDEBAR FILTERS + RIGHT PRODUCTS GRID */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-3 bg-white rounded-2xl border border-[#DFD1BE] p-4 space-y-5 text-xs lg:sticky lg:top-20">
+      <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <aside
+          className={`${
+            mobileFiltersOpen ? 'block' : 'hidden'
+          } lg:block lg:col-span-3 bg-white rounded-2xl border border-[#DFD1BE] p-4 space-y-5 text-xs lg:sticky lg:top-20`}
+        >
           <div className="flex items-center justify-between border-b border-[#F2E8D9] pb-2.5">
             <span className="font-bold text-sm text-[#241610] inline-flex items-center gap-1.5">
               <SlidersHorizontal className="w-4 h-4 text-[#9C3D24]" /> Filters
@@ -152,7 +177,7 @@ function ExploreInner() {
           <div className="space-y-1.5">
             <label className="font-semibold text-[#6F5E53]">Category</label>
             <select
-              value={category}
+              value={activeCategoryObj ? activeCategoryObj.slug : category}
               onChange={(e) => {
                 setCategory(e.target.value);
                 setSubcategory('');
