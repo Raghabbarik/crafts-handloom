@@ -10,45 +10,37 @@ export async function uploadImageToSupabase(
   file: File,
   folder: 'admin' | 'seller' | 'buyer',
 ): Promise<string> {
-  // 1. Persist locally via /api/upload so images always save and render reliably
+  const supabase = createClient();
+  const ext = file.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '') || 'jpg';
+  const safeName = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(safeName, file, {
+    cacheControl: '31536000',
+    upsert: true,
+    contentType: file.type || 'image/jpeg',
+  });
+
+  if (!error) {
+    const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(safeName);
+    if (data?.publicUrl) {
+      return data.publicUrl;
+    }
+  }
+
+  // Fallback via server-side Supabase Storage upload route
   const formData = new FormData();
   formData.append('file', file);
   formData.append('folder', folder);
 
-  const localRes = await fetch('/api/upload', {
+  const res = await fetch('/api/upload', {
     method: 'POST',
     body: formData,
   });
 
-  if (localRes.ok) {
-    const data = await localRes.json();
-    if (data.url) {
-      // Also mirror to Supabase Storage in background if bucket exists
-      try {
-        const supabase = createClient();
-        const ext = file.name.split('.').pop() || 'jpg';
-        const safeName = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        await supabase.storage.from(MEDIA_BUCKET).upload(safeName, file, { upsert: true });
-      } catch {
-        // ignore if bucket not created yet
-      }
-      return data.url;
-    }
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || !payload?.url) {
+    throw new Error(payload?.error || error?.message || 'Image upload failed');
   }
 
-  // 2. Fallback to direct Supabase Storage upload
-  const supabase = createClient();
-  const ext = file.name.split('.').pop() || 'jpg';
-  const safeName = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(safeName, file, {
-    cacheControl: '3600',
-    upsert: true,
-  });
-
-  if (error) {
-    throw new Error(`Image upload failed: ${error.message}`);
-  }
-
-  const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(safeName);
-  return data.publicUrl;
+  return payload.url;
 }

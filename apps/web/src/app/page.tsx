@@ -25,8 +25,11 @@ export default function HomePage() {
   const [slide, setSlide] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadedImgs, setLoadedImgs] = useState<Record<string, boolean>>({});
+  const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
   const markImgLoaded = (key: string) =>
     setLoadedImgs((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  const markImgFailed = (key: string) =>
+    setFailedImgs((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   useEffect(() => {
     Promise.all([
@@ -92,18 +95,24 @@ export default function HomePage() {
         <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] bg-[#F5EDE1] animate-pulse border-b border-[#E7DCCB]" />
       ) : (
       <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
-        {!loadedImgs[`hero-${slide}`] && (
-          <div className="absolute inset-0 bg-[#F5EDE1] animate-pulse" />
+        {activeSlide?.image && !failedImgs[`hero-${slide}`] ? (
+          <>
+            {!loadedImgs[`hero-${slide}`] && (
+              <div className="absolute inset-0 bg-white/40 backdrop-blur-md animate-pulse" />
+            )}
+            <img
+              src={activeSlide.image}
+              alt={activeSlide.title}
+              onLoad={() => markImgLoaded(`hero-${slide}`)}
+              onError={() => markImgFailed(`hero-${slide}`)}
+              className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${
+                loadedImgs[`hero-${slide}`] ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-[#FAF5EC] via-[#F1E4D3]/85 to-[#E4CEB4]/75 backdrop-blur-xl" />
         )}
-        <img
-          src={activeSlide.image}
-          alt={activeSlide.title}
-          onLoad={() => markImgLoaded(`hero-${slide}`)}
-          onError={() => markImgLoaded(`hero-${slide}`)}
-          className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${
-            loadedImgs[`hero-${slide}`] ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
         <div className="absolute inset-0 bg-gradient-to-r from-[#FCF9F4] via-[#FCF9F4]/88 to-transparent" />
 
         <div className="relative h-full max-w-[1320px] mx-auto px-4 sm:px-8 flex items-center justify-between">
@@ -216,19 +225,27 @@ export default function HomePage() {
                     href={`/explore?category=${encodeURIComponent(cat.slug)}`}
                     className="group flex flex-col items-center gap-2.5"
                   >
-                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-[#E7DCCB] bg-[#F5EDE1] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition duration-300">
-                      {!loadedImgs[`cat-${cat.slug}-${idx}`] && (
-                        <div className="absolute inset-0 bg-[#F5EDE1] animate-pulse" />
+                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-white/70 bg-white/45 backdrop-blur-md flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition duration-300">
+                      {cat.image && !failedImgs[`cat-${cat.slug}-${idx}`] ? (
+                        <>
+                          {!loadedImgs[`cat-${cat.slug}-${idx}`] && (
+                            <div className="absolute inset-0 bg-white/45 backdrop-blur-md animate-pulse" />
+                          )}
+                          <img
+                            src={cat.image}
+                            alt={cat.label}
+                            onLoad={() => markImgLoaded(`cat-${cat.slug}-${idx}`)}
+                            onError={() => markImgFailed(`cat-${cat.slug}-${idx}`)}
+                            className={`w-full h-full object-cover transition-opacity duration-300 ${
+                              loadedImgs[`cat-${cat.slug}-${idx}`] ? 'opacity-100' : 'opacity-0'
+                            }`}
+                          />
+                        </>
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-white/60 via-[#F6ECE0]/50 to-[#E7DCCB]/50 backdrop-blur-md flex items-center justify-center text-[#9C3D24] font-serif-display font-bold text-lg">
+                          {cat.label.slice(0, 2).toUpperCase()}
+                        </div>
                       )}
-                      <img
-                        src={cat.image}
-                        alt={cat.label}
-                        onLoad={() => markImgLoaded(`cat-${cat.slug}-${idx}`)}
-                        onError={() => markImgLoaded(`cat-${cat.slug}-${idx}`)}
-                        className={`w-full h-full object-cover transition-opacity duration-300 ${
-                          loadedImgs[`cat-${cat.slug}-${idx}`] ? 'opacity-100' : 'opacity-0'
-                        }`}
-                      />
                     </div>
                     <div className="space-y-0.5">
                       <div className="font-bold text-sm text-[#241610] group-hover:text-[#9C3D24] transition">

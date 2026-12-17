@@ -1,47 +1,18 @@
-import { mkdir, readFile, writeFile } from 'fs/promises';
-import { NextRequest, NextResponse } from 'next/server';
-import path from 'path';
-import { getDataDir } from '@/lib/data-dir';
+import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
 
-const MIME_MAP: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  svg: 'image/svg+xml',
-};
+const MEDIA_BUCKET = 'kalasetu-media';
 
-export async function GET(req: NextRequest) {
-  const fileParam = (req.nextUrl.searchParams.get('file') || '').replace(/\.\./g, '');
-  if (!fileParam) {
-    return NextResponse.json({ error: 'Missing file parameter' }, { status: 400 });
-  }
-
-  const candidates = [
-    path.join(getDataDir('uploads'), fileParam),
-    path.join(process.cwd(), 'public', 'uploads', fileParam),
-  ];
-
-  for (const filePath of candidates) {
-    try {
-      const data = await readFile(filePath);
-      const ext = filePath.split('.').pop()?.toLowerCase() || 'jpg';
-      return new NextResponse(data, {
-        status: 200,
-        headers: {
-          'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
-          'Cache-Control': 'public, max-age=31536000',
-        },
-      });
-    } catch {
-      // try next candidate
-    }
-  }
-
-  return NextResponse.json({ error: 'Image not found' }, { status: 404 });
+function getSupabaseClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
 }
 
 export async function POST(request: Request) {
@@ -54,20 +25,34 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      return NextResponse.json(
+        { error: 'Supabase Storage is not configured on the server.' },
+        { status: 500 },
+      );
+    }
+
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
     const ext = file.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '') || 'jpg';
-    const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const objectPath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-    const dataUploadDir = getDataDir('uploads', folder);
-    await mkdir(dataUploadDir, { recursive: true });
-    await writeFile(path.join(dataUploadDir, filename), buffer);
+    const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(objectPath, buffer, {
+      contentType: file.type || 'image/jpeg',
+      cacheControl: '31536000',
+      upsert: true,
+    });
 
-    const publicUrl = `/api/upload?file=${encodeURIComponent(`${folder}/${filename}`)}`;
-    return NextResponse.json({ ok: true, url: publicUrl });
+    if (error) {
+      return NextResponse.json({ error: `Supabase upload failed: ${error.message}` }, { status: 500 });
+    }
+
+    const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(objectPath);
+    return NextResponse.json({ ok: true, url: data.publicUrl });
   } catch (err: any) {
     return NextResponse.json(
-      { error: err?.message || 'Failed to save uploaded image.' },
+      { error: err?.message || 'Failed to upload image to Supabase Storage.' },
       { status: 500 },
     );
   }

@@ -38,7 +38,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
       title: 'Odisha Handloom & Heritage Crafts.',
       subtitle:
         'Discover authentic Sambalpuri weaves, Pattachitra scrolls, and Dokra brassware—each with a checked Making Story.',
-      image: '/sample-media/hero-odisha-crafts.jpg',
+      image: '',
       ctaText: 'Browse Collection',
       ctaHref: '/explore',
     },
@@ -47,7 +47,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
       title: 'Every Piece Has a Checked Story.',
       subtitle:
         'See the maker’s name, village, natural materials, days taken, and who from KalaSetu verified it in person.',
-      image: '/sample-media/pattachitra-tree.svg',
+      image: '',
       ctaText: 'View Making Story',
       ctaHref: '/story/KS-MS-PASAPALLI-01',
     },
@@ -56,7 +56,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
       title: 'Kotpad Natural Dyes & Dokra.',
       subtitle:
         'No warehouse middlemen. Orders ship straight from the artisan workshop with a printed QR story card.',
-      image: '/sample-media/stole-kotpad.jpg',
+      image: '',
       ctaText: 'Shop Natural Dyes',
       ctaHref: '/explore?category=natural-dyed-stoles',
     },
@@ -65,7 +65,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
     {
       slug: 'handloom-sarees',
       label: 'Handloom Sarees',
-      image: '/sample-media/saree-pasapalli.svg',
+      image: '',
       gradientFrom: '#D99473',
       gradientTo: '#7A3E24',
       tall: false,
@@ -78,7 +78,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
     {
       slug: 'pattachitra-art',
       label: 'Pattachitra Art',
-      image: '/sample-media/pattachitra-tree.svg',
+      image: '',
       gradientFrom: '#D8BAC7',
       gradientTo: '#7C4B63',
       tall: true,
@@ -91,7 +91,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
     {
       slug: 'dokra-metalcraft',
       label: 'Dokra Metalcraft',
-      image: '/sample-media/dokra-musician.svg',
+      image: '',
       gradientFrom: '#EEAA16',
       gradientTo: '#633400',
       tall: false,
@@ -104,7 +104,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
     {
       slug: 'natural-dyed-stoles',
       label: 'Natural-Dyed Stoles',
-      image: '/sample-media/stole-kotpad.jpg',
+      image: '',
       gradientFrom: '#E8140C',
       gradientTo: '#570000',
       tall: false,
@@ -117,7 +117,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
     {
       slug: 'applique-chandua',
       label: 'Applique (Chandua)',
-      image: '/sample-media/process-tie.svg',
+      image: '',
       gradientFrom: '#D6CCC0',
       gradientTo: '#7E7061',
       tall: false,

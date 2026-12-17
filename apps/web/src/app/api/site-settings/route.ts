@@ -1,7 +1,5 @@
-import { mkdir, readFile, writeFile } from 'fs/promises';
-import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDataDir } from '@/lib/data-dir';
+import { createClient } from '@supabase/supabase-js';
 import { redisGet, redisSet } from '@/lib/redis';
 import { DEFAULT_SITE_SETTINGS, SiteSettingsConfig } from '@/lib/site-settings';
 
@@ -9,10 +7,54 @@ export const dynamic = 'force-dynamic';
 
 const KEY = 'kalasetu:site_settings';
 const TTL_30_DAYS = 60 * 60 * 24 * 30;
-const DATA_DIR = getDataDir();
-const DATA_FILE = path.join(DATA_DIR, 'site-settings.json');
+
+function getSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key || url.includes('placeholder')) return null;
+  return createClient(url, key);
+}
+
+function rowToSettings(row: any): SiteSettingsConfig {
+  return {
+    announcementText: row.announcement_text || DEFAULT_SITE_SETTINGS.announcementText,
+    heroSlides:
+      Array.isArray(row.hero_slides) && row.hero_slides.length > 0
+        ? row.hero_slides
+        : DEFAULT_SITE_SETTINGS.heroSlides,
+    featuredCategories:
+      Array.isArray(row.featured_categories) && row.featured_categories.length > 0
+        ? row.featured_categories
+        : DEFAULT_SITE_SETTINGS.featuredCategories,
+    promoTitle: row.promo_title || DEFAULT_SITE_SETTINGS.promoTitle,
+    promoSubtitle: row.promo_subtitle || DEFAULT_SITE_SETTINGS.promoSubtitle,
+  };
+}
 
 async function readSiteSettings(): Promise<SiteSettingsConfig> {
+  // 1. Try Supabase database first so deployed app always reflects database state
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const { data } = await supabase
+        .from('site_settings')
+        .select('*')
+        .eq('id', 'default')
+        .maybeSingle();
+      if (data) {
+        const mapped = rowToSettings(data);
+        await redisSet(KEY, JSON.stringify(mapped), TTL_30_DAYS).catch(() => undefined);
+        return mapped;
+      }
+    } catch {
+      // fall through to Redis
+    }
+  }
+
+  // 2. Fallback to Redis cache
   try {
     const raw = await redisGet(KEY);
     if (raw) {
@@ -21,29 +63,39 @@ async function readSiteSettings(): Promise<SiteSettingsConfig> {
   } catch {
     // fall through
   }
-  try {
-    const fileRaw = await readFile(DATA_FILE, 'utf8');
-    return { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(fileRaw) };
-  } catch {
-    return DEFAULT_SITE_SETTINGS;
-  }
+
+  return DEFAULT_SITE_SETTINGS;
 }
 
 async function writeSiteSettings(next: SiteSettingsConfig): Promise<void> {
-  const payload = JSON.stringify(next, null, 2);
+  const payload = JSON.stringify(next);
   await redisSet(KEY, payload, TTL_30_DAYS).catch(() => undefined);
-  try {
-    await mkdir(DATA_DIR, { recursive: true });
-    await writeFile(DATA_FILE, payload, 'utf8');
-  } catch {
-    // ignore read-only fs errors
+
+  const supabase = getSupabase();
+  if (supabase) {
+    const { error } = await supabase.from('site_settings').upsert(
+      {
+        id: 'default',
+        announcement_text: next.announcementText,
+        hero_slides: next.heroSlides,
+        featured_categories: next.featuredCategories,
+        promo_title: next.promoTitle,
+        promo_subtitle: next.promoSubtitle,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' },
+    );
+    if (error) {
+      throw new Error(`Supabase site_settings save failed: ${error.message}`);
+    }
   }
 }
 
-function normalizeImageUrl(url?: string): string {
+function sanitizeImageUrl(url?: string): string {
   if (!url) return '';
-  if (url.startsWith('/uploads/')) {
-    return `/api/upload?file=${encodeURIComponent(url.replace(/^\/uploads\//, ''))}`;
+  // Reject ephemeral local /uploads/ or /api/upload?file= paths that don't exist in cloud deployments
+  if (url.startsWith('/uploads/') || url.startsWith('/api/upload')) {
+    return '';
   }
   return url;
 }
@@ -63,10 +115,10 @@ function findDefaultSubs(slug: string, label: string) {
 function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
   return {
     ...s,
-    heroSlides: (s.heroSlides || []).map((sl) => ({ ...sl, image: normalizeImageUrl(sl.image) })),
+    heroSlides: (s.heroSlides || []).map((sl) => ({ ...sl, image: sanitizeImageUrl(sl.image) })),
     featuredCategories: (s.featuredCategories || []).map((c) => ({
       ...c,
-      image: normalizeImageUrl(c.image),
+      image: sanitizeImageUrl(c.image),
       subcategories:
         Array.isArray(c.subcategories) && c.subcategories.length > 0
           ? c.subcategories
@@ -98,7 +150,7 @@ export async function POST(req: NextRequest) {
       promoSubtitle: body.promoSubtitle ?? current.promoSubtitle,
     };
     await writeSiteSettings(next);
-    return NextResponse.json({ ok: true, settings: next });
+    return NextResponse.json({ ok: true, settings: normalizeSettings(next) });
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || 'Failed to save site settings' },
