@@ -135,7 +135,6 @@ export function ImageUploader({
                 ['admin', 'Images'],
                 ['icons', 'Icons'],
                 ['logos', 'Logos'],
-                ['seller', 'Seller'],
               ].map(([k, lbl]) => (
                 <button
                   key={k}

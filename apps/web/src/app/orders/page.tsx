@@ -37,6 +37,16 @@ export default function BuyerOrdersPage() {
 
   useEffect(() => {
     loadOrders();
+    if (!user) return;
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') loadOrders();
+    }, 8000);
+    const onFocus = () => loadOrders();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [user]);
 
   const simulateCourier = async (shipmentId: string, nextStatus: string) => {
@@ -107,6 +117,7 @@ export default function BuyerOrdersPage() {
                   <div className="text-xs text-[#6B5B50]">
                     Placed {new Date(order.createdAt).toLocaleDateString('en-IN')} · Payment:{' '}
                     <strong>{order.paymentStatus}</strong>
+                    {order.paymentMethod ? ` (${order.paymentMethod.replaceAll('_', ' ')})` : ''}
                   </div>
                 </div>
                 <div className="text-right">
@@ -118,6 +129,33 @@ export default function BuyerOrdersPage() {
                   </div>
                 </div>
               </div>
+
+              {(order.recipientName || order.addressLine || order.deliveryAddress) && (
+                <div className="rounded-2xl bg-[#FDFBF2] border border-[#E7DCCB] p-3.5 text-xs grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
+                      Recipient &amp; Phone Number
+                    </div>
+                    <div className="font-semibold text-[#241610] mt-0.5">
+                      {order.recipientName || order.buyer?.name || 'Customer'} ·{' '}
+                      <span className="text-[#9C3D24]">
+                        {order.recipientMobile || order.buyer?.mobile || '—'}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
+                      Delivery Address
+                    </div>
+                    <div className="text-[#241610] mt-0.5">
+                      {order.addressLine || order.deliveryAddress?.addressLine},{' '}
+                      {order.city || order.deliveryAddress?.city},{' '}
+                      {order.state || order.deliveryAddress?.state} -{' '}
+                      {order.pincode || order.deliveryAddress?.pincode}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-4">
                 {order.sellerOrders?.map((so: any) => {

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   CreditCard,
+  Download,
   Edit3,
   Gift,
   Image as ImageIcon,
@@ -106,6 +107,9 @@ export default function AdminConsolePage() {
   const [search, setSearch] = useState('');
   const [sellerFilter, setSellerFilter] = useState('ALL');
   const [sellerDistrict, setSellerDistrict] = useState('ALL');
+  const [sellerCategoryFilter, setSellerCategoryFilter] = useState('ALL');
+  const [sellerSubcategoryFilter, setSellerSubcategoryFilter] = useState('ALL');
+  const [sellerStateFilter, setSellerStateFilter] = useState('ALL');
   const [selectedSellerModal, setSelectedSellerModal] = useState<any>(null);
   const [selectedProductSellerId, setSelectedProductSellerId] = useState('ALL');
   const [sellerMessages, setSellerMessages] = useState<any[]>([]);
@@ -120,9 +124,108 @@ export default function AdminConsolePage() {
   const [newSubcatName, setNewSubcatName] = useState('');
   const [productFilter, setProductFilter] = useState('ALL');
   const [orderFilter, setOrderFilter] = useState('ALL');
+  const [orderFromDate, setOrderFromDate] = useState('');
+  const [orderToDate, setOrderToDate] = useState('');
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState('ALL');
+  const [selectedOrderModal, setSelectedOrderModal] = useState<any>(null);
   const [returnFilter, setReturnFilter] = useState('ALL');
   const [payoutFilter, setPayoutFilter] = useState('ALL');
   const [msg, setMsg] = useState('');
+
+  const exportData = (
+    format: 'excel' | 'word' | 'pdf' | 'csv',
+    filenameBase: string,
+    title: string,
+    headers: string[],
+    rows: any[][],
+  ) => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const escHtml = (v: any) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    if (format === 'csv') {
+      const escCsv = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [headers.map(escCsv).join(','), ...rows.map((r) => r.map(escCsv).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filenameBase}-${stamp}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    const tableHtml = `
+      <html><head><meta charset="utf-8"><title>${escHtml(title)}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 20px; color: #18181b; }
+        h2 { margin: 0 0 4px; color: #9C3D24; }
+        p { margin: 0 0 14px; font-size: 12px; color: #52525b; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th, td { border: 1px solid #d4d4d8; padding: 6px 8px; text-align: left; }
+        th { background: #18181b; color: #fbbf24; font-weight: 700; }
+        tr:nth-child(even) td { background: #fafafa; }
+      </style></head><body>
+      <h2>KalaSetu — ${escHtml(title)}</h2>
+      <p>Generated on ${new Date().toLocaleString('en-IN')} · Total records: ${rows.length}</p>
+      <table>
+        <thead><tr>${headers.map((h) => `<th>${escHtml(h)}</th>`).join('')}</tr></thead>
+        <tbody>${rows
+          .map((r) => `<tr>${r.map((c) => `<td>${escHtml(c)}</td>`).join('')}</tr>`)
+          .join('')}</tbody>
+      </table></body></html>
+    `;
+
+    if (format === 'pdf') {
+      const win = window.open('', '_blank', 'width=960,height=700');
+      if (win) {
+        win.document.open();
+        win.document.write(tableHtml);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
+      }
+      return;
+    }
+
+    const mime =
+      format === 'excel'
+        ? 'application/vnd.ms-excel;charset=utf-8'
+        : 'application/msword;charset=utf-8';
+    const ext = format === 'excel' ? 'xls' : 'doc';
+    const blob = new Blob(['\ufeff' + tableHtml], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${filenameBase}-${stamp}.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const renderExportButtons = (
+    filenameBase: string,
+    title: string,
+    headers: string[],
+    rows: any[][],
+  ) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {(['pdf', 'excel', 'word', 'csv'] as const).map((fmt) => (
+        <button
+          key={fmt}
+          type="button"
+          onClick={() => exportData(fmt, filenameBase, title, headers, rows)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold hover:bg-zinc-800 uppercase"
+        >
+          <Download className="w-3 h-3 text-amber-400" />
+          {fmt === 'excel' ? 'Excel' : fmt === 'word' ? 'Word' : fmt.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
 
   useEffect(() => {
     const saved = sessionStorage.getItem('kalasetu_admin_session');
@@ -157,7 +260,7 @@ export default function AdminConsolePage() {
       ? { ...user, role: 'ADMIN' }
       : null);
 
-  const loadAll = async () => {
+  const loadAll = async (silent = false) => {
     if (!activeAdmin) return;
     try {
       const [s, p, o, prob, r, pay, rep, site, gcs, sMsgs] = await Promise.all([
@@ -194,7 +297,7 @@ export default function AdminConsolePage() {
       setGiftCards(gcs);
       setSellerMessages(sMsgs);
       if (s.length > 0 && !msgSellerId) setMsgSellerId(s[0].id);
-      if (site?.heroSlides) setSiteSettings(site);
+      if (!silent && site?.heroSlides) setSiteSettings(site);
     } catch {
       // ignore
     }
@@ -214,8 +317,33 @@ export default function AdminConsolePage() {
   };
 
   useEffect(() => {
-    loadAll();
+    loadAll(false);
     loadGallery();
+    if (!activeAdmin) return;
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') loadAll(true);
+    }, 6000);
+    const onFocus = () => loadAll(true);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+
+    const channel = supabase
+      .channel('admin-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sellers' }, () => loadAll(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => loadAll(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => loadAll(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'seller_orders' }, () => loadAll(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'returns' }, () => loadAll(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payouts' }, () => loadAll(true))
+      .subscribe();
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+      supabase.removeChannel(channel);
+    };
   }, [user, adminSessionUser, search]);
 
   const parseSafeJson = async (res: Response) => {
@@ -1335,7 +1463,6 @@ export default function AdminConsolePage() {
                   ['admin', 'Images'],
                   ['icons', 'Icons'],
                   ['logos', 'Logos'],
-                  ['seller', 'Seller Uploads'],
                 ].map(([k, lbl]) => (
                   <button
                     key={k}
@@ -1493,60 +1620,168 @@ export default function AdminConsolePage() {
           )}
 
           {/* VERIFY SELLERS (with Status + District + Search Filter Toolbar) */}
-          {tab === 'sellers' && (
+          {tab === 'sellers' && (() => {
+            const selectedCatObj = siteSettings.featuredCategories.find(
+              (c) => c.slug === sellerCategoryFilter || c.label === sellerCategoryFilter,
+            );
+            const subOptions = selectedCatObj?.subcategories || [];
+            const uniqueDistricts = Array.from(new Set(sellers.map((s) => s.district).filter(Boolean)));
+            const uniqueStates = Array.from(new Set(sellers.map((s) => s.state).filter(Boolean)));
+            const filteredSellers = sellers
+              .filter((s) => sellerFilter === 'ALL' || s.status === sellerFilter)
+              .filter((s) => sellerDistrict === 'ALL' || s.district === sellerDistrict)
+              .filter((s) => sellerStateFilter === 'ALL' || s.state === sellerStateFilter)
+              .filter((s) => {
+                if (sellerCategoryFilter === 'ALL') return true;
+                const catStr = `${s.craftCategory || ''} ${s.craft_category || ''}`.toLowerCase();
+                const catLabel = (selectedCatObj?.label || sellerCategoryFilter).toLowerCase();
+                return catStr.includes(catLabel) || catStr.includes(sellerCategoryFilter.toLowerCase());
+              })
+              .filter((s) => {
+                if (sellerSubcategoryFilter === 'ALL') return true;
+                const catStr = `${s.craftCategory || ''} ${s.craft_category || ''}`.toLowerCase();
+                return catStr.includes(sellerSubcategoryFilter.toLowerCase());
+              })
+              .filter(
+                (s) =>
+                  !search.trim() ||
+                  s.shopName?.toLowerCase().includes(search.toLowerCase()) ||
+                  s.makerName?.toLowerCase().includes(search.toLowerCase()) ||
+                  s.email?.toLowerCase().includes(search.toLowerCase()) ||
+                  s.phone?.toLowerCase().includes(search.toLowerCase()) ||
+                  s.district?.toLowerCase().includes(search.toLowerCase()),
+              );
+
+            return (
             <div className="space-y-4">
-              <div className="bg-white rounded-2xl border border-zinc-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                  {['ALL', 'PENDING', 'VERIFIED', 'REJECTED'].map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => setSellerFilter(st)}
-                      className={`px-3.5 py-1.5 rounded-xl border ${
-                        sellerFilter === st
-                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                          : 'bg-zinc-50 border-zinc-200 text-zinc-700'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                    {['ALL', 'PENDING', 'VERIFIED', 'REJECTED'].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setSellerFilter(st)}
+                        className={`px-3 py-1.5 rounded-xl border ${
+                          sellerFilter === st
+                            ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                            : 'bg-zinc-50 border-zinc-200 text-zinc-700'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                  {renderExportButtons(
+                    'kalasetu-sellers',
+                    'Verified & Pending Sellers Report',
+                    ['Shop Name', 'Maker Name', 'Email', 'Phone', 'Categories', 'Village', 'District', 'State', 'PIN', 'GSTIN', 'Bank Account', 'Account No', 'IFSC', 'UPI', 'Status'],
+                    filteredSellers.map((s) => [
+                      s.shopName,
+                      s.makerName,
+                      s.email || '',
+                      s.phone || '',
+                      s.craftCategory || '',
+                      s.village,
+                      s.district,
+                      s.state,
+                      s.pincode,
+                      s.gstinOrEnrolment,
+                      s.bankAccountName || '',
+                      s.bankAccountNumber || '',
+                      s.bankIfsc || '',
+                      s.upiId || '',
+                      s.status,
+                    ]),
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs">
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                  <select
+                    value={sellerCategoryFilter}
+                    onChange={(e) => {
+                      setSellerCategoryFilter(e.target.value);
+                      setSellerSubcategoryFilter('ALL');
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                  >
+                    <option value="ALL">All Categories</option>
+                    {siteSettings.featuredCategories.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={sellerSubcategoryFilter}
+                    onChange={(e) => setSellerSubcategoryFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                  >
+                    <option value="ALL">All Subcategories</option>
+                    {subOptions.map((sub) => (
+                      <option key={sub.slug} value={sub.label}>
+                        {sub.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={sellerStateFilter}
+                    onChange={(e) => setSellerStateFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                  >
+                    <option value="ALL">All States</option>
+                    {uniqueStates.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     value={sellerDistrict}
                     onChange={(e) => setSellerDistrict(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                    className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
                   >
                     <option value="ALL">All Districts</option>
-                    <option value="Bargarh">Bargarh</option>
-                    <option value="Puri">Puri</option>
-                    <option value="Dhenkanal">Dhenkanal</option>
-                    <option value="Koraput">Koraput</option>
+                    {uniqueDistricts.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
                   </select>
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter shop or maker..."
-                    className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                    placeholder="Search shop, maker, phone..."
+                    className="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
                   />
                 </div>
               </div>
-              {sellers
-                .filter((s) => sellerFilter === 'ALL' || s.status === sellerFilter)
-                .filter((s) => sellerDistrict === 'ALL' || s.district === sellerDistrict)
-                .filter(
-                  (s) =>
-                    !search.trim() ||
-                    s.shopName?.toLowerCase().includes(search.toLowerCase()) ||
-                    s.makerName?.toLowerCase().includes(search.toLowerCase()) ||
-                    s.district?.toLowerCase().includes(search.toLowerCase()),
-                )
-                .map((s) => (
+              {filteredSellers.map((s) => (
                   <div key={s.id} className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="font-bold text-sm">{s.shopName} ({s.makerName})</div>
                       <div className="text-xs text-zinc-500">
                         {s.village}, {s.district} · {s.gstinOrEnrolment} · Status: <strong>{s.status}</strong>
+                      </div>
+                      {s.craftCategory && (
+                        <div className="text-[11px] text-[#9C3D24] font-medium mt-0.5">
+                          Categories: {s.craftCategory}
+                        </div>
+                      )}
+                      <div className="text-[11px] text-zinc-600 mt-0.5 flex flex-wrap items-center gap-2">
+                        <span>
+                          <strong>Bank Name:</strong> {s.bankAccountName || '—'} · Acct: <code>{s.bankAccountNumber || '—'}</code> · IFSC: <code>{s.bankIfsc || '—'}</code>
+                          {s.upiId ? ` · UPI: ${s.upiId}` : ''}
+                        </span>
+                        {s.passbookUrl && (
+                          <a
+                            href={s.passbookUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200"
+                          >
+                            View Passbook
+                          </a>
+                        )}
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -1575,8 +1810,14 @@ export default function AdminConsolePage() {
                     </div>
                   </div>
                 ))}
+              {filteredSellers.length === 0 && (
+                <div className="bg-white rounded-2xl border border-zinc-200 p-8 text-center text-xs text-zinc-500">
+                  No sellers match the selected filters.
+                </div>
+              )}
             </div>
-          )}
+            );
+          })()}
 
           {/* MESSAGE SELLERS DIRECTLY */}
           {tab === 'messages' && (
@@ -1667,18 +1908,40 @@ export default function AdminConsolePage() {
                     </button>
                   ))}
                 </div>
-                <select
-                  value={selectedProductSellerId}
-                  onChange={(e) => setSelectedProductSellerId(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
-                >
-                  <option value="ALL">All Sellers</option>
-                  {sellers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.shopName}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedProductSellerId}
+                    onChange={(e) => setSelectedProductSellerId(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                  >
+                    <option value="ALL">All Sellers</option>
+                    {sellers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.shopName}
+                      </option>
+                    ))}
+                  </select>
+                  {(() => {
+                    const filteredProds = products
+                      .filter((p) => productFilter === 'ALL' || p.status === productFilter)
+                      .filter((p) => selectedProductSellerId === 'ALL' || p.sellerId === selectedProductSellerId);
+                    return renderExportButtons(
+                      'kalasetu-products',
+                      'Products & Making Stories Report',
+                      ['Name', 'Category', 'District', 'Price INR', 'Stock', 'Maker', 'Village', 'Status'],
+                      filteredProds.map((p) => [
+                        p.name,
+                        p.category,
+                        p.district,
+                        p.priceInr,
+                        p.stock,
+                        p.makingStory?.makerName || '',
+                        p.makingStory?.village || '',
+                        p.status,
+                      ]),
+                    );
+                  })()}
+                </div>
               </div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {products
@@ -1765,32 +2028,149 @@ export default function AdminConsolePage() {
           )}
 
           {/* ORDERS / PROBLEMS (with Status Filter, Full Details, Forward to Seller & Seller Activity) */}
-          {(tab === 'orders' || tab === 'problems') && (
+          {(tab === 'orders' || tab === 'problems') && (() => {
+            const rawOrders = tab === 'problems' ? problems : orders;
+            const filteredOrders = rawOrders
+              .filter((so) => tab === 'problems' || orderFilter === 'ALL' || so.status === orderFilter)
+              .filter((so) => {
+                if (orderPaymentFilter === 'ALL') return true;
+                const pm = so.order?.paymentMethod || '';
+                if (orderPaymentFilter === 'COD') return pm === 'CASH_ON_DELIVERY';
+                return pm !== 'CASH_ON_DELIVERY';
+              })
+              .filter((so) => {
+                if (!orderFromDate && !orderToDate) return true;
+                const dt = so.createdAt || so.order?.createdAt;
+                if (!dt) return true;
+                const dStr = new Date(dt).toISOString().slice(0, 10);
+                if (orderFromDate && dStr < orderFromDate) return false;
+                if (orderToDate && dStr > orderToDate) return false;
+                return true;
+              })
+              .filter((so) => {
+                if (!search.trim()) return true;
+                const q = search.toLowerCase();
+                return (
+                  so.subOrderNumber?.toLowerCase().includes(q) ||
+                  so.order?.buyer?.name?.toLowerCase().includes(q) ||
+                  so.order?.buyer?.mobile?.toLowerCase().includes(q) ||
+                  so.seller?.shopName?.toLowerCase().includes(q)
+                );
+              });
+
+            return (
             <div className="space-y-4">
               {tab === 'orders' && (
-                <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                  {['ALL', 'PENDING_ADMIN_VERIFY', 'PLACED_AND_PAID', 'ACCEPTED', 'PACKED', 'DELIVERED'].map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => setOrderFilter(st)}
-                      className={`px-3.5 py-1.5 rounded-xl border ${
-                        orderFilter === st
-                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                          : 'bg-white border-zinc-200 text-zinc-700'
-                      }`}
-                    >
-                      {st === 'PENDING_ADMIN_VERIFY'
-                        ? `Pending Verify (${orders.filter((o) => o.status === 'PENDING_ADMIN_VERIFY').length})`
-                        : st === 'PLACED_AND_PAID'
-                          ? 'Forwarded to Seller'
-                          : st.replaceAll('_', ' ')}
-                    </button>
-                  ))}
+                <div className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+                      {[
+                        'ALL',
+                        'PENDING_ADMIN_VERIFY',
+                        'PLACED_AND_PAID',
+                        'ACCEPTED',
+                        'PACKED',
+                        'SHIPPED',
+                        'DELIVERED',
+                        'CANCELLED',
+                      ].map((st) => (
+                        <button
+                          key={st}
+                          onClick={() => setOrderFilter(st)}
+                          className={`px-3 py-1.5 rounded-xl border ${
+                            orderFilter === st
+                              ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                              : 'bg-zinc-50 border-zinc-200 text-zinc-700'
+                          }`}
+                        >
+                          {st === 'PENDING_ADMIN_VERIFY'
+                            ? `Pending (${orders.filter((o) => o.status === 'PENDING_ADMIN_VERIFY').length})`
+                            : st === 'PLACED_AND_PAID'
+                              ? 'Forwarded to Seller'
+                              : st.replaceAll('_', ' ')}
+                        </button>
+                      ))}
+                    </div>
+                    {renderExportButtons(
+                      'kalasetu-orders',
+                      'Orders Report',
+                      [
+                        'Sub-Order #',
+                        'Date',
+                        'Status',
+                        'Amount INR',
+                        'Payment Method',
+                        'Buyer Name',
+                        'Buyer Phone',
+                        'Delivery Address',
+                        'City',
+                        'State',
+                        'PIN',
+                        'Seller Shop',
+                        'Tracking #',
+                      ],
+                      filteredOrders.map((so) => [
+                        so.subOrderNumber,
+                        so.createdAt ? new Date(so.createdAt).toLocaleDateString('en-IN') : '',
+                        so.status,
+                        so.amountInr,
+                        so.order?.paymentMethod || '',
+                        so.order?.buyer?.name || '',
+                        so.order?.buyer?.mobile || '',
+                        so.order?.deliveryAddress?.addressLine || '',
+                        so.order?.deliveryAddress?.city || '',
+                        so.order?.deliveryAddress?.state || '',
+                        so.order?.deliveryAddress?.pincode || '',
+                        so.seller?.shopName || '',
+                        so.shipment?.trackingNumber || '',
+                      ]),
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div>
+                      <label className="text-[10px] font-semibold text-zinc-500">From Date</label>
+                      <input
+                        type="date"
+                        value={orderFromDate}
+                        onChange={(e) => setOrderFromDate(e.target.value)}
+                        className="mt-0.5 w-full px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-zinc-500">To Date</label>
+                      <input
+                        type="date"
+                        value={orderToDate}
+                        onChange={(e) => setOrderToDate(e.target.value)}
+                        className="mt-0.5 w-full px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-zinc-500">Payment Method</label>
+                      <select
+                        value={orderPaymentFilter}
+                        onChange={(e) => setOrderPaymentFilter(e.target.value)}
+                        className="mt-0.5 w-full px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                      >
+                        <option value="ALL">All Payments</option>
+                        <option value="ONLINE">Online Payment</option>
+                        <option value="COD">Cash on Delivery (COD)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-zinc-500">Search Order / Buyer / Phone</label>
+                      <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Order #, buyer, phone, seller..."
+                        className="mt-0.5 w-full px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
-              {(tab === 'problems' ? problems : orders)
-                .filter((so) => tab === 'problems' || orderFilter === 'ALL' || so.status === orderFilter)
-                .map((so) => {
+              {filteredOrders.map((so) => {
                   const isPendingVerify = so.status === 'PENDING_ADMIN_VERIFY';
                   const isForwarded = so.status !== 'PENDING_ADMIN_VERIFY';
                   const isConfirmed = ['ACCEPTED', 'PACKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(so.status);
@@ -1834,22 +2214,31 @@ export default function AdminConsolePage() {
                           )}
                         </div>
 
-                        {isPendingVerify && (
+                        <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={async () => {
-                              await apiFetch(`/admin/orders/${so.id}/verify`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ confirmPayment: false }),
-                              });
-                              setMsg(`Order ${so.subOrderNumber} verified and forwarded to ${so.seller?.shopName || 'seller'}!`);
-                              await loadAll();
-                            }}
-                            className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-xs"
+                            onClick={() => setSelectedOrderModal(so)}
+                            className="px-3 py-2 rounded-xl border border-zinc-300 text-zinc-700 font-semibold hover:bg-zinc-50"
                           >
-                            Verify &amp; Forward to Seller
+                            View Full Order
                           </button>
-                        )}
+                          {isPendingVerify && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiFetch(`/admin/orders/${so.id}/verify`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ confirmPayment: false }),
+                                });
+                                setMsg(`Order ${so.subOrderNumber} verified and forwarded to ${so.seller?.shopName || 'seller'}!`);
+                                await loadAll();
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-xs"
+                            >
+                              Verify &amp; Forward to Seller
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="grid sm:grid-cols-3 gap-3 bg-zinc-50 rounded-xl p-3 border border-zinc-200/80">
@@ -1952,26 +2341,49 @@ export default function AdminConsolePage() {
                     </div>
                   );
                 })}
+              {filteredOrders.length === 0 && (
+                <div className="bg-white rounded-2xl border border-zinc-200 p-8 text-center text-xs text-zinc-500">
+                  No orders match the selected filters.
+                </div>
+              )}
             </div>
-          )}
+            );
+          })()}
 
-          {/* RETURNS (with Filter) */}
+          {/* RETURNS (with Filter & CSV Download) */}
           {tab === 'returns' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                {['ALL', 'REQUESTED', 'APPROVED', 'REFUNDED'].map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setReturnFilter(st)}
-                    className={`px-3.5 py-1.5 rounded-xl border ${
-                      returnFilter === st
-                        ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                        : 'bg-white border-zinc-200 text-zinc-700'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                <div className="flex flex-wrap gap-2">
+                  {['ALL', 'REQUESTED', 'APPROVED', 'REFUNDED'].map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => setReturnFilter(st)}
+                      className={`px-3.5 py-1.5 rounded-xl border ${
+                        returnFilter === st
+                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                          : 'bg-white border-zinc-200 text-zinc-700'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+                {(() => {
+                  const fr = returns.filter((r) => returnFilter === 'ALL' || r.status === returnFilter);
+                  return renderExportButtons(
+                    'kalasetu-returns',
+                    'Returns & Refunds Report',
+                    ['Product', 'Reason', 'Buyer Note', 'Status', 'Refund Amount'],
+                    fr.map((r) => [
+                      r.orderItem?.product?.name || '',
+                      r.reason,
+                      r.buyerNote,
+                      r.status,
+                      r.refundAmountInr || 0,
+                    ]),
+                  );
+                })()}
               </div>
               {returns
                 .filter((r) => returnFilter === 'ALL' || r.status === returnFilter)
@@ -1998,23 +2410,40 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* PAYOUTS (with Filter) */}
+          {/* PAYOUTS (with Filter & CSV Download) */}
           {tab === 'payouts' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                {['ALL', 'ON_HOLD_RETURN_WINDOW', 'READY_FOR_PAYOUT', 'PAID'].map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setPayoutFilter(st)}
-                    className={`px-3.5 py-1.5 rounded-xl border ${
-                      payoutFilter === st
-                        ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                        : 'bg-white border-zinc-200 text-zinc-700'
-                    }`}
-                  >
-                    {st.replaceAll('_', ' ')}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                <div className="flex flex-wrap gap-2">
+                  {['ALL', 'ON_HOLD_RETURN_WINDOW', 'READY_FOR_PAYOUT', 'PAID'].map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => setPayoutFilter(st)}
+                      className={`px-3.5 py-1.5 rounded-xl border ${
+                        payoutFilter === st
+                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                          : 'bg-white border-zinc-200 text-zinc-700'
+                      }`}
+                    >
+                      {st.replaceAll('_', ' ')}
+                    </button>
+                  ))}
+                </div>
+                {(() => {
+                  const fp = payouts.filter((p) => payoutFilter === 'ALL' || p.status === payoutFilter);
+                  return renderExportButtons(
+                    'kalasetu-payouts',
+                    'Seller Payouts Report',
+                    ['Sub-Order #', 'Seller Shop', 'Net Payable INR', 'Status', 'Bank Ref'],
+                    fp.map((p) => [
+                      p.sellerOrder?.subOrderNumber || '',
+                      p.seller?.shopName || '',
+                      p.netPayableInr,
+                      p.status,
+                      p.bankReference || '',
+                    ]),
+                  );
+                })()}
               </div>
               {payouts
                 .filter((p) => payoutFilter === 'ALL' || p.status === payoutFilter)
@@ -2291,9 +2720,21 @@ export default function AdminConsolePage() {
               <div><strong>Monthly Capacity:</strong> {selectedSellerModal.monthlyCapacity || '—'}</div>
               <div><strong>Price Range:</strong> {selectedSellerModal.priceRange || '—'}</div>
               <div><strong>GSTIN / Enrolment:</strong> {selectedSellerModal.gstinOrEnrolment || '—'}</div>
-              <div className="col-span-2">
-                <strong>Bank Details:</strong> {selectedSellerModal.bankAccountName || '—'} ·{' '}
-                {selectedSellerModal.bankAccountNumber || '—'} ({selectedSellerModal.bankIfsc || '—'})
+              <div className="col-span-2 space-y-2">
+                <div>
+                  <strong>Bank Name:</strong> {selectedSellerModal.bankAccountName || '—'} ·{' '}
+                  <strong>Account No:</strong> {selectedSellerModal.bankAccountNumber || '—'} ·{' '}
+                  <strong>IFSC:</strong> {selectedSellerModal.bankIfsc || '—'}
+                  {selectedSellerModal.upiId ? ` · UPI: ${selectedSellerModal.upiId}` : ''}
+                </div>
+                {selectedSellerModal.passbookUrl && (
+                  <div>
+                    <div className="font-semibold text-zinc-700 mb-1">Bank Passbook Image:</div>
+                    <a href={selectedSellerModal.passbookUrl} target="_blank" rel="noreferrer" className="block w-48 h-28 rounded-xl overflow-hidden border border-zinc-200">
+                      <SkeletonImage src={selectedSellerModal.passbookUrl} alt="Bank Passbook" />
+                    </a>
+                  </div>
+                )}
               </div>
               {selectedSellerModal.bio && (
                 <div className="col-span-2">
@@ -2334,6 +2775,115 @@ export default function AdminConsolePage() {
                 className="px-4 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-bold"
               >
                 Send Message
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULL ORDER DETAILS MODAL */}
+      {selectedOrderModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+              <div>
+                <h3 className="text-lg font-bold">{selectedOrderModal.subOrderNumber}</h3>
+                <p className="text-xs text-zinc-500">
+                  Placed:{' '}
+                  {selectedOrderModal.createdAt
+                    ? new Date(selectedOrderModal.createdAt).toLocaleString('en-IN')
+                    : '—'}{' '}
+                  · Status: <strong>{selectedOrderModal.status?.replaceAll('_', ' ')}</strong>
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedOrderModal(null)}
+                className="text-xs underline text-zinc-600"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3 text-xs bg-zinc-50 rounded-2xl p-4 border border-zinc-200">
+              <div>
+                <div className="text-[10px] font-bold uppercase text-zinc-500">Buyer &amp; Phone Number</div>
+                <div className="font-semibold text-zinc-900 mt-0.5">
+                  {selectedOrderModal.order?.buyer?.name || 'Buyer'}
+                </div>
+                <div className="text-[#9C3D24] font-semibold">
+                  Phone: {selectedOrderModal.order?.buyer?.mobile || '—'}
+                </div>
+                <div className="text-zinc-600">
+                  Email: {selectedOrderModal.order?.buyer?.email || '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-zinc-500">Delivery Address</div>
+                {selectedOrderModal.order?.deliveryAddress ? (
+                  <div className="text-zinc-800 mt-0.5 space-y-0.5">
+                    <div>{selectedOrderModal.order.deliveryAddress.addressLine}</div>
+                    <div>
+                      {selectedOrderModal.order.deliveryAddress.city},{' '}
+                      {selectedOrderModal.order.deliveryAddress.state} -{' '}
+                      {selectedOrderModal.order.deliveryAddress.pincode}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-zinc-500 mt-0.5">—</div>
+                )}
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-zinc-500">Seller &amp; Workshop</div>
+                <div className="font-semibold text-zinc-900 mt-0.5">
+                  {selectedOrderModal.seller?.shopName || '—'}
+                </div>
+                <div className="text-zinc-600">
+                  {selectedOrderModal.seller?.makerName} · {selectedOrderModal.seller?.village},{' '}
+                  {selectedOrderModal.seller?.district}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-zinc-500">Payment &amp; Tracking</div>
+                <div className="font-semibold text-zinc-900 mt-0.5">
+                  {selectedOrderModal.order?.paymentMethod || 'ONLINE'} (
+                  {selectedOrderModal.order?.paymentStatus || 'PENDING'})
+                </div>
+                {selectedOrderModal.order?.gatewayReference && (
+                  <div className="text-zinc-600">Ref: {selectedOrderModal.order.gatewayReference}</div>
+                )}
+                <div className="text-zinc-600">
+                  Tracking: <code>{selectedOrderModal.shipment?.trackingNumber || 'Not generated'}</code>
+                </div>
+              </div>
+            </div>
+
+            {selectedOrderModal.items && selectedOrderModal.items.length > 0 && (
+              <div className="space-y-1.5 text-xs">
+                <div className="font-bold text-zinc-800">Ordered Items</div>
+                {selectedOrderModal.items.map((it: any, idx: number) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                  >
+                    <span>
+                      {it.productName} × {it.quantity}
+                    </span>
+                    <span className="font-bold">₹{(it.priceInr * it.quantity).toLocaleString('en-IN')}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200 text-xs">
+              <span className="font-bold text-sm">
+                Total Amount: ₹{selectedOrderModal.amountInr?.toLocaleString('en-IN')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderModal(null)}
+                className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-semibold"
+              >
+                Done
               </button>
             </div>
           </div>

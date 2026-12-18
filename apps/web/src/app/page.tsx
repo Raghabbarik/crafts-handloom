@@ -2,9 +2,11 @@
 
 import {
   ArrowRight,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   CreditCard,
+  PackageCheck,
   QrCode,
   ShieldCheck,
   Star,
@@ -24,6 +26,7 @@ export default function HomePage() {
   const [reviews, setReviews] = useState<any[]>([]);
   const [settings, setSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
   const [slide, setSlide] = useState(0);
+  const [activeProcessIdx, setActiveProcessIdx] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -252,6 +255,127 @@ export default function HomePage() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* HOW KALASETU WORKS (Expanding Accordion Gallery right after New Arrivals) */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-5">
+        <div className="text-center space-y-1">
+          <div className="text-[11px] font-bold uppercase tracking-widest text-[#9C3D24]">
+            Transparent Artisan Journey
+          </div>
+          <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#241610]">
+            How KalaSetu Works
+          </h2>
+          <p className="text-xs text-[#6F5E53]">
+            Click any step to expand — from artisan verification to packed parcel &amp; delivery
+          </p>
+        </div>
+
+        <div className="flex flex-col md:flex-row gap-3 md:h-[340px] items-stretch">
+          {[
+            {
+              title: '1. Seller & Bank Verification',
+              desc: 'We verify every artisan’s workshop, village address, craft category, and bank passbook before onboarding.',
+              icon: ShieldCheck,
+              accent: 'text-[#9C3D24]',
+              bg: 'from-[#8F3518] via-[#5A2110] to-[#241610]',
+              img: settings.heroSlides[0]?.image || products[0]?.images?.[0] || '',
+            },
+            {
+              title: '2. Craft & Making Story Checked',
+              desc: 'Every submitted product and Making Story (days taken, materials, maker photo) is reviewed by Admin.',
+              icon: CheckCircle2,
+              accent: 'text-emerald-700',
+              bg: 'from-[#2F5D46] via-[#1E3D2E] to-[#12241B]',
+              img: settings.featuredCategories[0]?.image || products[1]?.images?.[0] || '',
+            },
+            {
+              title: '3. Order Verified & Forwarded',
+              desc: 'Multi-seller carts split per artisan. Admin verifies payment & address and forwards the order to the seller.',
+              icon: PackageCheck,
+              accent: 'text-amber-700',
+              bg: 'from-[#9A5B13] via-[#633A0B] to-[#2B1904]',
+              img: settings.heroSlides[1]?.image || products[2]?.images?.[0] || '',
+            },
+            {
+              title: '4. Packed With QR Story Card',
+              desc: 'The artisan accepts, packs carefully with a printed QR Making Story card, and hands over to the courier.',
+              icon: QrCode,
+              accent: 'text-sky-700',
+              bg: 'from-[#1E3557] via-[#13233B] to-[#0B1524]',
+              img: settings.featuredCategories[1]?.image || products[0]?.images?.[0] || '',
+            },
+            {
+              title: '5. Live Tracking & Safe Delivery',
+              desc: 'Buyers track every milestone to doorstep delivery; after the return window, net earnings settle to the maker.',
+              icon: Truck,
+              accent: 'text-rose-700',
+              bg: 'from-[#6D2E46] via-[#471D2D] to-[#210D14]',
+              img: settings.heroSlides[2]?.image || products[1]?.images?.[0] || '',
+            },
+          ].map((step, idx) => {
+            const isOpen = activeProcessIdx === idx;
+            const StepIcon = step.icon;
+            return (
+              <button
+                key={step.title}
+                type="button"
+                onClick={() => setActiveProcessIdx(idx)}
+                className={`relative overflow-hidden rounded-3xl transition-all duration-500 ease-out text-left border border-[#E7DCCB]/80 shadow-sm ${
+                  isOpen
+                    ? 'md:flex-[4.2] h-64 md:h-full'
+                    : 'md:w-16 md:flex-none h-14 md:h-full hover:opacity-95'
+                }`}
+              >
+                <div className={`absolute inset-0 bg-gradient-to-b ${step.bg}`} />
+                {step.img && (
+                  <SkeletonImage
+                    src={step.img}
+                    alt={step.title}
+                    containerClassName="absolute inset-0 w-full h-full overflow-hidden"
+                    className={`w-full h-full object-cover transition-transform duration-700 ${
+                      isOpen ? 'scale-100 opacity-75' : 'scale-110 opacity-60'
+                    }`}
+                  />
+                )}
+                <div
+                  className={`absolute inset-0 transition-opacity duration-300 ${
+                    isOpen
+                      ? 'bg-gradient-to-t from-black/80 via-black/30 to-transparent'
+                      : 'bg-black/35'
+                  }`}
+                />
+
+                {isOpen ? (
+                  <div className="relative z-10 h-full p-5 sm:p-6 flex items-end">
+                    <div className="flex items-center gap-3.5 max-w-lg">
+                      <div className="w-11 h-11 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+                        <StepIcon className={`w-5 h-5 ${step.accent}`} />
+                      </div>
+                      <div className="text-white">
+                        <div className="font-serif-display text-lg sm:text-xl font-bold leading-snug">
+                          {step.title}
+                        </div>
+                        <p className="text-xs sm:text-sm text-white/90 leading-relaxed mt-0.5">
+                          {step.desc}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative z-10 h-full p-2.5 md:pb-5 flex md:flex-col items-center justify-between md:justify-end gap-2">
+                    <span className="md:hidden text-xs font-semibold text-white truncate pl-2">
+                      {step.title}
+                    </span>
+                    <div className="w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+                      <StepIcon className={`w-4 h-4 ${step.accent}`} />
+                    </div>
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* SMALL ABOUT PREVIEW ON HOME (links to /about) */}

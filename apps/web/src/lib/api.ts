@@ -26,6 +26,7 @@ function mapSeller(s: any) {
     bankAccountNumber: s.bank_account_number,
     bankIfsc: s.bank_ifsc,
     upiId: s.upi_id,
+    passbookUrl: s.passbook_url || s.passbookUrl || '',
     status: s.status,
     verifiedBy: s.verified_by,
     verifiedAt: s.verified_at,
@@ -758,6 +759,7 @@ export async function apiFetch<T = any>(
         bank_account_name: body.bankAccountName,
         bank_account_number: body.bankAccountNumber,
         bank_ifsc: body.bankIfsc,
+        upi_id: body.upiId || null,
       })
       .select()
       .single();
@@ -858,6 +860,8 @@ export async function apiFetch<T = any>(
         bankAccountName: body.bankAccountName,
         bankAccountNumber: body.bankAccountNumber,
         bankIfsc: body.bankIfsc,
+        upiId: body.upiId,
+        passbookUrl: body.passbookUrl,
       }),
     }).catch(() => undefined);
 
@@ -878,6 +882,7 @@ export async function apiFetch<T = any>(
         bank_account_name: body.bankAccountName,
         bank_account_number: body.bankAccountNumber,
         bank_ifsc: body.bankIfsc,
+        upi_id: body.upiId || null,
       })
       .eq('user_id', user.id);
     if (error && error.code !== 'PGRST205' && error.code !== '42501') {

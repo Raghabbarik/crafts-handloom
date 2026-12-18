@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardList,
   ExternalLink,
+  Landmark,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -32,7 +33,32 @@ import { apiFetch } from '@/lib/api';
 import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
 
 type OrderTab = 'New' | 'To pack' | 'Shipped' | 'Delivered' | 'Returns';
-type SellerSection = 'dashboard' | 'orders' | 'products' | 'earnings' | 'messages' | 'profile';
+type SellerSection = 'dashboard' | 'orders' | 'products' | 'earnings' | 'bank' | 'messages' | 'profile';
+
+const INDIAN_BANKS = [
+  'State Bank of India (SBI)',
+  'HDFC Bank',
+  'ICICI Bank',
+  'Axis Bank',
+  'Punjab National Bank (PNB)',
+  'Bank of Baroda',
+  'Canara Bank',
+  'Union Bank of India',
+  'UCO Bank',
+  'Indian Bank',
+  'Central Bank of India',
+  'Bank of India',
+  'Indian Overseas Bank',
+  'Odisha Gramya Bank',
+  'Utkal Grameen Bank',
+  'Kotak Mahindra Bank',
+  'IndusInd Bank',
+  'Yes Bank',
+  'IDBI Bank',
+  'Federal Bank',
+  'Bandhan Bank',
+  'India Post Payments Bank',
+];
 
 export default function SellerHubPage() {
   const { user, refreshMe, logout } = useApp();
@@ -64,6 +90,8 @@ export default function SellerHubPage() {
     bankAccountName: '',
     bankAccountNumber: '',
     bankIfsc: '',
+    upiId: '',
+    passbookUrl: '',
     bio: '',
   });
 
@@ -82,8 +110,12 @@ export default function SellerHubPage() {
     bankAccountName: '',
     bankAccountNumber: '',
     bankIfsc: '',
+    upiId: '',
+    passbookUrl: '',
     bio: '',
   });
+  const [bankSelect, setBankSelect] = useState<string>(INDIAN_BANKS[0]);
+  const [regBankSelect, setRegBankSelect] = useState<string>(INDIAN_BANKS[0]);
 
   // Add Product form
   const [categoriesList, setCategoriesList] = useState<FeaturedCategoryConfig[]>(
@@ -107,27 +139,36 @@ export default function SellerHubPage() {
     makerConsent: true,
   });
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const meSeller = await apiFetch('/sellers/me');
       setSeller(meSeller);
-      setProfileForm({
-        shopName: meSeller.shopName || '',
-        makerName: meSeller.makerName || '',
-        craftCategory: meSeller.craftCategory || '',
-        monthlyCapacity: meSeller.monthlyCapacity || '',
-        priceRange: meSeller.priceRange || '',
-        village: meSeller.village || '',
-        district: meSeller.district || '',
-        state: meSeller.state || 'Odisha',
-        pincode: meSeller.pincode || '',
-        gstinOrEnrolment: meSeller.gstinOrEnrolment || '',
-        bankAccountName: meSeller.bankAccountName || '',
-        bankAccountNumber: meSeller.bankAccountNumber || '',
-        bankIfsc: meSeller.bankIfsc || '',
-        bio: meSeller.bio || '',
-      });
+      if (!silent) {
+        setProfileForm({
+          shopName: meSeller.shopName || '',
+          makerName: meSeller.makerName || '',
+          craftCategory: meSeller.craftCategory || '',
+          monthlyCapacity: meSeller.monthlyCapacity || '',
+          priceRange: meSeller.priceRange || '',
+          village: meSeller.village || '',
+          district: meSeller.district || '',
+          state: meSeller.state || 'Odisha',
+          pincode: meSeller.pincode || '',
+          gstinOrEnrolment: meSeller.gstinOrEnrolment || '',
+          bankAccountName: meSeller.bankAccountName || '',
+          bankAccountNumber: meSeller.bankAccountNumber || '',
+          bankIfsc: meSeller.bankIfsc || '',
+          upiId: meSeller.upiId || '',
+          passbookUrl: meSeller.passbookUrl || '',
+          bio: meSeller.bio || '',
+        });
+        if (meSeller.bankAccountName) {
+          setBankSelect(
+            INDIAN_BANKS.includes(meSeller.bankAccountName) ? meSeller.bankAccountName : 'OTHER',
+          );
+        }
+      }
       const [o, p, msgs, site] = await Promise.all([
         apiFetch('/seller/orders'),
         apiFetch('/seller/payouts'),
@@ -158,8 +199,22 @@ export default function SellerHubPage() {
   }, []);
 
   useEffect(() => {
-    if (user) loadData();
-    else setLoading(false);
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    loadData(false);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') loadData(true);
+    }, 6000);
+    const onFocus = () => loadData(true);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, [user]);
 
   const registerSeller = async (e: React.FormEvent) => {
@@ -377,14 +432,32 @@ export default function SellerHubPage() {
             </label>
             <div className="grid sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label className="font-semibold text-zinc-700">Bank Account Name *</label>
-                <input
-                  placeholder="Bank Account Name"
-                  value={reg.bankAccountName}
-                  onChange={(e) => setReg({ ...reg, bankAccountName: e.target.value })}
+                <label className="font-semibold text-zinc-700">Select Bank Name *</label>
+                <select
+                  value={regBankSelect}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRegBankSelect(val);
+                    setReg({ ...reg, bankAccountName: val === 'OTHER' ? '' : val });
+                  }}
                   className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
-                  required
-                />
+                >
+                  {INDIAN_BANKS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                  <option value="OTHER">Other (Type Bank Name Manually)</option>
+                </select>
+                {regBankSelect === 'OTHER' && (
+                  <input
+                    placeholder="Enter Bank Name Manually *"
+                    value={reg.bankAccountName}
+                    onChange={(e) => setReg({ ...reg, bankAccountName: e.target.value })}
+                    className="mt-2 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                    required
+                  />
+                )}
               </div>
               <div>
                 <label className="font-semibold text-zinc-700">Account Number *</label>
@@ -401,9 +474,17 @@ export default function SellerHubPage() {
                 <input
                   placeholder="IFSC Code"
                   value={reg.bankIfsc}
-                  onChange={(e) => setReg({ ...reg, bankIfsc: e.target.value })}
+                  onChange={(e) => setReg({ ...reg, bankIfsc: e.target.value.toUpperCase() })}
                   className="mt-1 w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
                   required
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <ImageUploader
+                  folder="seller"
+                  label="Upload Bank Passbook Image (or Paste URL)"
+                  value={reg.passbookUrl}
+                  onChange={(url) => setReg({ ...reg, passbookUrl: url })}
                 />
               </div>
             </div>
@@ -472,6 +553,7 @@ export default function SellerHubPage() {
     { key: 'orders', label: `Orders (${orders.filter((o) => o.status === 'PLACED_AND_PAID').length})`, icon: Package },
     { key: 'products', label: 'Products & Stories', icon: PlusCircle },
     { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet },
+    { key: 'bank', label: 'Bank Details', icon: Landmark },
     { key: 'messages', label: `Admin Messages (${adminMessages.length})`, icon: MessageSquare },
     { key: 'profile', label: 'Seller Profile', icon: Store },
   ];
@@ -483,6 +565,7 @@ export default function SellerHubPage() {
     orders: 'Confirm forwarded orders, mark packed, and print shipping labels',
     products: 'Upload new crafts with Making Stories and manage stock levels',
     earnings: 'Track gross sales, 15% commission, 0.5% TCS, and bank payouts',
+    bank: 'Add or update your bank account & UPI details for payout settlements',
     messages: 'Direct verification updates and instructions from KalaSetu Admin',
     profile: 'Manage your artisan shop profile, village address, GSTIN & bank details',
   };
@@ -1341,6 +1424,121 @@ export default function SellerHubPage() {
                   'Saving...'
                 ) : (
                   'Save Seller Profile'
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* 7. DEDICATED BANK DETAILS SECTION (Shown in Admin Verify Sellers) */}
+          {viewSection === 'bank' && (
+            <form onSubmit={saveSellerProfile} className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                <div>
+                  <h3 className="text-base font-bold">Add Your Bank Details</h3>
+                  <p className="text-[11px] text-zinc-500">
+                    These details are visible to KalaSetu Admin during Seller Verification and used for payouts.
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                  {seller.status}
+                </span>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-zinc-700 font-semibold">Select Bank Name *</label>
+                  <select
+                    value={bankSelect}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setBankSelect(val);
+                      setProfileForm({
+                        ...profileForm,
+                        bankAccountName: val === 'OTHER' ? '' : val,
+                      });
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                  >
+                    {INDIAN_BANKS.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                    <option value="OTHER">Other (Type Bank Name Manually)</option>
+                  </select>
+                  {bankSelect === 'OTHER' && (
+                    <input
+                      value={profileForm.bankAccountName}
+                      onChange={(e) => setProfileForm({ ...profileForm, bankAccountName: e.target.value })}
+                      placeholder="Enter Bank Name Manually"
+                      className="mt-2 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                      required
+                    />
+                  )}
+                </div>
+                <div>
+                  <label className="text-zinc-700 font-semibold">Bank Account Number *</label>
+                  <input
+                    value={profileForm.bankAccountNumber}
+                    onChange={(e) => setProfileForm({ ...profileForm, bankAccountNumber: e.target.value })}
+                    placeholder="Enter bank account number"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-700 font-semibold">IFSC Code *</label>
+                  <input
+                    value={profileForm.bankIfsc}
+                    onChange={(e) => setProfileForm({ ...profileForm, bankIfsc: e.target.value.toUpperCase() })}
+                    placeholder="e.g. SBIN0001234"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-700 font-semibold">UPI ID (Optional)</label>
+                  <input
+                    value={profileForm.upiId}
+                    onChange={(e) => setProfileForm({ ...profileForm, upiId: e.target.value })}
+                    placeholder="e.g. artisan@upi"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <ImageUploader
+                    folder="seller"
+                    label="Upload Bank Passbook Image (or Paste URL)"
+                    value={profileForm.passbookUrl}
+                    onChange={(url) => setProfileForm({ ...profileForm, passbookUrl: url })}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="text-zinc-700 font-semibold">GSTIN / Enrolment Number</label>
+                  <input
+                    value={profileForm.gstinOrEnrolment}
+                    onChange={(e) => setProfileForm({ ...profileForm, gstinOrEnrolment: e.target.value })}
+                    placeholder="GSTIN or Enrolment No."
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-white font-semibold transition ${
+                  savedProfileFlash ? 'bg-emerald-600' : 'bg-[#9C3D24] hover:bg-[#7D2E19]'
+                }`}
+              >
+                {savedProfileFlash ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 ks-save-toast" /> Bank Details Saved!
+                  </>
+                ) : savingProfile ? (
+                  'Saving...'
+                ) : (
+                  'Save Bank Details'
                 )}
               </button>
             </form>
