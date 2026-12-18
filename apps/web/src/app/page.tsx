@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ProductCard } from '@/components/ProductCard';
+import { QrScannerModal } from '@/components/QrScannerModal';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
@@ -27,6 +28,7 @@ export default function HomePage() {
   const [settings, setSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
   const [slide, setSlide] = useState(0);
   const [activeProcessIdx, setActiveProcessIdx] = useState(0);
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -271,27 +273,27 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="flex flex-col md:flex-row gap-3 md:h-[340px] items-stretch">
+        <div className="flex flex-col md:flex-row gap-2.5 md:h-[270px] items-stretch">
           {[
             {
-              title: '1. Seller & Bank Verification',
-              desc: 'We verify every artisan’s workshop, village address, craft category, and bank passbook before onboarding.',
+              title: '1. Artisan & Craft Verification',
+              desc: 'Every weaver and craftsperson is verified in person at their Odisha village workshop.',
               icon: ShieldCheck,
               accent: 'text-[#9C3D24]',
               bg: 'from-[#8F3518] via-[#5A2110] to-[#241610]',
               img: settings.heroSlides[0]?.image || products[0]?.images?.[0] || '',
             },
             {
-              title: '2. Craft & Making Story Checked',
-              desc: 'Every submitted product and Making Story (days taken, materials, maker photo) is reviewed by Admin.',
+              title: '2. Product & Making Story Checked',
+              desc: 'Each handcrafted piece and its Making Story (materials, days taken, process) is verified before listing.',
               icon: CheckCircle2,
               accent: 'text-emerald-700',
               bg: 'from-[#2F5D46] via-[#1E3D2E] to-[#12241B]',
               img: settings.featuredCategories[0]?.image || products[1]?.images?.[0] || '',
             },
             {
-              title: '3. Order Verified & Forwarded',
-              desc: 'Multi-seller carts split per artisan. Admin verifies payment & address and forwards the order to the seller.',
+              title: '3. Direct Workshop Preparation',
+              desc: 'Your order goes straight to the artisan’s studio so each piece is prepared and quality-checked.',
               icon: PackageCheck,
               accent: 'text-amber-700',
               bg: 'from-[#9A5B13] via-[#633A0B] to-[#2B1904]',
@@ -299,15 +301,15 @@ export default function HomePage() {
             },
             {
               title: '4. Packed With QR Story Card',
-              desc: 'The artisan accepts, packs carefully with a printed QR Making Story card, and hands over to the courier.',
+              desc: 'Packed carefully with a printed QR Making Story card showing the maker and craft heritage.',
               icon: QrCode,
               accent: 'text-sky-700',
               bg: 'from-[#1E3557] via-[#13233B] to-[#0B1524]',
               img: settings.featuredCategories[1]?.image || products[0]?.images?.[0] || '',
             },
             {
-              title: '5. Live Tracking & Safe Delivery',
-              desc: 'Buyers track every milestone to doorstep delivery; after the return window, net earnings settle to the maker.',
+              title: '5. Safe Doorstep Delivery',
+              desc: 'Track your handcrafted parcel in real time from the artisan’s village to your doorstep.',
               icon: Truck,
               accent: 'text-rose-700',
               bg: 'from-[#6D2E46] via-[#471D2D] to-[#210D14]',
@@ -321,10 +323,10 @@ export default function HomePage() {
                 key={step.title}
                 type="button"
                 onClick={() => setActiveProcessIdx(idx)}
-                className={`relative overflow-hidden rounded-3xl transition-all duration-500 ease-out text-left border border-[#E7DCCB]/80 shadow-sm ${
+                className={`relative overflow-hidden rounded-2xl transition-all duration-500 ease-in-out text-left border border-[#E7DCCB]/80 shadow-sm ${
                   isOpen
-                    ? 'md:flex-[4.2] h-64 md:h-full'
-                    : 'md:w-16 md:flex-none h-14 md:h-full hover:opacity-95'
+                    ? 'md:flex-[4.2] h-52 md:h-full'
+                    : 'md:w-14 md:flex-none h-12 md:h-full hover:opacity-95'
                 }`}
               >
                 <div className={`absolute inset-0 bg-gradient-to-b ${step.bg}`} />
@@ -333,13 +335,13 @@ export default function HomePage() {
                     src={step.img}
                     alt={step.title}
                     containerClassName="absolute inset-0 w-full h-full overflow-hidden"
-                    className={`w-full h-full object-cover transition-transform duration-700 ${
+                    className={`w-full h-full object-cover transition-transform duration-700 ease-in-out ${
                       isOpen ? 'scale-100 opacity-75' : 'scale-110 opacity-60'
                     }`}
                   />
                 )}
                 <div
-                  className={`absolute inset-0 transition-opacity duration-300 ${
+                  className={`absolute inset-0 transition-opacity duration-500 ${
                     isOpen
                       ? 'bg-gradient-to-t from-black/80 via-black/30 to-transparent'
                       : 'bg-black/35'
@@ -347,28 +349,28 @@ export default function HomePage() {
                 />
 
                 {isOpen ? (
-                  <div className="relative z-10 h-full p-5 sm:p-6 flex items-end">
-                    <div className="flex items-center gap-3.5 max-w-lg">
-                      <div className="w-11 h-11 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
-                        <StepIcon className={`w-5 h-5 ${step.accent}`} />
+                  <div className="relative z-10 h-full p-4 sm:p-5 flex items-end transition-all duration-500 ease-in-out">
+                    <div className="flex items-center gap-3 max-w-lg">
+                      <div className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+                        <StepIcon className={`w-4 h-4 ${step.accent}`} />
                       </div>
-                      <div className="text-white">
-                        <div className="font-serif-display text-lg sm:text-xl font-bold leading-snug">
+                      <div className="text-white transition-all duration-500">
+                        <div className="font-serif-display text-base sm:text-lg font-bold leading-snug">
                           {step.title}
                         </div>
-                        <p className="text-xs sm:text-sm text-white/90 leading-relaxed mt-0.5">
+                        <p className="text-[11px] sm:text-xs text-white/90 leading-relaxed mt-0.5 transition-opacity duration-500">
                           {step.desc}
                         </p>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="relative z-10 h-full p-2.5 md:pb-5 flex md:flex-col items-center justify-between md:justify-end gap-2">
+                  <div className="relative z-10 h-full p-2 md:pb-3.5 flex md:flex-col items-center justify-between md:justify-end gap-2">
                     <span className="md:hidden text-xs font-semibold text-white truncate pl-2">
                       {step.title}
                     </span>
-                    <div className="w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
-                      <StepIcon className={`w-4 h-4 ${step.accent}`} />
+                    <div className="w-8 h-8 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+                      <StepIcon className={`w-3.5 h-3.5 ${step.accent}`} />
                     </div>
                   </div>
                 )}
@@ -425,18 +427,19 @@ export default function HomePage() {
             </h3>
             <p className="text-xs sm:text-sm text-[#6F5E53]">{settings.promoSubtitle}</p>
           </div>
-          <Link
-            href="/story/KS-MS-PASAPALLI-01"
-            className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#8F3518] text-white text-xs sm:text-sm font-semibold hover:bg-[#6F260E]"
+          <button
+            type="button"
+            onClick={() => setQrScannerOpen(true)}
+            className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#8F3518] text-white text-xs sm:text-sm font-semibold hover:bg-[#6F260E] cursor-pointer"
           >
-            <QrCode className="w-4 h-4" /> View Sample Story Card
-          </Link>
+            <QrCode className="w-4 h-4" /> Scan QR Story Card
+          </button>
         </div>
       </section>
 
-      {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (Before Footer) */}
+      {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (with Blurred Side Paddings) */}
       {reviews.length > 0 && (
-        <section className="space-y-4 overflow-hidden py-2">
+        <section className="relative space-y-4 overflow-hidden py-2">
           <div className="max-w-[1320px] mx-auto px-4 sm:px-8 text-center space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-[#9C3D24]">
               Verified Buyer Stories
@@ -446,8 +449,13 @@ export default function HomePage() {
             </h2>
           </div>
 
-          {/* Row 1: Left -> Right */}
-          <div className="overflow-hidden">
+          <div className="relative">
+            {/* Blurred Side Paddings */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r from-[#FDFBF2] via-[#FDFBF2]/85 to-transparent backdrop-blur-[2px] z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l from-[#FDFBF2] via-[#FDFBF2]/85 to-transparent backdrop-blur-[2px] z-10" />
+
+            {/* Row 1: Left -> Right */}
+            <div className="overflow-hidden">
             <div className="ks-marquee-track-ltr gap-4">
               {[0, 1].map((dup) => (
                 <div key={`ltr-${dup}`} className="flex gap-4 pr-4">
@@ -555,8 +563,11 @@ export default function HomePage() {
               ))}
             </div>
           </div>
+          </div>
         </section>
       )}
+
+      <QrScannerModal open={qrScannerOpen} onClose={() => setQrScannerOpen(false)} />
     </div>
   );
 }

@@ -30,6 +30,7 @@ import {
 } from '@/components/LocationAddressBar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
 import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
 
 type OrderTab = 'New' | 'To pack' | 'Shipped' | 'Delivered' | 'Returns';
@@ -875,6 +876,37 @@ export default function SellerHubPage() {
                       </div>
 
                       <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openOrderInvoicePrint(so)}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-zinc-300 bg-zinc-50 text-xs font-semibold hover:bg-zinc-100"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Print Invoice
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const firstItem = so.items?.[0];
+                            const matchedProd = (seller.products || []).find(
+                              (p: any) => p.id === firstItem?.productId || p.name === firstItem?.productName,
+                            );
+                            openStoryCardPrint({
+                              productName: firstItem?.productName || matchedProd?.name || 'Odisha Handcraft',
+                              productImage: matchedProd?.images?.[0],
+                              makerName: matchedProd?.makingStory?.makerName || seller.makerName,
+                              makerImage: matchedProd?.makingStory?.makerPhotoUrl || seller.photoUrl,
+                              village: matchedProd?.makingStory?.village || seller.village,
+                              district: matchedProd?.makingStory?.district || seller.district,
+                              materials: matchedProd?.makingStory?.material,
+                              daysTaken: matchedProd?.makingStory?.daysTaken,
+                              storyText: matchedProd?.makingStory?.processSummary,
+                              storyCode: matchedProd?.makingStory?.storyCode,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100"
+                        >
+                          <QrCode className="w-3.5 h-3.5" /> QR Story Card
+                        </button>
                         {so.status === 'PLACED_AND_PAID' && (
                           <>
                             <button

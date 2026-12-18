@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FDFBF2] text-[#241610] overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#FDFBF2] text-[#241610] overflow-x-clip">
       {/* Top Announcement Bar */}
       <div className="bg-[#241610] text-[#FDFBF2] text-[11px] px-4 sm:px-8 py-1.5">
         <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-2">
@@ -88,10 +88,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Sticky Header -> Morphs into Floating Pill Bar on Scroll (matches Image 1) */}
+      {/* Sticky Header -> Always Fixed at Top on Scroll */}
       <header
-        className={`sticky z-30 transition-all duration-300 ${
-          scrolled ? 'top-3 px-3 sm:px-6' : 'top-0 px-0'
+        className={`sticky top-0 z-40 transition-all duration-300 ${
+          scrolled ? 'pt-2 px-3 sm:px-6' : 'pt-0 px-0'
         }`}
       >
         <div

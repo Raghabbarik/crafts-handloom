@@ -7,9 +7,9 @@ import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 
 export function ProductCard({ product, compact = false }: { product: any; compact?: boolean }) {
-  const { addToCart, t } = useApp();
-  const [liked, setLiked] = useState(false);
+  const { addToCart, t, isLiked, toggleWishlist } = useApp();
   const [added, setAdded] = useState(false);
+  const liked = isLiked(product.id);
 
   const rawImage = product.images?.[0] || '';
   const image = isValidLiveImageUrl(rawImage) ? rawImage : '';
@@ -31,7 +31,7 @@ export function ProductCard({ product, compact = false }: { product: any; compac
         <button
           type="button"
           aria-label="Wishlist"
-          onClick={() => setLiked(!liked)}
+          onClick={() => toggleWishlist(product)}
           className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 border border-[#E7DCCB] flex items-center justify-center shadow-sm"
         >
           <Heart className={`w-4 h-4 ${liked ? 'fill-[#8F3518] text-[#8F3518]' : 'text-[#6F5E53]'}`} />

@@ -5,6 +5,12 @@ import { createClient } from '@/utils/supabase/server';
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  const forwardedProto = request.headers.get('x-forwarded-proto') || 'https';
+  const baseUrl =
+    process.env.NODE_ENV !== 'development' && forwardedHost
+      ? `${forwardedProto}://${forwardedHost}`
+      : origin;
   const code = searchParams.get('code');
   const next = searchParams.get('next') || '/';
 
@@ -25,11 +31,11 @@ export async function GET(request: Request) {
 
       if (next.startsWith('/seller') || matchedSeller || user?.user_metadata?.role === 'SELLER') {
         await supabase.auth.updateUser({ data: { role: 'SELLER' } }).catch(() => undefined);
-        return NextResponse.redirect(`${origin}/seller`);
+        return NextResponse.redirect(`${baseUrl}/seller`);
       }
-      return NextResponse.redirect(`${origin}${next}`);
+      return NextResponse.redirect(`${baseUrl}${next}`);
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=oauth_failed`);
+  return NextResponse.redirect(`${baseUrl}/login?error=oauth_failed`);
 }

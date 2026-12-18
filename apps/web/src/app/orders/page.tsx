@@ -1,11 +1,12 @@
 'use client';
 
-import { PackageCheck, RotateCcw, Truck } from 'lucide-react';
+import { FileText, PackageCheck, QrCode, RotateCcw, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
 
 const COURIER_NEXT_STATUS: Record<string, string> = {
   LABEL_CREATED: 'PICKED_UP',
@@ -18,6 +19,7 @@ export default function BuyerOrdersPage() {
   const { user, t } = useApp();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [returnTarget, setReturnTarget] = useState<any>(null);
   const [reason, setReason] = useState('DAMAGED');
   const [buyerNote, setBuyerNote] = useState('');
@@ -103,88 +105,178 @@ export default function BuyerOrdersPage() {
           You have not placed any orders yet.
         </div>
       ) : (
-        <div className="space-y-6">
-          {orders.map((order) => (
-            <div key={order.id} className="bg-white rounded-3xl border border-[#DFD1BE] p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2E8D9] pb-3">
-                <div>
-                  <span className="font-bold text-lg">Order {order.orderNumber}</span>
-                  {order.isSample && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#1E3557] text-white">
-                      SAMPLE
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {orders.map((order) => {
+            const allItems = (order.sellerOrders || []).flatMap((so: any) => so.items || []);
+            const productSummary =
+              allItems.length > 0
+                ? allItems.map((i: any) => `${i.productName}${i.quantity > 1 ? ` ×${i.quantity}` : ''}`).join(', ')
+                : `Order ${order.orderNumber}`;
+            const primarySo = order.sellerOrders?.[0];
+            const deliveryStatus = (primarySo?.status || order.paymentStatus || 'PLACED').replaceAll('_', ' ');
+            const orderDate = new Date(order.createdAt).toLocaleDateString('en-IN');
+            const deliveredDate = primarySo?.deliveredAt
+              ? new Date(primarySo.deliveredAt).toLocaleDateString('en-IN')
+              : `Est. ${new Date(new Date(order.createdAt).getTime() + 5 * 86400000).toLocaleDateString('en-IN')}`;
+
+            return (
+              <div
+                key={order.id}
+                className="bg-white rounded-2xl border border-[#DFD1BE] p-4 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="font-bold text-sm text-[#241610] line-clamp-2">{productSummary}</h2>
+                    <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF5EC] border border-[#DFD1BE] text-[#9C3D24]">
+                      {deliveryStatus}
                     </span>
-                  )}
-                  <div className="text-xs text-[#6B5B50]">
-                    Placed {new Date(order.createdAt).toLocaleDateString('en-IN')} · Payment:{' '}
-                    <strong>{order.paymentStatus}</strong>
-                    {order.paymentMethod ? ` (${order.paymentMethod.replaceAll('_', ' ')})` : ''}
                   </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-bold text-[#A33B20]">
+                  <div className="text-base font-bold text-[#A33B20]">
                     ₹{order.totalInr.toLocaleString('en-IN')}
                   </div>
-                  <div className="text-xs text-[#6B5B50]">
-                    {order.sellerOrders?.length} seller parcel(s)
+                  <div className="text-[11px] text-[#6B5B50] flex flex-wrap justify-between gap-1 pt-1 border-t border-[#F2E8D9]">
+                    <span>Ordered: <strong>{orderDate}</strong></span>
+                    <span>{primarySo?.deliveredAt ? 'Delivered' : 'Delivery'}: <strong>{deliveredDate}</strong></span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrder(order)}
+                    className="flex-1 py-2 rounded-xl bg-[#241610] text-white text-xs font-semibold hover:bg-[#9C3D24] transition"
+                  >
+                    View More
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openOrderInvoicePrint(order)}
+                    className="px-3 py-2 rounded-xl border border-[#DFD1BE] bg-[#FDFBF2] text-xs font-semibold hover:bg-[#F2E8D9]"
+                    title="Download Invoice"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#9C3D24]" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Order View More Details Modal */}
+      {selectedOrder && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-[#DFD1BE] max-w-2xl w-full p-5 sm:p-6 space-y-4 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2E8D9] pb-3">
+              <div>
+                <span className="font-bold text-lg">Order {selectedOrder.orderNumber}</span>
+                <div className="text-xs text-[#6B5B50]">
+                  Placed {new Date(selectedOrder.createdAt).toLocaleDateString('en-IN')} · Payment:{' '}
+                  <strong>{selectedOrder.paymentStatus}</strong>
+                  {selectedOrder.paymentMethod ? ` (${selectedOrder.paymentMethod.replaceAll('_', ' ')})` : ''}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openOrderInvoicePrint(selectedOrder)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#241610] text-white text-xs font-semibold hover:bg-[#9C3D24]"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Invoice (Logo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrder(null)}
+                  className="px-3 py-1.5 rounded-xl border border-[#DFD1BE] text-xs font-semibold"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            {(selectedOrder.recipientName || selectedOrder.addressLine || selectedOrder.deliveryAddress) && (
+              <div className="rounded-2xl bg-[#FDFBF2] border border-[#E7DCCB] p-3.5 text-xs grid sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
+                    Recipient &amp; Phone Number
+                  </div>
+                  <div className="font-semibold text-[#241610] mt-0.5">
+                    {selectedOrder.recipientName || selectedOrder.buyer?.name || 'Customer'} ·{' '}
+                    <span className="text-[#9C3D24]">
+                      {selectedOrder.recipientMobile || selectedOrder.buyer?.mobile || '—'}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
+                    Delivery Address
+                  </div>
+                  <div className="text-[#241610] mt-0.5">
+                    {selectedOrder.addressLine || selectedOrder.deliveryAddress?.addressLine},{' '}
+                    {selectedOrder.city || selectedOrder.deliveryAddress?.city},{' '}
+                    {selectedOrder.state || selectedOrder.deliveryAddress?.state} -{' '}
+                    {selectedOrder.pincode || selectedOrder.deliveryAddress?.pincode}
                   </div>
                 </div>
               </div>
+            )}
 
-              {(order.recipientName || order.addressLine || order.deliveryAddress) && (
-                <div className="rounded-2xl bg-[#FDFBF2] border border-[#E7DCCB] p-3.5 text-xs grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
-                      Recipient &amp; Phone Number
-                    </div>
-                    <div className="font-semibold text-[#241610] mt-0.5">
-                      {order.recipientName || order.buyer?.name || 'Customer'} ·{' '}
-                      <span className="text-[#9C3D24]">
-                        {order.recipientMobile || order.buyer?.mobile || '—'}
+            <div className="space-y-4">
+              {selectedOrder.sellerOrders?.map((so: any) => {
+                const nextStatus = so.shipment ? COURIER_NEXT_STATUS[so.shipment.status] : null;
+                return (
+                  <div key={so.id} className="rounded-2xl bg-[#FAF5EC] border border-[#DFD1BE] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold">
+                          Parcel {so.subOrderNumber} · {so.seller?.shopName}
+                        </div>
+                        <div className="text-xs text-[#6B5B50] flex items-center gap-1.5 mt-0.5">
+                          <Truck className="w-3.5 h-3.5 text-[#1E3557]" />
+                          {so.shipment?.courierName}: <code>{so.shipment?.trackingNumber}</code>
+                        </div>
+                      </div>
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white border border-[#DFD1BE]">
+                        {so.status.replaceAll('_', ' ')}
                       </span>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
-                      Delivery Address
-                    </div>
-                    <div className="text-[#241610] mt-0.5">
-                      {order.addressLine || order.deliveryAddress?.addressLine},{' '}
-                      {order.city || order.deliveryAddress?.city},{' '}
-                      {order.state || order.deliveryAddress?.state} -{' '}
-                      {order.pincode || order.deliveryAddress?.pincode}
-                    </div>
-                  </div>
-                </div>
-              )}
 
-              <div className="space-y-4">
-                {order.sellerOrders?.map((so: any) => {
-                  const nextStatus = so.shipment ? COURIER_NEXT_STATUS[so.shipment.status] : null;
-                  return (
-                    <div key={so.id} className="rounded-2xl bg-[#FAF5EC] border border-[#DFD1BE] p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    {so.items?.map((item: any) => (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 text-sm bg-white p-2.5 rounded-xl border border-[#DFD1BE]">
                         <div>
-                          <div className="text-sm font-bold">
-                            Parcel {so.subOrderNumber} · {so.seller?.shopName}
-                          </div>
-                          <div className="text-xs text-[#6B5B50] flex items-center gap-1.5 mt-0.5">
-                            <Truck className="w-3.5 h-3.5 text-[#1E3557]" />
-                            {so.shipment?.courierName}: <code>{so.shipment?.trackingNumber}</code>
+                          <div className="font-medium">{item.productName}</div>
+                          <div className="text-xs text-[#6B5B50]">
+                            Qty {item.quantity} · ₹{item.priceInr.toLocaleString('en-IN')}
                           </div>
                         </div>
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white border border-[#DFD1BE]">
-                          {so.status.replaceAll('_', ' ')}
-                        </span>
-                      </div>
-
-                      {so.items?.map((item: any) => (
-                        <div key={item.id} className="flex items-center justify-between gap-3 text-sm bg-white p-2.5 rounded-xl border border-[#DFD1BE]">
-                          <div>
-                            <div className="font-medium">{item.productName}</div>
-                            <div className="text-xs text-[#6B5B50]">
-                              Qty {item.quantity} · ₹{item.priceInr.toLocaleString('en-IN')}
-                            </div>
-                          </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openStoryCardPrint({
+                                productName: item.productName,
+                                productImage: item.product?.images?.[0],
+                                makerName:
+                                  item.product?.makingStory?.makerName ||
+                                  so.seller?.makerName ||
+                                  'KalaSetu Artisan',
+                                makerImage:
+                                  item.product?.makingStory?.makerPhotoUrl ||
+                                  so.seller?.photoUrl,
+                                village:
+                                  item.product?.makingStory?.village || so.seller?.village,
+                                district:
+                                  item.product?.makingStory?.district || so.seller?.district,
+                                materials: item.product?.makingStory?.material,
+                                daysTaken: item.product?.makingStory?.daysTaken,
+                                storyText: item.product?.makingStory?.processSummary,
+                                storyCode: item.product?.makingStory?.storyCode,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF5EC] border border-[#DFD1BE] text-[#241610] font-medium hover:bg-[#F2E8D9]"
+                          >
+                            <QrCode className="w-3 h-3 text-[#9C3D24]" /> Story Card (QR)
+                          </button>
                           {so.status === 'DELIVERED' && (!item.returns || item.returns.length === 0) && (
                             <button
                               onClick={() => setReturnTarget(item)}
@@ -193,42 +285,41 @@ export default function BuyerOrdersPage() {
                               <RotateCcw className="w-3 h-3" /> Return (7-day window)
                             </button>
                           )}
-                          {item.returns?.length > 0 && (
-                            <span className="text-xs font-semibold text-[#C98A1E]">
-                              Return: {item.returns[0].status}
-                            </span>
-                          )}
                         </div>
-                      ))}
+                        {item.returns?.length > 0 && (
+                          <span className="text-xs font-semibold text-[#C98A1E]">
+                            Return: {item.returns[0].status}
+                          </span>
+                        )}
+                      </div>
+                    ))}
 
-                      {/* Tracking Timeline */}
-                      {Array.isArray(so.shipment?.timeline) && (
-                        <div className="space-y-1.5 pt-1">
-                          <div className="text-xs font-semibold text-[#6B5B50]">Tracking Timeline</div>
-                          {so.shipment.timeline.map((ev: any, idx: number) => (
-                            <div key={idx} className="flex items-center gap-2 text-xs">
-                              <PackageCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                              <span className="font-medium">{ev.status}</span>
-                              <span className="text-[#6B5B50]">— {ev.note}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                    {Array.isArray(so.shipment?.timeline) && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="text-xs font-semibold text-[#6B5B50]">Tracking Timeline</div>
+                        {so.shipment.timeline.map((ev: any, idx: number) => (
+                          <div key={idx} className="flex items-center gap-2 text-xs">
+                            <PackageCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            <span className="font-medium">{ev.status}</span>
+                            <span className="text-[#6B5B50]">— {ev.note}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
-                      {nextStatus && (
-                        <button
-                          onClick={() => simulateCourier(so.shipment.id, nextStatus)}
-                          className="text-xs px-3 py-1.5 rounded-lg bg-[#1E3557] text-white font-medium"
-                        >
-                          [Test Courier] Advance to {nextStatus.replaceAll('_', ' ')}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                    {nextStatus && (
+                      <button
+                        onClick={() => simulateCourier(so.shipment.id, nextStatus)}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-[#1E3557] text-white font-medium"
+                      >
+                        [Test Courier] Advance to {nextStatus.replaceAll('_', ' ')}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          </div>
         </div>
       )}
 

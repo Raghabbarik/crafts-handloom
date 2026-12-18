@@ -45,6 +45,9 @@ interface AppContextValue {
   updateCartQty: (productId: string, qty: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
+  wishlist: any[];
+  isLiked: (productId: string) => boolean;
+  toggleWishlist: (product: any) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -54,6 +57,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSession | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [wishlist, setWishlist] = useState<any[]>([]);
 
   const loadSupabaseSession = async () => {
     const supabase = createClient();
@@ -108,6 +112,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     setToken(session.access_token);
+    if (typeof window !== 'undefined') {
+      const pendingRole = localStorage.getItem('kalasetu_pending_oauth_role');
+      if (pendingRole === 'SELLER') {
+        localStorage.removeItem('kalasetu_pending_oauth_role');
+        if (session.user.user_metadata?.role !== 'SELLER') {
+          await supabase.auth.updateUser({ data: { role: 'SELLER' } }).catch(() => undefined);
+        }
+      } else if (pendingRole) {
+        localStorage.removeItem('kalasetu_pending_oauth_role');
+      }
+    }
     try {
       const me = await apiFetch<UserSession>('/auth/me');
       setUser(me);
@@ -216,6 +231,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => persistCart([]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const key = `kalasetu_wishlist_${user?.id || 'guest'}`;
+    try {
+      const local = localStorage.getItem(key);
+      setWishlist(local ? JSON.parse(local) : []);
+    } catch {
+      setWishlist([]);
+    }
+    if (user?.id) {
+      fetch(`/api/wishlist?userId=${encodeURIComponent(user.id)}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.items) && d.items.length > 0) {
+            setWishlist(d.items);
+            localStorage.setItem(key, JSON.stringify(d.items));
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [user?.id]);
+
+  const isLiked = (productId: string) => wishlist.some((p) => p.id === productId);
+
+  const toggleWishlist = async (product: any) => {
+    if (!product?.id) return;
+    const key = `kalasetu_wishlist_${user?.id || 'guest'}`;
+    const exists = wishlist.some((p) => p.id === product.id);
+    const next = exists ? wishlist.filter((p) => p.id !== product.id) : [product, ...wishlist];
+    setWishlist(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, JSON.stringify(next));
+    }
+    if (user?.id) {
+      fetch('/api/wishlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, product }),
+      }).catch(() => undefined);
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -232,6 +289,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateCartQty,
         removeFromCart,
         clearCart,
+        wishlist,
+        isLiked,
+        toggleWishlist,
       }}
     >
       {children}

@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, Layers, MapPin, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { SkeletonImage } from '@/components/SkeletonImage';
 import { apiFetch } from '@/lib/api';
 
 export default function PublicStoryCardPage() {
@@ -38,11 +39,19 @@ export default function PublicStoryCardPage() {
           )}
         </div>
 
+        {story.product?.images?.[0] && (
+          <div className="h-52 rounded-2xl overflow-hidden border border-[#DFD1BE]">
+            <SkeletonImage src={story.product.images[0]} alt={story.product?.name || 'Craft'} />
+          </div>
+        )}
+
         <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF5EC] border border-[#DFD1BE]">
-          <img
-            src={story.makerPhotoUrl || '/sample-media/maker-weaver.svg'}
+          <SkeletonImage
+            src={story.makerPhotoUrl}
             alt={story.makerName}
-            className="w-16 h-16 rounded-full object-cover border border-[#A33B20]"
+            containerClassName="relative w-16 h-16 rounded-full overflow-hidden border border-[#A33B20] shrink-0"
+            className="w-full h-full object-cover"
+            fallbackLabel={story.makerName?.slice(0, 2).toUpperCase()}
           />
           <div>
             <div className="font-bold text-lg">{story.makerName}</div>
@@ -64,7 +73,7 @@ export default function PublicStoryCardPage() {
           </div>
           <div className="p-3 rounded-xl bg-[#F2E8D9]/70">
             <div className="text-xs text-[#6B5B50] flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5" /> Material
+              <Layers className="w-3.5 h-3.5" /> Materials / Ingredients Used
             </div>
             <div className="font-medium mt-0.5">{story.material}</div>
           </div>

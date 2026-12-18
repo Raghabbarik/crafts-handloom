@@ -21,6 +21,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ProductCard } from '@/components/ProductCard';
 import { useApp } from '@/context/AppContext';
 import {
   DistrictSelect,
@@ -34,7 +35,7 @@ import { apiFetch } from '@/lib/api';
 type ProfileTab = 'profile' | 'addresses' | 'wallet' | 'gifts' | 'purchases' | 'wishlist' | 'settings';
 
 export default function ProfilePage() {
-  const { user, refreshMe, logout, lang, setLang } = useApp();
+  const { user, refreshMe, logout, lang, setLang, wishlist } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<ProfileTab>('profile');
   const [editing, setEditing] = useState(false);
@@ -308,7 +309,7 @@ export default function ProfilePage() {
                     tab === 'wishlist' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
                 >
-                  <Heart className="w-4 h-4" /> Wishlist
+                  <Heart className="w-4 h-4" /> Wishlist ({wishlist.length})
                 </button>
                 <button
                   onClick={() => setTab('purchases')}
@@ -1015,9 +1016,24 @@ export default function ProfilePage() {
           )}
 
           {tab === 'wishlist' && (
-            <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 text-xs text-[#6F5E53] space-y-2 shadow-xs">
-              <h2 className="font-bold text-base text-[#241610]">Wishlist</h2>
-              <p>Tap the heart icon on any product to save crafts for later.</p>
+            <div className="bg-white rounded-2xl border border-[#E7DCCB] p-5 sm:p-6 space-y-4 shadow-xs">
+              <div className="flex items-center justify-between border-b border-[#F2E8D9] pb-3">
+                <div>
+                  <h2 className="font-bold text-base text-[#241610]">Liked Crafts / Wishlist ({wishlist.length})</h2>
+                  <p className="text-xs text-[#6F5E53]">Saved crafts for your account.</p>
+                </div>
+              </div>
+              {wishlist.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#6F5E53]">
+                  No liked products yet. Tap the heart icon on any craft to save it here.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {wishlist.map((prod: any) => (
+                    <ProductCard key={prod.id} product={prod} compact />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

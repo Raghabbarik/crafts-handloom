@@ -107,11 +107,17 @@ export default function LoginPage() {
 
   const handleGoogleLogin = async () => {
     setError('');
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('kalasetu_pending_oauth_role', role);
+    }
     const nextPath = role === 'SELLER' ? '/seller' : '/profile';
     const { error: oauthErr } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     });
     if (oauthErr) setError(oauthErr.message);
