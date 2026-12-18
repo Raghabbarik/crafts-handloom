@@ -3,8 +3,26 @@ import { NextResponse } from 'next/server';
 import { redisDel, redisGet, redisSet } from '@/lib/redis';
 import { SAMPLE_PRODUCTS } from '@/lib/sample-fallback';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+export const dynamic = 'force-dynamic';
+
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+const supabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  'placeholder-anon-key';
+
+function cleanImages(arr: any): string[] {
+  if (!Array.isArray(arr)) return [];
+  return arr.filter(
+    (u) =>
+      typeof u === 'string' &&
+      u.trim() &&
+      !u.startsWith('/uploads/') &&
+      !u.startsWith('/api/upload') &&
+      !u.startsWith('/sample-media/'),
+  );
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -71,7 +89,7 @@ export async function GET(request: Request) {
         weightGrams: p.weight_grams,
         dimensions: p.dimensions,
         description: p.description,
-        images: p.images || [],
+        images: cleanImages(p.images),
         status: p.status,
         isSample: p.is_sample,
         seller: p.sellers

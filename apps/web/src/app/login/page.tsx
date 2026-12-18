@@ -22,6 +22,7 @@ import {
   StateSelect,
   UseCurrentLocationButton,
 } from '@/components/LocationAddressBar';
+import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
 import { createClient } from '@/utils/supabase/client';
 
 export default function LoginPage() {
@@ -40,10 +41,17 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Step 2: Shop & Category
+  // Step 2: Shop & Multi-Category / Multi-Subcategory
   const [phone, setPhone] = useState('');
   const [shopName, setShopName] = useState('');
-  const [categoryType, setCategoryType] = useState<'Handloom' | 'Handicrafts' | 'Other'>('Handloom');
+  const [siteCategories, setSiteCategories] = useState<FeaturedCategoryConfig[]>(
+    DEFAULT_SITE_SETTINGS.featuredCategories,
+  );
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([
+    DEFAULT_SITE_SETTINGS.featuredCategories[0]?.slug || 'handloom-sarees',
+  ]);
+  const [selectedSubcategories, setSelectedSubcategories] = useState<string[]>([]);
+  const [includeOtherCategory, setIncludeOtherCategory] = useState(false);
   const [customCategory, setCustomCategory] = useState('');
 
   // Step 3: Address & Capacity
@@ -72,6 +80,18 @@ export default function LoginPage() {
   const [forgotCountdown, setForgotCountdown] = useState(0);
   const [newPassword, setNewPassword] = useState('');
   const [reenterPassword, setReenterPassword] = useState('');
+
+  useEffect(() => {
+    fetch('/api/site-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.featuredCategories) && d.featuredCategories.length > 0) {
+          setSiteCategories(d.featuredCategories);
+          setSelectedCategories([d.featuredCategories[0].slug]);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (sellerOtpCountdown <= 0) return;
@@ -114,8 +134,12 @@ export default function LoginPage() {
         setError('Please enter your phone number and shop name.');
         return;
       }
-      if (categoryType === 'Other' && !customCategory.trim()) {
-        setError('Please type your craft category.');
+      if (selectedCategories.length === 0 && !includeOtherCategory) {
+        setError('Please select at least one craft category.');
+        return;
+      }
+      if (includeOtherCategory && !customCategory.trim()) {
+        setError('Please type your custom craft category.');
         return;
       }
       setSellerStep(3);
@@ -155,8 +179,18 @@ export default function LoginPage() {
         throw new Error(rlData.error || 'Too many attempts. Please wait 3 minutes.');
       }
 
+      const catLabels = siteCategories
+        .filter((c) => selectedCategories.includes(c.slug))
+        .map((c) => c.label);
+      if (includeOtherCategory && customCategory.trim()) {
+        catLabels.push(customCategory.trim());
+      }
+      const subLabels = siteCategories
+        .flatMap((c) => c.subcategories || [])
+        .filter((s) => selectedSubcategories.includes(s.slug))
+        .map((s) => s.label);
       const finalCategory =
-        categoryType === 'Other' ? customCategory.trim() || 'Other Craft' : categoryType;
+        catLabels.join(', ') + (subLabels.length > 0 ? ` (${subLabels.join(', ')})` : '');
 
       if (isSignUp) {
         const { data, error: signUpErr } = await supabase.auth.signUp({
@@ -209,7 +243,7 @@ export default function LoginPage() {
               password,
               shopName: shopName || `${name}'s Craft Shop`,
               makerName: name || email.split('@')[0],
-              photoUrl: '/sample-media/maker-weaver.svg',
+              photoUrl: '',
               village: address.split(',')[0]?.trim() || 'Odisha',
               district: sellerDistrict || 'Bargarh',
               state: sellerState || 'Odisha',
@@ -830,25 +864,99 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="font-medium text-[#6F5E53]">Select craft category</label>
-                    <select
-                      value={categoryType}
-                      onChange={(e) => setCategoryType(e.target.value as any)}
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl bg-white border border-[#E7DCCB] text-sm"
-                    >
-                      <option value="Handloom">Handloom</option>
-                      <option value="Handicrafts">Handicrafts</option>
-                      <option value="Other">Others (Type your category)</option>
-                    </select>
-                    {categoryType === 'Other' && (
-                      <input
-                        value={customCategory}
-                        onChange={(e) => setCustomCategory(e.target.value)}
-                        placeholder="Type your craft category..."
-                        className="mt-2 w-full px-3 py-2.5 rounded-xl bg-white border border-[#E7DCCB] text-sm"
-                        required
-                      />
+                  <div className="space-y-2.5">
+                    <div>
+                      <label className="font-medium text-[#6F5E53]">
+                        Select Craft Categories (Select one or more)
+                      </label>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {siteCategories.map((cat) => {
+                          const active = selectedCategories.includes(cat.slug);
+                          return (
+                            <button
+                              key={cat.slug}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCategories((prev) =>
+                                  prev.includes(cat.slug)
+                                    ? prev.filter((s) => s !== cat.slug)
+                                    : [...prev, cat.slug],
+                                );
+                              }}
+                              className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                                active
+                                  ? 'bg-[#8F3518] text-white border-[#8F3518]'
+                                  : 'bg-white text-[#2C1E16] border-[#E7DCCB] hover:border-[#8F3518]'
+                              }`}
+                            >
+                              {active ? '✓ ' : ''}
+                              {cat.label}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setIncludeOtherCategory((v) => !v)}
+                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                            includeOtherCategory
+                              ? 'bg-[#8F3518] text-white border-[#8F3518]'
+                              : 'bg-white text-[#2C1E16] border-[#E7DCCB] hover:border-[#8F3518]'
+                          }`}
+                        >
+                          {includeOtherCategory ? '✓ ' : ''}Others
+                        </button>
+                      </div>
+                      {includeOtherCategory && (
+                        <input
+                          value={customCategory}
+                          onChange={(e) => setCustomCategory(e.target.value)}
+                          placeholder="Type your other craft category..."
+                          className="mt-2 w-full px-3 py-2 rounded-xl bg-white border border-[#E7DCCB] text-sm"
+                          required
+                        />
+                      )}
+                    </div>
+
+                    {siteCategories.some(
+                      (c) =>
+                        selectedCategories.includes(c.slug) &&
+                        Array.isArray(c.subcategories) &&
+                        c.subcategories.length > 0,
+                    ) && (
+                      <div>
+                        <label className="font-medium text-[#6F5E53]">
+                          Select Subcategories (Multiple allowed)
+                        </label>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {siteCategories
+                            .filter((c) => selectedCategories.includes(c.slug))
+                            .flatMap((c) => c.subcategories || [])
+                            .map((sub) => {
+                              const active = selectedSubcategories.includes(sub.slug);
+                              return (
+                                <button
+                                  key={sub.slug}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSubcategories((prev) =>
+                                      prev.includes(sub.slug)
+                                        ? prev.filter((s) => s !== sub.slug)
+                                        : [...prev, sub.slug],
+                                    );
+                                  }}
+                                  className={`px-2.5 py-1 rounded-full border text-[11px] font-medium transition ${
+                                    active
+                                      ? 'bg-[#2C1E16] text-amber-300 border-[#2C1E16]'
+                                      : 'bg-[#FAF5EC] text-[#6F5E53] border-[#E7DCCB] hover:border-[#8F3518]'
+                                  }`}
+                                >
+                                  {active ? '✓ ' : '+ '}
+                                  {sub.label}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>

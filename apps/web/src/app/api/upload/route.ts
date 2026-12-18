@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(objectPath, buffer, {
       contentType: file.type || 'image/jpeg',
       cacheControl: '31536000',
-      upsert: true,
+      upsert: false,
     });
 
     if (error) {

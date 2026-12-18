@@ -3,54 +3,30 @@
 import { Heart, ShoppingBag, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 
 export function ProductCard({ product, compact = false }: { product: any; compact?: boolean }) {
   const { addToCart, t } = useApp();
   const [liked, setLiked] = useState(false);
   const [added, setAdded] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const rawImage = product.images?.[0] || '';
-  const image =
-    rawImage && !rawImage.startsWith('/uploads/') && !rawImage.startsWith('/api/upload')
-      ? rawImage
-      : '';
+  const image = isValidLiveImageUrl(rawImage) ? rawImage : '';
   const story = product.makingStory;
   const seller = product.seller;
 
   return (
     <div className="group bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
       <div className={`relative ${compact ? 'h-32 sm:h-36' : 'h-40 sm:h-44'} bg-white/45 backdrop-blur-md overflow-hidden`}>
-        {image && !imgFailed ? (
-          <>
-            {!imgLoaded && (
-              <div className="absolute inset-0 bg-white/45 backdrop-blur-md animate-pulse" />
-            )}
-            <Link href={`/products/${product.id}`} className="block w-full h-full">
-              <img
-                src={image}
-                alt={product.name}
-                onLoad={() => setImgLoaded(true)}
-                onError={() => setImgFailed(true)}
-                className={`w-full h-full object-cover group-hover:scale-105 transition duration-300 ${
-                  imgLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-            </Link>
-          </>
-        ) : (
-          <Link
-            href={`/products/${product.id}`}
-            className="w-full h-full bg-gradient-to-br from-white/60 via-[#F7EFE4]/55 to-[#E7DCCB]/50 backdrop-blur-md border-b border-white/60 flex flex-col items-center justify-center p-3 text-center"
-          >
-            <span className="font-serif-display font-bold text-sm text-[#9C3D24] line-clamp-1">
-              {product.name.replace('[SAMPLE] ', '')}
-            </span>
-            <span className="text-[10px] text-[#6F5E53] mt-0.5">KalaSetu Craft</span>
-          </Link>
-        )}
+        <Link href={`/products/${product.id}`} className="block w-full h-full">
+          <SkeletonImage
+            src={image}
+            alt={product.name}
+            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+            fallbackLabel={product.name.replace('[SAMPLE] ', '')}
+          />
+        </Link>
 
         <button
           type="button"

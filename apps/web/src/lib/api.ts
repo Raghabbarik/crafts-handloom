@@ -158,31 +158,31 @@ export async function apiFetch<T = any>(
     if (typeof window !== 'undefined') {
       localStorage.setItem('kalasetu_site_settings', JSON.stringify(body));
     }
-    await fetch('/api/site-settings', {
+    const apiRes = await fetch('/api/site-settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }).catch(() => undefined);
+    })
+      .then((r) => r.json())
+      .catch(() => ({ ok: false, dbWarning: 'Failed to reach /api/site-settings' }));
 
-    const { error } = await supabase.from('site_settings').upsert({
-      id: 'default',
-      announcement_text: body.announcementText,
-      hero_slides: body.heroSlides,
-      featured_categories: body.featuredCategories,
-      promo_title: body.promoTitle,
-      promo_subtitle: body.promoSubtitle,
-      updated_at: new Date().toISOString(),
-    });
-    if (
-      error &&
-      error.code !== 'PGRST205' &&
-      error.code !== '42501' &&
-      !error.message?.toLowerCase().includes('row-level security') &&
-      !error.message?.toLowerCase().includes('permission denied')
-    ) {
-      throw new Error(error.message);
+    if (apiRes?.dbWarning) {
+      const { error } = await supabase.from('site_settings').upsert({
+        id: 'default',
+        announcement_text: body.announcementText,
+        hero_slides: body.heroSlides,
+        featured_categories: body.featuredCategories,
+        promo_title: body.promoTitle,
+        promo_subtitle: body.promoSubtitle,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        throw new Error(
+          `Database permission error (${error.message}). Run the SQL grant for site_settings in Supabase SQL Editor or add SUPABASE_SERVICE_ROLE_KEY.`,
+        );
+      }
     }
-    return body as T;
+    return (apiRes?.settings || body) as T;
   }
 
   // CATEGORIES

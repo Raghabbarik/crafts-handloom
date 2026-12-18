@@ -16,7 +16,7 @@ export async function uploadImageToSupabase(
 
   const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(safeName, file, {
     cacheControl: '31536000',
-    upsert: true,
+    upsert: false,
     contentType: file.type || 'image/jpeg',
   });
 

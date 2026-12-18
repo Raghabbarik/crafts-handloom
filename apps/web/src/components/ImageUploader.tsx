@@ -1,14 +1,22 @@
 'use client';
 
-import { Link2, Upload } from 'lucide-react';
+import { FolderOpen, Image as ImageIcon, Link2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { uploadImageToSupabase } from '@/lib/storage';
+import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
+
+interface GalleryItem {
+  name: string;
+  path: string;
+  folder: string;
+  url: string;
+}
 
 export function ImageUploader({
   value,
   onChange,
   folder,
-  label = 'Image URL or Upload',
+  label = 'Upload Image, Choose from Gallery, or Paste URL',
 }: {
   value: string;
   onChange: (url: string) => void;
@@ -17,6 +25,10 @@ export function ImageUploader({
 }) {
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [galleryFilter, setGalleryFilter] = useState<string>('all');
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -33,26 +45,150 @@ export function ImageUploader({
     }
   };
 
+  const openGallery = async () => {
+    setGalleryOpen(true);
+    setGalleryLoading(true);
+    try {
+      const res = await fetch('/api/gallery', { cache: 'no-store' });
+      const data = await res.json();
+      setGalleryItems(Array.isArray(data?.items) ? data.items : []);
+    } catch {
+      setGalleryItems([]);
+    } finally {
+      setGalleryLoading(false);
+    }
+  };
+
+  const hasValidUrl = isValidLiveImageUrl(value);
+  const filteredItems =
+    galleryFilter === 'all'
+      ? galleryItems
+      : galleryItems.filter((i) => i.folder === galleryFilter);
+
   return (
-    <div className="space-y-1.5">
-      {label && <div className="text-[11px] font-medium text-zinc-600">{label}</div>}
+    <div className="space-y-2">
+      {label && <div className="text-[11px] font-semibold text-zinc-700">{label}</div>}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[180px]">
+        <div className="w-10 h-10 rounded-lg border border-zinc-200 overflow-hidden shrink-0 bg-white/60 backdrop-blur-md flex items-center justify-center">
+          {hasValidUrl ? (
+            <SkeletonImage src={value} alt="Preview" />
+          ) : (
+            <ImageIcon className="w-4 h-4 text-zinc-400" />
+          )}
+        </div>
+
+        <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#9C3D24] text-white text-[11px] font-semibold cursor-pointer hover:bg-[#7D2E19] shrink-0">
+          <Upload className="w-3.5 h-3.5" />
+          <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleFile}
+            className="hidden"
+            disabled={uploading}
+          />
+        </label>
+
+        <button
+          type="button"
+          onClick={openGallery}
+          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold hover:bg-zinc-800 shrink-0"
+        >
+          <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+          <span>Gallery</span>
+        </button>
+
+        <div className="relative flex-1 min-w-[160px]">
           <Link2 className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" />
           <input
-            value={value}
+            value={hasValidUrl ? value : ''}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Paste image URL or upload →"
+            placeholder="Or paste Image URL (https://...)"
             className="w-full pl-8 pr-2.5 py-2 rounded-lg border border-zinc-300 bg-white text-xs"
           />
         </div>
-        <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#9C3D24] text-white text-xs font-semibold cursor-pointer hover:bg-[#7D2E19]">
-          <Upload className="w-3.5 h-3.5" />
-          <span>{uploading ? 'Uploading...' : 'Upload'}</span>
-          <input type="file" accept="image/*" onChange={handleFile} className="hidden" disabled={uploading} />
-        </label>
       </div>
       {err && <div className="text-[11px] text-red-600">{err}</div>}
+
+      {galleryOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-zinc-200 max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-zinc-900">Select from Supabase Media Gallery</h4>
+                <p className="text-[11px] text-zinc-500">
+                  Pick any previously uploaded image, icon, or logo
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGalleryOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              {[
+                ['all', 'All'],
+                ['admin', 'Images'],
+                ['icons', 'Icons'],
+                ['logos', 'Logos'],
+                ['seller', 'Seller'],
+              ].map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setGalleryFilter(k)}
+                  className={`px-2.5 py-1 rounded-full font-semibold border ${
+                    galleryFilter === k
+                      ? 'bg-zinc-900 text-white border-zinc-900'
+                      : 'bg-zinc-50 text-zinc-600 border-zinc-200'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              {galleryLoading ? (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                    <div key={i} className="h-24 rounded-xl bg-zinc-100 animate-pulse" />
+                  ))}
+                </div>
+              ) : filteredItems.length === 0 ? (
+                <div className="py-10 text-center text-xs text-zinc-500">
+                  No images in this folder yet. Upload an image in Admin Media Gallery or click Upload.
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                  {filteredItems.map((item) => (
+                    <button
+                      key={item.path}
+                      type="button"
+                      onClick={() => {
+                        onChange(item.url);
+                        setGalleryOpen(false);
+                      }}
+                      className="group rounded-xl border border-zinc-200 overflow-hidden bg-zinc-50 hover:border-[#9C3D24] text-left transition"
+                    >
+                      <div className="h-20 w-full overflow-hidden">
+                        <SkeletonImage src={item.url} alt={item.name} />
+                      </div>
+                      <div className="p-1.5 text-[10px] truncate text-zinc-600 font-medium">
+                        {item.folder} · {item.name}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

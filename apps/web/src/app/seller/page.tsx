@@ -20,6 +20,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
+import { SkeletonImage } from '@/components/SkeletonImage';
 import {
   DistrictSelect,
   PincodeAutoInput,
@@ -205,8 +206,8 @@ export default function SellerHubPage() {
           priceInr: Number(prod.priceInr),
           stock: Number(prod.stock),
           daysTaken: Number(prod.daysTaken),
-          images: [prod.imageUrl || '/sample-media/saree-pasapalli.svg'],
-          processPhotos: [prod.imageUrl || '/sample-media/process-tie.svg', '/sample-media/process-loom.svg'],
+          images: prod.imageUrl ? [prod.imageUrl] : [],
+          processPhotos: prod.imageUrl ? [prod.imageUrl] : [],
         }),
       });
       setMsg('Product and Making Story submitted for Admin approval.');
@@ -864,10 +865,11 @@ export default function SellerHubPage() {
                       className="bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-xs flex flex-col justify-between"
                     >
                       <div className="relative h-36 bg-[#FDFBF2] overflow-hidden">
-                        <img
-                          src={p.images?.[0] || '/sample-media/saree-pasapalli.svg'}
+                        <SkeletonImage
+                          src={p.images?.[0]}
                           alt={p.name}
                           className="w-full h-full object-cover"
+                          fallbackLabel={p.name}
                         />
                         <span
                           className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

@@ -9,6 +9,7 @@ import {
   CreditCard,
   Edit3,
   Gift,
+  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
+import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { DEFAULT_SITE_SETTINGS, SiteSettingsConfig } from '@/lib/site-settings';
@@ -36,6 +38,7 @@ import { createClient } from '@/utils/supabase/client';
 type AdminTab =
   | 'dashboard'
   | 'site-editor'
+  | 'gallery'
   | 'gift-cards'
   | 'sellers'
   | 'messages'
@@ -109,6 +112,11 @@ export default function AdminConsolePage() {
   const [msgSellerId, setMsgSellerId] = useState('');
   const [msgText, setMsgText] = useState('');
   const [editingCatIdx, setEditingCatIdx] = useState<number | null>(null);
+  const [editingSlideIdx, setEditingSlideIdx] = useState<number | null>(null);
+  const [galleryItems, setGalleryItems] = useState<any[]>([]);
+  const [galleryFolder, setGalleryFolder] = useState<'admin' | 'icons' | 'logos'>('admin');
+  const [galleryFilter, setGalleryFilter] = useState<string>('all');
+  const [galleryLoading, setGalleryLoading] = useState(false);
   const [newSubcatName, setNewSubcatName] = useState('');
   const [productFilter, setProductFilter] = useState('ALL');
   const [orderFilter, setOrderFilter] = useState('ALL');
@@ -192,8 +200,22 @@ export default function AdminConsolePage() {
     }
   };
 
+  const loadGallery = async () => {
+    setGalleryLoading(true);
+    try {
+      const res = await fetch('/api/gallery', { cache: 'no-store' });
+      const data = await res.json();
+      setGalleryItems(Array.isArray(data?.items) ? data.items : []);
+    } catch {
+      setGalleryItems([]);
+    } finally {
+      setGalleryLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadAll();
+    loadGallery();
   }, [user, adminSessionUser, search]);
 
   const parseSafeJson = async (res: Response) => {
@@ -427,6 +449,7 @@ export default function AdminConsolePage() {
   const navItems: Array<{ key: AdminTab; label: string; icon: any }> = [
     { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { key: 'site-editor', label: 'Public Site Editor', icon: Edit3 },
+    { key: 'gallery', label: 'Media Gallery', icon: ImageIcon },
     { key: 'gift-cards', label: 'Gift Cards', icon: Gift },
     { key: 'sellers', label: 'Verify Sellers', icon: ShieldCheck },
     { key: 'messages', label: 'Message Sellers', icon: MessageSquare },
@@ -448,7 +471,8 @@ export default function AdminConsolePage() {
   const ActiveSectionIcon = activeNav.icon;
   const sectionSubtitles: Record<AdminTab, string> = {
     dashboard: 'Live marketplace overview, revenue, and artisan activity',
-    'site-editor': 'Customize hero banners, featured categories, and promo cards',
+    'site-editor': 'Compact editor for hero slides, categories, and storefront banners',
+    gallery: 'Upload and manage Images, Icons, and Logos in Supabase Storage',
     'gift-cards': 'Issue and track KalaSetu buyer gift cards',
     sellers: 'Review artisan applications, bank/GST details, and verify sellers',
     messages: 'Send direct announcements and verification notes to sellers',
@@ -742,10 +766,12 @@ export default function AdminConsolePage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   {products.map((p) => (
                     <div key={p.id} className="rounded-xl border border-zinc-200 bg-zinc-50 overflow-hidden flex flex-col">
-                      <img
-                        src={p.images?.[0] || '/sample-media/saree-pasapalli.svg'}
+                      <SkeletonImage
+                        src={p.images?.[0]}
                         alt={p.name}
-                        className="w-full h-24 object-cover bg-white"
+                        containerClassName="relative w-full h-24 overflow-hidden bg-white"
+                        className="w-full h-24 object-cover"
+                        fallbackLabel={p.name.replace('[SAMPLE] ', '')}
                       />
                       <div className="p-2.5 space-y-1 text-[11px] flex-1 flex flex-col justify-between">
                         <div className="font-semibold line-clamp-1">{p.name.replace('[SAMPLE] ', '')}</div>
@@ -769,14 +795,14 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* PUBLIC SITE EDITOR TAB (Admin edits all public storefront sections) */}
+          {/* PUBLIC SITE EDITOR TAB (Compact Small Boxes) */}
           {tab === 'site-editor' && (
-            <form onSubmit={saveSiteSettings} className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-5">
-              <div className="flex items-center justify-between">
+            <form onSubmit={saveSiteSettings} className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold">Public Site Editor</h2>
-                  <p className="text-xs text-zinc-500">
-                    Edit the announcement bar, auto-scrolling hero slides, and Making Story banner shown on the public website.
+                  <h2 className="text-base font-bold">Public Site Editor</h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Edit storefront boxes, hero slides, and categories. Click Save &amp; Publish when done.
                   </p>
                 </div>
                 <button
@@ -787,56 +813,149 @@ export default function AdminConsolePage() {
                 </button>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-zinc-600">Top Announcement Bar Text</label>
-                <input
-                  value={siteSettings.announcementText}
-                  onChange={(e) => setSiteSettings({ ...siteSettings, announcementText: e.target.value })}
-                  className="mt-1 w-full px-3.5 py-2 rounded-xl border border-zinc-300 text-sm"
-                />
+              {/* Compact Top Boxes: Announcement + Promo Banner */}
+              <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
+                  <label className="font-semibold text-zinc-700">Announcement Bar</label>
+                  <input
+                    value={siteSettings.announcementText}
+                    onChange={(e) => setSiteSettings({ ...siteSettings, announcementText: e.target.value })}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                  />
+                </div>
+                <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
+                  <label className="font-semibold text-zinc-700">Promo Banner Title</label>
+                  <input
+                    value={siteSettings.promoTitle}
+                    onChange={(e) => setSiteSettings({ ...siteSettings, promoTitle: e.target.value })}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                  />
+                </div>
+                <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
+                  <label className="font-semibold text-zinc-700">Promo Banner Subtitle</label>
+                  <input
+                    value={siteSettings.promoSubtitle}
+                    onChange={(e) => setSiteSettings({ ...siteSettings, promoSubtitle: e.target.value })}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                  Auto-Scrolling Hero Slides
+              {/* Compact Small Boxes for Hero Slides */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                    Hero Slides ({siteSettings.heroSlides.length})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextIdx = siteSettings.heroSlides.length;
+                      setSiteSettings({
+                        ...siteSettings,
+                        heroSlides: [
+                          ...siteSettings.heroSlides,
+                          {
+                            eyebrow: 'Handcrafted',
+                            title: 'New Hero Slide',
+                            subtitle: 'Authentic Odisha crafts.',
+                            image: '',
+                            ctaText: 'Browse Collection',
+                            ctaHref: '/explore',
+                          },
+                        ],
+                      });
+                      setEditingSlideIdx(nextIdx);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold"
+                  >
+                    + Add Slide
+                  </button>
                 </div>
-                {siteSettings.heroSlides.map((sl, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 grid sm:grid-cols-2 gap-3 text-xs">
-                    <div className="sm:col-span-2 font-bold text-zinc-700">Slide {idx + 1}</div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {siteSettings.heroSlides.map((sl, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5 flex flex-col justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-900 font-bold text-[10px]">
+                          Slide #{idx + 1}
+                        </span>
+                        <span className="text-[10px] text-zinc-500 truncate max-w-[110px]">
+                          {sl.eyebrow}
+                        </span>
+                      </div>
+                      <div className="h-20 rounded-lg overflow-hidden bg-white border border-zinc-200">
+                        <SkeletonImage src={sl.image} alt={sl.title} fallbackLabel="Hero Slide" />
+                      </div>
+                      <div className="font-bold truncate">{sl.title}</div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingSlideIdx(editingSlideIdx === idx ? null : idx)}
+                          className="flex-1 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold"
+                        >
+                          {editingSlideIdx === idx ? 'Done' : 'Edit'}
+                        </button>
+                        {siteSettings.heroSlides.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSiteSettings({
+                                ...siteSettings,
+                                heroSlides: siteSettings.heroSlides.filter((_, i) => i !== idx),
+                              });
+                              if (editingSlideIdx === idx) setEditingSlideIdx(null);
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[11px]"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {editingSlideIdx !== null && siteSettings.heroSlides[editingSlideIdx] && (
+                  <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200 grid sm:grid-cols-2 gap-3 text-xs">
+                    <div className="sm:col-span-2 font-bold text-zinc-800">
+                      Editing Slide #{editingSlideIdx + 1}
+                    </div>
                     <div>
                       <label className="font-semibold text-zinc-700">Eyebrow Text</label>
                       <input
-                        value={sl.eyebrow}
+                        value={siteSettings.heroSlides[editingSlideIdx].eyebrow}
                         onChange={(e) => {
                           const next = [...siteSettings.heroSlides];
-                          next[idx] = { ...sl, eyebrow: e.target.value };
+                          next[editingSlideIdx] = { ...next[editingSlideIdx], eyebrow: e.target.value };
                           setSiteSettings({ ...siteSettings, heroSlides: next });
                         }}
-                        placeholder="Eyebrow"
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
                       />
                     </div>
                     <div>
                       <label className="font-semibold text-zinc-700">Slide Headline</label>
                       <input
-                        value={sl.title}
+                        value={siteSettings.heroSlides[editingSlideIdx].title}
                         onChange={(e) => {
                           const next = [...siteSettings.heroSlides];
-                          next[idx] = { ...sl, title: e.target.value };
+                          next[editingSlideIdx] = { ...next[editingSlideIdx], title: e.target.value };
                           setSiteSettings({ ...siteSettings, heroSlides: next });
                         }}
-                        placeholder="Headline"
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
                       />
                     </div>
                     <div className="sm:col-span-2">
                       <ImageUploader
                         folder="admin"
-                        label="Slide Image (Upload to Supabase Storage or paste URL)"
-                        value={sl.image}
+                        label="Slide Image (Upload, Choose from Gallery, or Paste URL)"
+                        value={siteSettings.heroSlides[editingSlideIdx].image}
                         onChange={(url) => {
                           const next = [...siteSettings.heroSlides];
-                          next[idx] = { ...sl, image: url };
+                          next[editingSlideIdx] = { ...next[editingSlideIdx], image: url };
                           setSiteSettings({ ...siteSettings, heroSlides: next });
                         }}
                       />
@@ -844,32 +963,42 @@ export default function AdminConsolePage() {
                     <div>
                       <label className="font-semibold text-zinc-700">Button Text</label>
                       <input
-                        value={sl.ctaText}
+                        value={siteSettings.heroSlides[editingSlideIdx].ctaText}
                         onChange={(e) => {
                           const next = [...siteSettings.heroSlides];
-                          next[idx] = { ...sl, ctaText: e.target.value };
+                          next[editingSlideIdx] = { ...next[editingSlideIdx], ctaText: e.target.value };
                           setSiteSettings({ ...siteSettings, heroSlides: next });
                         }}
-                        placeholder="Button Text"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Button Link</label>
+                      <input
+                        value={siteSettings.heroSlides[editingSlideIdx].ctaHref}
+                        onChange={(e) => {
+                          const next = [...siteSettings.heroSlides];
+                          next[editingSlideIdx] = { ...next[editingSlideIdx], ctaHref: e.target.value };
+                          setSiteSettings({ ...siteSettings, heroSlides: next });
+                        }}
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
                       />
                     </div>
                     <div className="sm:col-span-2">
                       <label className="font-semibold text-zinc-700">Slide Subtitle</label>
                       <textarea
-                        value={sl.subtitle}
+                        value={siteSettings.heroSlides[editingSlideIdx].subtitle}
                         onChange={(e) => {
                           const next = [...siteSettings.heroSlides];
-                          next[idx] = { ...sl, subtitle: e.target.value };
+                          next[editingSlideIdx] = { ...next[editingSlideIdx], subtitle: e.target.value };
                           setSiteSettings({ ...siteSettings, heroSlides: next });
                         }}
-                        placeholder="Subtitle"
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
                         rows={2}
                       />
                     </div>
                   </div>
-                ))}
+                )}
               </div>
 
               <div className="space-y-4">
@@ -888,7 +1017,7 @@ export default function AdminConsolePage() {
                           {
                             slug: `craft-${Date.now().toString().slice(-4)}`,
                             label: 'New Craft Category',
-                            image: '/sample-media/saree-pasapalli.svg',
+                            image: '',
                             gradientFrom: '#D99473',
                             gradientTo: '#7A3E24',
                             tall: false,
@@ -1143,25 +1272,142 @@ export default function AdminConsolePage() {
                 )}
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="font-semibold text-zinc-600">Promo Banner Title</label>
-                  <input
-                    value={siteSettings.promoTitle}
-                    onChange={(e) => setSiteSettings({ ...siteSettings, promoTitle: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-zinc-600">Promo Banner Subtitle</label>
-                  <input
-                    value={siteSettings.promoSubtitle}
-                    onChange={(e) => setSiteSettings({ ...siteSettings, promoSubtitle: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-                  />
-                </div>
+              <div className="pt-2 flex justify-end border-t border-zinc-200">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-bold hover:bg-amber-400"
+                >
+                  <Save className="w-4 h-4" /> Save &amp; Publish Changes
+                </button>
               </div>
             </form>
+          )}
+
+          {/* ADMIN MEDIA GALLERY TAB (Images, Icons, Logos stored in Supabase Storage) */}
+          {tab === 'gallery' && (
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold">Supabase Media Gallery</h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Upload Images, Icons, and Logos here so you can reuse them anywhere in Public Site Editor &amp; Products.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={galleryFolder}
+                    onChange={(e) => setGalleryFolder(e.target.value as 'admin' | 'icons' | 'logos')}
+                    className="px-2.5 py-2 rounded-xl border border-zinc-300 bg-zinc-50 text-xs font-semibold"
+                  >
+                    <option value="admin">Folder: Images</option>
+                    <option value="icons">Folder: Icons</option>
+                    <option value="logos">Folder: Logos</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9C3D24] text-white text-xs font-semibold cursor-pointer hover:bg-[#7D2E19]">
+                    <span>+ Upload File</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        fd.append('folder', galleryFolder);
+                        const res = await fetch('/api/gallery', { method: 'POST', body: fd });
+                        const data = await res.json();
+                        if (res.ok && data?.ok) {
+                          setMsg(`Uploaded to ${galleryFolder} gallery!`);
+                          loadGallery();
+                        } else {
+                          setMsg(data?.error || 'Gallery upload failed');
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {[
+                  ['all', 'All'],
+                  ['admin', 'Images'],
+                  ['icons', 'Icons'],
+                  ['logos', 'Logos'],
+                  ['seller', 'Seller Uploads'],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setGalleryFilter(k)}
+                    className={`px-3 py-1 rounded-full font-semibold border ${
+                      galleryFilter === k
+                        ? 'bg-zinc-900 text-white border-zinc-900'
+                        : 'bg-zinc-50 text-zinc-600 border-zinc-200'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              {galleryLoading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <div key={i} className="h-28 rounded-xl bg-zinc-100 animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                  {(galleryFilter === 'all'
+                    ? galleryItems
+                    : galleryItems.filter((it) => it.folder === galleryFilter)
+                  ).map((item) => (
+                    <div
+                      key={item.path}
+                      className="rounded-xl border border-zinc-200 bg-zinc-50 p-2 flex flex-col justify-between gap-1.5 text-[11px]"
+                    >
+                      <div className="h-20 rounded-lg overflow-hidden bg-white border border-zinc-200">
+                        <SkeletonImage src={item.url} alt={item.name} />
+                      </div>
+                      <div className="truncate font-medium text-zinc-700" title={item.name}>
+                        {item.folder} · {item.name}
+                      </div>
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(item.url);
+                            setMsg('Image URL copied to clipboard!');
+                          }}
+                          className="flex-1 py-1 rounded-lg bg-zinc-900 text-white text-[10px] font-semibold"
+                        >
+                          Copy URL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(`/api/gallery?path=${encodeURIComponent(item.path)}`, {
+                              method: 'DELETE',
+                            });
+                            loadGallery();
+                          }}
+                          className="px-2 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[10px]"
+                        >
+                          Del
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {galleryItems.length === 0 && (
+                    <div className="col-span-full py-10 text-center text-xs text-zinc-500">
+                      No media uploaded to Supabase Storage yet. Upload your first image, icon, or logo above.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {/* GIFT CARDS TAB */}
@@ -1449,10 +1695,12 @@ export default function AdminConsolePage() {
                     return (
                     <div key={p.id} className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-2.5 flex flex-col justify-between">
                       <div className="flex gap-3">
-                        <img
-                          src={p.images?.[0] || '/sample-media/saree-pasapalli.svg'}
+                        <SkeletonImage
+                          src={p.images?.[0]}
                           alt={p.name}
-                          className="w-16 h-16 rounded-xl object-cover border border-zinc-200 shrink-0"
+                          containerClassName="relative w-16 h-16 rounded-xl overflow-hidden border border-zinc-200 shrink-0"
+                          className="w-16 h-16 object-cover"
+                          fallbackLabel="Craft"
                         />
                         <div className="min-w-0">
                           <div className="font-bold text-xs line-clamp-2">{p.name}</div>

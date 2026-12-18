@@ -8,6 +8,10 @@ export const dynamic = 'force-dynamic';
 const KEY = 'kalasetu:site_settings';
 const TTL_30_DAYS = 60 * 60 * 24 * 30;
 
+interface StoredSiteSettings extends SiteSettingsConfig {
+  updatedAt?: number;
+}
+
 function getSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
@@ -18,7 +22,7 @@ function getSupabase() {
   return createClient(url, key);
 }
 
-function rowToSettings(row: any): SiteSettingsConfig {
+function rowToSettings(row: any): StoredSiteSettings {
   return {
     announcementText: row.announcement_text || DEFAULT_SITE_SETTINGS.announcementText,
     heroSlides:
@@ -31,11 +35,22 @@ function rowToSettings(row: any): SiteSettingsConfig {
         : DEFAULT_SITE_SETTINGS.featuredCategories,
     promoTitle: row.promo_title || DEFAULT_SITE_SETTINGS.promoTitle,
     promoSubtitle: row.promo_subtitle || DEFAULT_SITE_SETTINGS.promoSubtitle,
+    updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : 0,
   };
 }
 
-async function readSiteSettings(): Promise<SiteSettingsConfig> {
-  // 1. Try Supabase database first so deployed app always reflects database state
+async function readSiteSettings(): Promise<StoredSiteSettings> {
+  let redisData: StoredSiteSettings | null = null;
+  try {
+    const raw = await redisGet(KEY);
+    if (raw) {
+      redisData = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(raw) };
+    }
+  } catch {
+    // ignore
+  }
+
+  let dbData: StoredSiteSettings | null = null;
   const supabase = getSupabase();
   if (supabase) {
     try {
@@ -45,29 +60,20 @@ async function readSiteSettings(): Promise<SiteSettingsConfig> {
         .eq('id', 'default')
         .maybeSingle();
       if (data) {
-        const mapped = rowToSettings(data);
-        await redisSet(KEY, JSON.stringify(mapped), TTL_30_DAYS).catch(() => undefined);
-        return mapped;
+        dbData = rowToSettings(data);
       }
     } catch {
-      // fall through to Redis
+      // ignore
     }
   }
 
-  // 2. Fallback to Redis cache
-  try {
-    const raw = await redisGet(KEY);
-    if (raw) {
-      return { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(raw) };
-    }
-  } catch {
-    // fall through
+  if (redisData && dbData) {
+    return (redisData.updatedAt || 0) >= (dbData.updatedAt || 0) ? redisData : dbData;
   }
-
-  return DEFAULT_SITE_SETTINGS;
+  return dbData || redisData || DEFAULT_SITE_SETTINGS;
 }
 
-async function writeSiteSettings(next: SiteSettingsConfig): Promise<void> {
+async function writeSiteSettings(next: StoredSiteSettings): Promise<string | null> {
   const payload = JSON.stringify(next);
   await redisSet(KEY, payload, TTL_30_DAYS).catch(() => undefined);
 
@@ -81,20 +87,24 @@ async function writeSiteSettings(next: SiteSettingsConfig): Promise<void> {
         featured_categories: next.featuredCategories,
         promo_title: next.promoTitle,
         promo_subtitle: next.promoSubtitle,
-        updated_at: new Date().toISOString(),
+        updated_at: new Date(next.updatedAt || Date.now()).toISOString(),
       },
       { onConflict: 'id' },
     );
     if (error) {
-      throw new Error(`Supabase site_settings save failed: ${error.message}`);
+      return error.message;
     }
   }
+  return null;
 }
 
 function sanitizeImageUrl(url?: string): string {
   if (!url) return '';
-  // Reject ephemeral local /uploads/ or /api/upload?file= paths that don't exist in cloud deployments
-  if (url.startsWith('/uploads/') || url.startsWith('/api/upload')) {
+  if (
+    url.startsWith('/uploads/') ||
+    url.startsWith('/api/upload') ||
+    url.startsWith('/sample-media/')
+  ) {
     return '';
   }
   return url;
@@ -114,7 +124,9 @@ function findDefaultSubs(slug: string, label: string) {
 
 function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
   return {
-    ...s,
+    announcementText: s.announcementText,
+    promoTitle: s.promoTitle,
+    promoSubtitle: s.promoSubtitle,
     heroSlides: (s.heroSlides || []).map((sl) => ({ ...sl, image: sanitizeImageUrl(sl.image) })),
     featuredCategories: (s.featuredCategories || []).map((c) => ({
       ...c,
@@ -136,7 +148,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const current = await readSiteSettings();
-    const next: SiteSettingsConfig = {
+    const next: StoredSiteSettings = {
       announcementText: body.announcementText ?? current.announcementText,
       heroSlides:
         Array.isArray(body.heroSlides) && body.heroSlides.length > 0
@@ -148,9 +160,14 @@ export async function POST(req: NextRequest) {
           : current.featuredCategories,
       promoTitle: body.promoTitle ?? current.promoTitle,
       promoSubtitle: body.promoSubtitle ?? current.promoSubtitle,
+      updatedAt: Date.now(),
     };
-    await writeSiteSettings(next);
-    return NextResponse.json({ ok: true, settings: normalizeSettings(next) });
+    const dbWarning = await writeSiteSettings(next);
+    return NextResponse.json({
+      ok: true,
+      settings: normalizeSettings(next),
+      ...(dbWarning ? { dbWarning } : {}),
+    });
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || 'Failed to save site settings' },
