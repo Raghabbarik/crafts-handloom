@@ -185,6 +185,55 @@ async function gatherLiveMetrics() {
   };
 }
 
+function buildSmartChatFallback(
+  metrics: Awaited<ReturnType<typeof gatherLiveMetrics>>,
+  question: string,
+): {
+  status: 'HEALTHY' | 'WARNING' | 'CRITICAL';
+  healthScore: number;
+  summary: string;
+  problems: string[];
+  improvements: string[];
+} {
+  const q = question.toLowerCase();
+  const base = buildFallbackAnalysis(metrics);
+
+  // Greeting
+  if (/^(hi+|hello+|hey+|namaste)\b/.test(q) && q.split(/\s+/).length <= 4) {
+    return {
+      status: base.status,
+      healthScore: base.healthScore,
+      summary: `Hello! I'm KalaSetu's AI assistant. Ask me anything about your store — live site health, slow APIs, sellers (${metrics.sellersCount}), products (${metrics.productsCount}), orders (${metrics.ordersCount}), or marketing ideas.`,
+      problems: [],
+      improvements: [],
+    };
+  }
+
+  // Counts: sellers / products / orders
+  if (/(how many|count|total).*(seller|product|craft|order|sale)|seller|product|order/.test(q) && !/(error|bug|halt|slow|health|problem|issue)/.test(q)) {
+    return {
+      status: base.status,
+      healthScore: base.healthScore,
+      summary: `Right now KalaSetu has ${metrics.sellersCount} seller(s), ${metrics.productsCount} product(s), and ${metrics.ordersCount} order(s). Tracked API calls: ${metrics.totalRequests} (avg latency ${metrics.avgResponseMs}ms).`,
+      problems: [],
+      improvements: [],
+    };
+  }
+
+  // Explicit health / error / bug / slowness questions
+  if (/(health|error|bug|crash|problem|issue|halt|slow|500|latency|check)/.test(q)) {
+    return base;
+  }
+
+  return {
+    status: base.status,
+    healthScore: base.healthScore,
+    summary: `I received your question: "${question}". Live site status is currently ${base.status} (${base.healthScore}/100) with ${metrics.productsCount} products, ${metrics.sellersCount} sellers, and ${metrics.ordersCount} orders. Try asking specifically about site health, API latency, or sales/offer ideas.`,
+    problems: [],
+    improvements: [],
+  };
+}
+
 function buildFallbackAnalysis(
   metrics: Awaited<ReturnType<typeof gatherLiveMetrics>>,
   customPrompt?: string,
@@ -219,9 +268,18 @@ function buildFallbackAnalysis(
   }
 
   const improvements: string[] = [];
-  if (metrics.slowestApis[0]?.maxMs > 1000) {
+  const NON_CACHEABLE_PREFIXES = ['/api/admin-otp', '/api/seller-otp', '/api/admin-email', '/api/ai-agent', '/api/upload'];
+  const cacheableSlow = metrics.slowestApis.find(
+    (a) => a.maxMs > 1000 && !NON_CACHEABLE_PREFIXES.some((p) => a.endpoint.startsWith(p)),
+  );
+  if (cacheableSlow) {
     improvements.push(
-      `Cache or optimize ${metrics.slowestApis[0].endpoint} (peak ${metrics.slowestApis[0].maxMs}ms) using Redis TTL caching.`,
+      `Cache or optimize ${cacheableSlow.endpoint} (peak ${cacheableSlow.maxMs}ms) using Redis TTL caching.`,
+    );
+  }
+  if (metrics.slowestApis.some((a) => NON_CACHEABLE_PREFIXES.some((p) => a.endpoint.startsWith(p)))) {
+    improvements.push(
+      'External SMTP/AI endpoints (/api/admin-otp, /api/admin-email, /api/ai-agent) naturally take >1s — do NOT cache OTPs; keep rate limits enabled.',
     );
   }
   if (metrics.mostTimeSpent.length > 0) {
@@ -243,13 +301,59 @@ function buildFallbackAnalysis(
   return { status, healthScore, summary, problems, improvements };
 }
 
+async function discoverGeminiModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(8000) },
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list: string[] = [];
+    for (const m of data?.models || []) {
+      const name = String(m?.name || '').replace(/^models\//, '');
+      const methods: string[] = Array.isArray(m?.supportedGenerationMethods)
+        ? m.supportedGenerationMethods
+        : [];
+      if (name && methods.includes('generateContent') && name.includes('gemini')) {
+        list.push(name);
+      }
+    }
+    // Prefer newest flash models (3.5 > 3.0 > 2.5) for speed & free-tier quota
+    return list.sort((a, b) => {
+      const score = (n: string) =>
+        n.includes('3.5-flash-lite')
+          ? 0
+          : n.includes('3.5-flash')
+            ? 1
+            : n.includes('3.0-flash')
+              ? 2
+              : n.includes('2.5-flash')
+                ? 3
+                : n.includes('flash')
+                  ? 4
+                  : 5;
+      return score(a) - score(b);
+    });
+  } catch {
+    return [];
+  }
+}
+
 async function callGemini(promptText: string): Promise<{ text: string | null; note?: string }> {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return { text: null, note: 'GEMINI_API_KEY is not configured in environment variables.' };
   }
 
-  const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+  const preferred = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-3.0-flash',
+    'gemini-2.5-flash',
+  ];
+  const discovered = await discoverGeminiModels(apiKey);
+  const models = Array.from(new Set([...preferred, ...discovered.slice(0, 4)]));
   let lastNote = '';
 
   for (const model of models) {
@@ -277,6 +381,8 @@ async function callGemini(promptText: string): Promise<{ text: string | null; no
       } else {
         const errBody = await res.text().catch(() => '');
         lastNote = `Gemini API (${model}) returned HTTP ${res.status}: ${errBody.slice(0, 180)}`;
+        // Stop immediately on invalid API key (400/401/403) rather than retrying all models
+        if (res.status === 401 || res.status === 403) break;
       }
     } catch (err: any) {
       lastNote = `Gemini API (${model}) unreachable: ${err?.message || 'network error'}`;
@@ -357,11 +463,15 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt =
       action === 'ask'
-        ? `You are KalaSetu's autonomous AI Site Health & Performance Agent.
-Analyze the live metrics JSON below and answer the admin's question concisely in JSON ONLY (no markdown fences):
-{"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"direct answer to admin","problems":["..."],"improvements":["..."]}
+        ? `You are KalaSetu's helpful AI Admin Assistant & Site Health Agent for an Odisha handloom & handicrafts marketplace.
+Answer the admin's EXACT question directly, naturally, and concisely.
+- ONLY populate "problems" and "improvements" if the admin's question actually asks about website health, errors, bugs, slowness, APIs, performance, or improvements.
+- For casual questions, greetings, counts, marketing/offer copy, or general questions, answer them directly in "summary" and return EMPTY arrays: "problems": [], "improvements": [].
+- Never list random errors unrelated to the question.
+Respond in strict JSON ONLY (no markdown fences):
+{"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"clear direct answer to the admin's exact question","problems":[],"improvements":[]}
 Admin question: "${customPrompt}"
-Live metrics: ${JSON.stringify(metrics)}`
+Live metrics (reference only when relevant): ${JSON.stringify(metrics)}`
         : `You are KalaSetu's autonomous AI Site Health & Performance Agent monitoring an Odisha handloom & handicrafts e-commerce marketplace.
 Review the live API telemetry, errors, slow halts (>1000ms), and buyer activity JSON below.
 Respond in strict JSON ONLY (no markdown fences):
@@ -370,29 +480,30 @@ Live metrics: ${JSON.stringify(metrics)}`;
 
     const aiRes = await callGemini(systemPrompt);
     const parsed = aiRes.text ? parseAiJson(aiRes.text) : null;
-    const fallback = buildFallbackAnalysis(metrics, customPrompt);
+    const isAsk = action === 'ask';
+    const fallback = isAsk
+      ? buildSmartChatFallback(metrics, customPrompt || '')
+      : buildFallbackAnalysis(metrics, customPrompt);
 
-    const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' =
-      parsed?.status === 'CRITICAL' || parsed?.status === 'WARNING' || parsed?.status === 'HEALTHY'
-        ? parsed.status
-        : fallback.status;
-    const healthScore =
-      typeof parsed?.healthScore === 'number'
-        ? Math.max(0, Math.min(100, Math.round(parsed.healthScore)))
-        : fallback.healthScore;
+    // Always compute healthScore & status deterministically on the server from actual live metrics
+    // so the score never randomly fluctuates between 95 and 75 across different questions!
+    const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' = fallback.status;
+    const healthScore = fallback.healthScore;
     const summary =
       typeof parsed?.summary === 'string' && parsed.summary.trim()
         ? parsed.summary.trim()
         : aiRes.text && !parsed
-          ? aiRes.text.slice(0, 600)
+          ? aiRes.text.trim().slice(0, 1200)
           : fallback.summary;
-    const problems: string[] =
-      Array.isArray(parsed?.problems) && parsed.problems.length > 0
-        ? parsed.problems.map(String)
+    const problems: string[] = Array.isArray(parsed?.problems)
+      ? parsed.problems.map(String).filter(Boolean)
+      : isAsk
+        ? fallback.problems
         : fallback.problems;
-    const improvements: string[] =
-      Array.isArray(parsed?.improvements) && parsed.improvements.length > 0
-        ? parsed.improvements.map(String)
+    const improvements: string[] = Array.isArray(parsed?.improvements)
+      ? parsed.improvements.map(String).filter(Boolean)
+      : isAsk
+        ? fallback.improvements
         : fallback.improvements;
 
     const targetEmail = String(body.emailTo || config.alertEmail || process.env.ADMIN_EMAIL || '').trim();

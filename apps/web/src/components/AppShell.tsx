@@ -15,12 +15,19 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
+import { CenteredOfferModal } from '@/components/CenteredOfferModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { IntroSplash } from '@/components/IntroSplash';
 import { useApp } from '@/context/AppContext';
 import { LANGUAGES, LangCode } from '@/i18n/translations';
 import { apiFetch } from '@/lib/api';
-import { AdvertisementConfig, DEFAULT_FOOTER_CONFIG, FooterConfig } from '@/lib/site-settings';
+import {
+  AdvertisementConfig,
+  AdRotationConfig,
+  DEFAULT_AD_ROTATION,
+  DEFAULT_FOOTER_CONFIG,
+  FooterConfig,
+} from '@/lib/site-settings';
 import { isValidLiveImageUrl } from '@/components/SkeletonImage';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -31,6 +38,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const [activeAds, setActiveAds] = useState<AdvertisementConfig[]>([]);
+  const [allAds, setAllAds] = useState<AdvertisementConfig[]>([]);
+  const [adRotation, setAdRotation] = useState<AdRotationConfig>(DEFAULT_AD_ROTATION);
   const [adDismissed, setAdDismissed] = useState(false);
   const [footerConfig, setFooterConfig] = useState<FooterConfig>(DEFAULT_FOOTER_CONFIG);
   const recordedRef = useRef<Set<string>>(new Set());
@@ -41,7 +50,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         if (s?.footer) {
           setFooterConfig({ ...DEFAULT_FOOTER_CONFIG, ...s.footer });
         }
+        if (s?.adRotation) {
+          setAdRotation({ ...DEFAULT_AD_ROTATION, ...s.adRotation });
+        }
         const ads: AdvertisementConfig[] = Array.isArray(s?.ads) ? s.ads : [];
+        setAllAds(ads);
         if (ads.length === 0) {
           setActiveAds([]);
           return;
@@ -119,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-[#FDFBF2] text-[#241610] overflow-x-clip">
       <IntroSplash />
+      <CenteredOfferModal ads={allAds} rotation={adRotation} userId={user?.id} />
       {/* Frequency-Capped Advertisements & Offers Right-to-Left Scrolling Bar (No Install App box) */}
       {activeAds.length > 0 && !adDismissed && (
         <div className="bg-[#241610] text-[#FDFBF2] text-[11px] py-1.5 relative overflow-hidden">

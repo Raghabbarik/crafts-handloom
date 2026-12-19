@@ -23,55 +23,67 @@ export async function GET(req: NextRequest) {
 
   const byEmail = new Map<string, { email: string; name: string; role: string }>();
 
-  const buyers = await readBuyers().catch(() => []);
-  for (const b of buyers) {
-    if (b.email) {
-      byEmail.set(b.email.toLowerCase(), {
-        email: b.email,
-        name: b.name || b.email.split('@')[0],
-        role: 'BUYER',
-      });
-    }
-  }
-
-  const sellers = await readSellers().catch(() => []);
-  for (const s of sellers) {
-    if (s.email) {
-      byEmail.set(s.email.toLowerCase(), {
-        email: s.email,
-        name: s.makerName || s.shopName || s.email.split('@')[0],
-        role: 'SELLER',
-      });
-    }
-  }
-
-  const supabase = getSupabase();
-  if (supabase) {
-    const [{ data: profiles }, { data: dbSellers }] = await Promise.all([
-      supabase.from('profiles').select('name,email,role'),
-      supabase.from('sellers').select('maker_name,shop_name,email'),
+  try {
+    const [buyers, sellers] = await Promise.all([
+      readBuyers().catch(() => []),
+      readSellers().catch(() => []),
     ]);
-    for (const p of profiles || []) {
-      if (p.email && !byEmail.has(p.email.toLowerCase())) {
-        byEmail.set(p.email.toLowerCase(), {
-          email: p.email,
-          name: p.name || p.email.split('@')[0],
-          role: p.role || 'BUYER',
+    for (const b of buyers || []) {
+      if (b?.email) {
+        byEmail.set(String(b.email).toLowerCase(), {
+          email: b.email,
+          name: b.name || String(b.email).split('@')[0],
+          role: 'BUYER',
         });
       }
     }
-    for (const s of dbSellers || []) {
-      if (s.email) {
-        byEmail.set(s.email.toLowerCase(), {
+    for (const s of sellers || []) {
+      if (s?.email) {
+        byEmail.set(String(s.email).toLowerCase(), {
           email: s.email,
-          name: s.maker_name || s.shop_name || s.email.split('@')[0],
+          name: s.makerName || s.shopName || String(s.email).split('@')[0],
           role: 'SELLER',
         });
       }
     }
+  } catch {
+    // non-fatal
   }
 
-  return NextResponse.json({ recipients: Array.from(byEmail.values()) });
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const [{ data: profiles }, { data: dbSellers }] = await Promise.all([
+        supabase.from('profiles').select('name,email,role').then((r) => r, () => ({ data: [] as any[] })),
+        supabase.from('sellers').select('maker_name,shop_name,email').then((r) => r, () => ({ data: [] as any[] })),
+      ]);
+      for (const p of profiles || []) {
+        if (p?.email && !byEmail.has(String(p.email).toLowerCase())) {
+          byEmail.set(String(p.email).toLowerCase(), {
+            email: p.email,
+            name: p.name || String(p.email).split('@')[0],
+            role: p.role || 'BUYER',
+          });
+        }
+      }
+      for (const s of dbSellers || []) {
+        if (s?.email) {
+          byEmail.set(String(s.email).toLowerCase(), {
+            email: s.email,
+            name: s.maker_name || s.shop_name || String(s.email).split('@')[0],
+            role: 'SELLER',
+          });
+        }
+      }
+    } catch {
+      // ignore Supabase table/RLS errors so GET never crashes with 500
+    }
+  }
+
+  return NextResponse.json(
+    { recipients: Array.from(byEmail.values()) },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
 export async function POST(req: NextRequest) {

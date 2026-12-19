@@ -3,6 +3,7 @@
 import {
   Activity,
   AlertTriangle,
+  Award,
   BarChart3,
   Bell,
   Bot,
@@ -41,6 +42,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
@@ -52,6 +54,7 @@ import {
 } from '@/lib/admin-sections';
 import {
   AdvertisementConfig,
+  DEFAULT_AD_ROTATION,
   DEFAULT_FOOTER_CONFIG,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TRUST_ITEMS,
@@ -63,6 +66,7 @@ type AdminTab =
   | 'dashboard'
   | 'site-editor'
   | 'ads'
+  | 'certifications'
   | 'gallery'
   | 'gift-cards'
   | 'sellers'
@@ -220,6 +224,7 @@ export default function AdminConsolePage() {
     hours: 'Mon–Sat · 9:00 AM – 7:00 PM IST',
   });
   const [savingChannels, setSavingChannels] = useState(false);
+  const [showAddAdminForm, setShowAddAdminForm] = useState(false);
   const [newAdminForm, setNewAdminForm] = useState({
     name: '',
     email: '',
@@ -794,6 +799,7 @@ export default function AdminConsolePage() {
   const adminProfileSubItems: Array<{ key: AdminTab; label: string; icon: any; desc: string }> = (
     [
       { key: 'admin-profile', label: 'Admin Profile', icon: UserPlus, desc: 'Active session & admin accounts' },
+      { key: 'certifications', label: 'Certifications', icon: Award, desc: 'Platform verification certificates & badges' },
       { key: 'ai-agent', label: 'AI Health & Agent', icon: Bot, desc: 'Performance, improvements & Gemini email alerts' },
       { key: 'site-editor', label: 'Public Site Editor', icon: Edit3, desc: 'Hero slides, categories & footer editor' },
       { key: 'system-health', label: 'System Health & APIs', icon: Activity, desc: 'Live API calls, halts & error logs' },
@@ -828,7 +834,8 @@ export default function AdminConsolePage() {
   const sectionSubtitles: Record<AdminTab, string> = {
     dashboard: 'Live marketplace overview, revenue, and artisan activity',
     'site-editor': 'Compact editor for hero slides, trust strip, categories, banners, and footer',
-    ads: 'Run frequency-capped advertisements & offers with per-user impression & cooldown limits',
+    ads: 'Centered offer templates, one-by-one ad rotation (5m/30m) & per-user frequency caps',
+    certifications: 'Add platform verification certificates, names, badges & authenticity descriptions',
     gallery: 'Manage admin-only media and dedicated Public Gallery (/gallery) photos',
     'gift-cards': 'Issue and track KalaSetu buyer gift cards',
     sellers: 'Review artisan applications, bank/GST details, and verify sellers',
@@ -866,9 +873,11 @@ export default function AdminConsolePage() {
           {sidebarOpen ? (
             <div className="h-16 px-4 flex items-center justify-between border-b border-zinc-800">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-amber-500 text-black font-extrabold flex items-center justify-center text-sm shrink-0">
-                  KS
-                </div>
+                <img
+                  src="/icons/icon-192.svg"
+                  alt="KalaSetu"
+                  className="w-8 h-8 rounded-full border border-amber-400/60 shrink-0 bg-white object-cover"
+                />
                 <div className="truncate">
                   <div className="font-bold text-white text-sm leading-none">KalaSetu</div>
                   <div className="text-[10px] text-amber-400 mt-0.5">Admin Console</div>
@@ -891,9 +900,13 @@ export default function AdminConsolePage() {
                 onClick={() => setSidebarOpen(true)}
                 title="Open sidebar (KalaSetu)"
                 aria-label="Open sidebar"
-                className="w-10 h-10 rounded-xl bg-amber-500 text-black font-extrabold flex items-center justify-center text-sm hover:bg-amber-400 shadow-sm"
+                className="w-10 h-10 rounded-full p-0.5 bg-white border border-amber-400/60 hover:scale-105 transition shadow-sm flex items-center justify-center overflow-hidden"
               >
-                KS
+                <img
+                  src="/icons/icon-192.svg"
+                  alt="KalaSetu"
+                  className="w-full h-full rounded-full object-cover"
+                />
               </button>
             </div>
           )}
@@ -1078,34 +1091,6 @@ export default function AdminConsolePage() {
           </div>
         </header>
 
-        {/* Sub-navigation bar when viewing any section inside Admin Profile */}
-        {isInAdminProfileGroup && (
-          <div className="bg-white border-b border-zinc-200 px-4 sm:px-6 py-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
-              Admin Profile Menu:
-            </span>
-            {adminProfileSubItems.map((sub) => {
-              const SubIcon = sub.icon;
-              const activeSub = tab === sub.key;
-              return (
-                <button
-                  key={sub.key}
-                  type="button"
-                  onClick={() => setTab(sub.key)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-semibold transition border ${
-                    activeSub
-                      ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                      : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-zinc-400 hover:text-zinc-900'
-                  }`}
-                >
-                  <SubIcon className="w-3.5 h-3.5" />
-                  <span>{sub.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         <div className="p-6 space-y-5 overflow-y-auto">
           {msg && (
             <div className="ks-save-toast p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2 shadow-xs">
@@ -1117,128 +1102,18 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* DASHBOARD TAB (matches Image 2 Quantro layout) */}
+          {/* DASHBOARD TAB */}
           {tab === 'dashboard' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-2xl font-bold">Sales &amp; Craft Dashboard</h1>
-                  <p className="text-xs text-zinc-500">
-                    Track marketplace revenue, Making Story approvals, and artisan payouts.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setTab('site-editor')}
-                  className="px-4 py-2 rounded-xl bg-[#18181B] text-white text-xs font-semibold hover:bg-zinc-800"
-                >
-                  + Edit Public Storefront
-                </button>
-              </div>
-
-              {/* 4 KPI CARDS (1st dark, 3 white) */}
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-2xl bg-[#18181B] text-white p-5 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-zinc-400">
-                    <span>Total GMV</span>
-                    <Wallet className="w-4 h-4 text-amber-400" />
-                  </div>
-                  <div className="text-2xl font-bold">₹{gmv.toLocaleString('en-IN')}</div>
-                  <div className="text-[11px] text-emerald-400">+12.5% from last month</div>
-                </div>
-
-                <div className="rounded-2xl bg-white border border-zinc-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-zinc-500">
-                    <span>Total Seller Parcels</span>
-                    <ShoppingCart className="w-4 h-4 text-amber-600" />
-                  </div>
-                  <div className="text-2xl font-bold">{totalOrders}</div>
-                  <div className="text-[11px] text-emerald-600">Split per seller automatically</div>
-                </div>
-
-                <div className="rounded-2xl bg-white border border-zinc-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-zinc-500">
-                    <span>Verified Sellers</span>
-                    <Users className="w-4 h-4 text-amber-600" />
-                  </div>
-                  <div className="text-2xl font-bold">{verifiedSellers}</div>
-                  <div className="text-[11px] text-emerald-600">Odisha weavers &amp; artisans</div>
-                </div>
-
-                <div className="rounded-2xl bg-white border border-zinc-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-zinc-500">
-                    <span>Approved Stories</span>
-                    <TrendingUp className="w-4 h-4 text-amber-600" />
-                  </div>
-                  <div className="text-2xl font-bold">{approvedProducts}</div>
-                  <div className="text-[11px] text-emerald-600">100% field-checked</div>
-                </div>
-              </div>
-
-              {/* CHARTS ROW */}
-              <div className="grid lg:grid-cols-3 gap-4">
-                <div className="lg:col-span-2 bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="font-bold text-sm">Revenue Overview</h2>
-                      <p className="text-[11px] text-zinc-500">15% platform commission + 0.5% TCS</p>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#18181B] text-white text-[11px] font-semibold">
-                      This month
-                    </span>
-                  </div>
-                  <svg viewBox="0 0 600 170" className="w-full h-44">
-                    <defs>
-                      <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.35" />
-                        <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M0 140 Q 80 110, 150 120 T 300 75 T 450 95 T 600 35 L 600 170 L 0 170 Z"
-                      fill="url(#amberGrad)"
-                    />
-                    <path
-                      d="M0 140 Q 80 110, 150 120 T 300 75 T 450 95 T 600 35"
-                      fill="none"
-                      stroke="#f59e0b"
-                      strokeWidth="3"
-                    />
-                  </svg>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4">
-                  <h2 className="font-bold text-sm">Sales by Craft Category</h2>
-                  <div className="flex items-center gap-4">
-                    <svg viewBox="0 0 120 120" className="w-28 h-28 shrink-0">
-                      <circle cx="60" cy="60" r="44" fill="none" stroke="#e4e4e7" strokeWidth="16" />
-                      <circle
-                        cx="60"
-                        cy="60"
-                        r="44"
-                        fill="none"
-                        stroke="#f59e0b"
-                        strokeWidth="16"
-                        strokeDasharray="130 276"
-                      />
-                      <circle
-                        cx="60"
-                        cy="60"
-                        r="44"
-                        fill="none"
-                        stroke="#18181b"
-                        strokeWidth="16"
-                        strokeDasharray="70 276"
-                        strokeDashoffset="-130"
-                      />
-                    </svg>
-                    <div className="text-xs space-y-1.5">
-                      <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Handloom 48%</div>
-                      <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-zinc-900" /> Pattachitra 28%</div>
-                      <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-zinc-300" /> Dokra 24%</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className="space-y-4">
+              <AdminDashboardCharts
+                orders={orders}
+                sellers={sellers}
+                products={products}
+                returns={returns}
+                problems={problems}
+                categories={siteSettings.featuredCategories || []}
+                onNavigate={(nextTab) => setTab(nextTab as AdminTab)}
+              />
 
               {/* LIVE PRODUCTS IN SMALL BOXES */}
               <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
@@ -1953,14 +1828,14 @@ export default function AdminConsolePage() {
             </form>
           )}
 
-          {/* ADVERTISEMENTS & OFFERS TAB (Frequency Capped per User & Time Period) */}
+          {/* ADVERTISEMENTS & OFFERS TAB (Centered Offer Template + One-by-One Rotation) */}
           {tab === 'ads' && (
             <form onSubmit={saveSiteSettings} className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold">Advertisements &amp; Offers Manager</h2>
                   <p className="text-[11px] text-zinc-500">
-                    Control how many times a single user sees each ad and the cooldown period before showing it again.
+                    Shows centered Offer Popup Templates one-by-one (never repeats the same ad back-to-back) and scrolls active offers in the top bar.
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -1969,12 +1844,17 @@ export default function AdminConsolePage() {
                     onClick={() => {
                       const newAd: AdvertisementConfig = {
                         id: `ad-${Date.now()}`,
-                        title: 'Festive Handloom Offer — Extra 10% OFF on Sambalpuri Sarees',
-                        badge: 'OFFER',
+                        title: 'Festive Handloom Offer — Extra 10% OFF',
+                        badge: 'FESTIVE OFFER',
+                        description: 'Enjoy 10% off authentic Sambalpuri weaves & Pattachitra scrolls this week.',
+                        couponCode: 'KALA10',
+                        imageUrl: '',
                         ctaText: 'Shop Now',
                         ctaHref: '/explore',
                         maxImpressionsPerUser: 3,
-                        cooldownMinutes: 60,
+                        cooldownMinutes: 30,
+                        displaySeconds: 15,
+                        showInCenter: true,
                         active: true,
                       };
                       setSiteSettings({
@@ -1984,7 +1864,7 @@ export default function AdminConsolePage() {
                     }}
                     className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold"
                   >
-                    + Add Advertisement / Offer
+                    + Add Offer / Ad Template
                   </button>
                   <button
                     type="submit"
@@ -1995,9 +1875,95 @@ export default function AdminConsolePage() {
                 </div>
               </div>
 
+              {/* GLOBAL ONE-BY-ONE ROTATION SCHEDULE (e.g., 5 min or 30 min) */}
+              <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 grid sm:grid-cols-3 gap-3 text-xs items-center">
+                <label className="flex items-center gap-2 font-bold text-zinc-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={siteSettings.adRotation?.enabled ?? DEFAULT_AD_ROTATION.enabled}
+                    onChange={(e) =>
+                      setSiteSettings({
+                        ...siteSettings,
+                        adRotation: {
+                          ...DEFAULT_AD_ROTATION,
+                          ...(siteSettings.adRotation || {}),
+                          enabled: e.target.checked,
+                        },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#9C3D24]"
+                  />
+                  Show Centered Offer Popup
+                </label>
+                <div>
+                  <label className="font-semibold text-zinc-700">Show Next Ad Every (Minutes)</label>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="number"
+                      min={1}
+                      value={siteSettings.adRotation?.intervalMinutes ?? DEFAULT_AD_ROTATION.intervalMinutes}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          adRotation: {
+                            ...DEFAULT_AD_ROTATION,
+                            ...(siteSettings.adRotation || {}),
+                            intervalMinutes: Math.max(1, Number(e.target.value) || 1),
+                          },
+                        })
+                      }
+                      className="w-20 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white font-bold"
+                    />
+                    {[5, 15, 30].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() =>
+                          setSiteSettings({
+                            ...siteSettings,
+                            adRotation: {
+                              ...DEFAULT_AD_ROTATION,
+                              ...(siteSettings.adRotation || {}),
+                              intervalMinutes: m,
+                            },
+                          })
+                        }
+                        className={`px-2 py-1 rounded-lg border text-[10px] font-bold ${
+                          (siteSettings.adRotation?.intervalMinutes ?? 30) === m
+                            ? 'bg-zinc-900 text-white border-zinc-900'
+                            : 'bg-white text-zinc-600 border-zinc-300'
+                        }`}
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="font-semibold text-zinc-700">Default Display Duration (Seconds)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={siteSettings.adRotation?.defaultDisplaySeconds ?? DEFAULT_AD_ROTATION.defaultDisplaySeconds}
+                    onChange={(e) =>
+                      setSiteSettings({
+                        ...siteSettings,
+                        adRotation: {
+                          ...DEFAULT_AD_ROTATION,
+                          ...(siteSettings.adRotation || {}),
+                          defaultDisplaySeconds: Math.max(0, Number(e.target.value) || 0),
+                        },
+                      })
+                    }
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white font-semibold"
+                  />
+                  <div className="text-[10px] text-zinc-500 mt-0.5">0 = stays open until user closes</div>
+                </div>
+              </div>
+
               {(siteSettings.ads || []).length === 0 ? (
                 <div className="py-10 text-center text-xs text-zinc-500 border border-dashed border-zinc-300 rounded-2xl">
-                  No advertisements or offers configured. Click <strong>+ Add Advertisement / Offer</strong> to create one.
+                  No advertisements or offers configured. Click <strong>+ Add Offer / Ad Template</strong> to create one.
                 </div>
               ) : (
                 <div className="grid sm:grid-cols-2 gap-3 text-xs">
@@ -2005,10 +1971,22 @@ export default function AdminConsolePage() {
                     <div key={ad.id} className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-900 font-bold text-[10px]">
-                          Ad #{idx + 1}
+                          Offer #{idx + 1}
                         </span>
-                        <div className="flex items-center gap-2">
-                          <label className="inline-flex items-center gap-1 font-semibold cursor-pointer">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex items-center gap-1 font-semibold cursor-pointer text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={ad.showInCenter !== false}
+                              onChange={(e) => {
+                                const next = [...(siteSettings.ads || [])];
+                                next[idx] = { ...ad, showInCenter: e.target.checked };
+                                setSiteSettings({ ...siteSettings, ads: next });
+                              }}
+                            />
+                            Center Popup
+                          </label>
+                          <label className="inline-flex items-center gap-1 font-semibold cursor-pointer text-[11px]">
                             <input
                               type="checkbox"
                               checked={ad.active}
@@ -2035,6 +2013,17 @@ export default function AdminConsolePage() {
                         </div>
                       </div>
 
+                      <ImageUploader
+                        folder="admin"
+                        label="Offer Banner Image (Optional — Upload, Gallery, or URL)"
+                        value={ad.imageUrl || ''}
+                        onChange={(url) => {
+                          const next = [...(siteSettings.ads || [])];
+                          next[idx] = { ...ad, imageUrl: url };
+                          setSiteSettings({ ...siteSettings, ads: next });
+                        }}
+                      />
+
                       <div className="grid grid-cols-3 gap-2">
                         <div>
                           <label className="font-semibold text-zinc-700">Badge</label>
@@ -2050,7 +2039,7 @@ export default function AdminConsolePage() {
                           />
                         </div>
                         <div className="col-span-2">
-                          <label className="font-semibold text-zinc-700">Advertisement / Offer Text *</label>
+                          <label className="font-semibold text-zinc-700">Offer Headline *</label>
                           <input
                             value={ad.title}
                             onChange={(e) => {
@@ -2064,9 +2053,51 @@ export default function AdminConsolePage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="font-semibold text-zinc-700">Offer Details / Description</label>
+                        <textarea
+                          rows={2}
+                          value={ad.description || ''}
+                          onChange={(e) => {
+                            const next = [...(siteSettings.ads || [])];
+                            next[idx] = { ...ad, description: e.target.value };
+                            setSiteSettings({ ...siteSettings, ads: next });
+                          }}
+                          placeholder="Full offer details shown in the centered popup template..."
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="font-semibold text-zinc-700">Max Views Per User</label>
+                          <label className="font-semibold text-zinc-700">Coupon Code</label>
+                          <input
+                            value={ad.couponCode || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, couponCode: e.target.value.toUpperCase() };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            placeholder="KALA10"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-zinc-700">Display (Sec)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={ad.displaySeconds ?? siteSettings.adRotation?.defaultDisplaySeconds ?? 15}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, displaySeconds: Math.max(0, Number(e.target.value) || 0) };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-zinc-700">Max Views</label>
                           <input
                             type="number"
                             min={1}
@@ -2079,8 +2110,11 @@ export default function AdminConsolePage() {
                             className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
                           />
                         </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="font-semibold text-zinc-700">Cooldown (Minutes)</label>
+                          <label className="font-semibold text-zinc-700">Repeat After (Min)</label>
                           <input
                             type="number"
                             min={0}
@@ -2093,11 +2127,8 @@ export default function AdminConsolePage() {
                             className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
                           />
                         </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="font-semibold text-zinc-700">Start Date (Optional)</label>
+                          <label className="font-semibold text-zinc-700">Start Date</label>
                           <input
                             type="date"
                             value={ad.startAt || ''}
@@ -2106,11 +2137,11 @@ export default function AdminConsolePage() {
                               next[idx] = { ...ad, startAt: e.target.value };
                               setSiteSettings({ ...siteSettings, ads: next });
                             }}
-                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                            className="mt-1 w-full px-2 py-1.5 rounded-lg border border-zinc-300 bg-white"
                           />
                         </div>
                         <div>
-                          <label className="font-semibold text-zinc-700">End Date (Optional)</label>
+                          <label className="font-semibold text-zinc-700">End Date</label>
                           <input
                             type="date"
                             value={ad.endAt || ''}
@@ -2119,7 +2150,7 @@ export default function AdminConsolePage() {
                               next[idx] = { ...ad, endAt: e.target.value };
                               setSiteSettings({ ...siteSettings, ads: next });
                             }}
-                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                            className="mt-1 w-full px-2 py-1.5 rounded-lg border border-zinc-300 bg-white"
                           />
                         </div>
                       </div>
@@ -2148,6 +2179,153 @@ export default function AdminConsolePage() {
                               setSiteSettings({ ...siteSettings, ads: next });
                             }}
                             placeholder="/explore"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </form>
+          )}
+
+          {/* PLATFORM VERIFICATION CERTIFICATIONS TAB */}
+          {tab === 'certifications' && (
+            <form onSubmit={saveSiteSettings} className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold flex items-center gap-2">
+                    <Award className="w-5 h-5 text-amber-600" /> Platform Verification Certifications
+                  </h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Add official certificates, logos/scans, names, and a short description line. Displayed live on Home &amp; About pages.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSiteSettings({
+                        ...siteSettings,
+                        certifications: [
+                          ...(siteSettings.certifications || []),
+                          {
+                            id: `cert-${Date.now()}`,
+                            name: 'Handloom Mark Certified',
+                            description: 'Verified genuine handloom weave crafted directly by Odisha artisans.',
+                            imageUrl: '',
+                            issuer: 'Ministry of Textiles',
+                            certificateCode: '',
+                          },
+                        ],
+                      });
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold"
+                  >
+                    + Add Certificate
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold hover:bg-amber-400"
+                  >
+                    <Save className="w-4 h-4" /> Save &amp; Publish
+                  </button>
+                </div>
+              </div>
+
+              {(siteSettings.certifications || []).length === 0 ? (
+                <div className="py-10 text-center text-xs text-zinc-500 border border-dashed border-zinc-300 rounded-2xl">
+                  No certifications added yet. Click <strong>+ Add Certificate</strong> to upload your platform certificates.
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                  {(siteSettings.certifications || []).map((cert, idx) => (
+                    <div key={cert.id} className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                          Certificate #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSiteSettings({
+                              ...siteSettings,
+                              certifications: (siteSettings.certifications || []).filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="px-2 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[10px]"
+                        >
+                          Delete
+                        </button>
+                      </div>
+
+                      <ImageUploader
+                        folder="admin"
+                        label="Certificate Image / Badge (Upload, Gallery, or URL)"
+                        value={cert.imageUrl}
+                        onChange={(url) => {
+                          const next = [...(siteSettings.certifications || [])];
+                          next[idx] = { ...cert, imageUrl: url };
+                          setSiteSettings({ ...siteSettings, certifications: next });
+                        }}
+                      />
+
+                      <div>
+                        <label className="font-semibold text-zinc-700">Certificate Name *</label>
+                        <input
+                          value={cert.name}
+                          onChange={(e) => {
+                            const next = [...(siteSettings.certifications || [])];
+                            next[idx] = { ...cert, name: e.target.value };
+                            setSiteSettings({ ...siteSettings, certifications: next });
+                          }}
+                          placeholder="e.g. Handloom Mark / GI Tag Verified"
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-semibold text-zinc-700">Short Line About This Certificate *</label>
+                        <textarea
+                          rows={2}
+                          value={cert.description}
+                          onChange={(e) => {
+                            const next = [...(siteSettings.certifications || [])];
+                            next[idx] = { ...cert, description: e.target.value };
+                            setSiteSettings({ ...siteSettings, certifications: next });
+                          }}
+                          placeholder="One short line explaining what this certificate verifies..."
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          required
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="font-semibold text-zinc-700">Issuer (Optional)</label>
+                          <input
+                            value={cert.issuer || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.certifications || [])];
+                              next[idx] = { ...cert, issuer: e.target.value };
+                              setSiteSettings({ ...siteSettings, certifications: next });
+                            }}
+                            placeholder="e.g. Ministry of Textiles"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-zinc-700">Certificate ID (Optional)</label>
+                          <input
+                            value={cert.certificateCode || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.certifications || [])];
+                              next[idx] = { ...cert, certificateCode: e.target.value };
+                              setSiteSettings({ ...siteSettings, certifications: next });
+                            }}
+                            placeholder="e.g. HM-OD-2026-01"
                             className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
                           />
                         </div>
@@ -4223,7 +4401,19 @@ export default function AdminConsolePage() {
                 </span>
               </div>
 
-              {activeAdmin.isPrimary && (
+              {activeAdmin.isPrimary && !showAddAdminForm && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAdminForm(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 text-white font-bold hover:bg-[#9C3D24] shadow-xs"
+                  >
+                    <UserPlus className="w-4 h-4" /> + Add New Admin Account
+                  </button>
+                </div>
+              )}
+
+              {activeAdmin.isPrimary && showAddAdminForm && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -4246,15 +4436,25 @@ export default function AdminConsolePage() {
                     roleLabel: 'Operations Admin',
                     allowedSections: ['dashboard', 'orders', 'products', 'sellers'],
                   });
+                  setShowAddAdminForm(false);
                   loadAll(true);
                 }}
                 className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4"
               >
-                <div>
-                  <h3 className="text-base font-bold text-zinc-900">Create New Admin Credential &amp; Allocate Sections</h3>
-                  <p className="text-[11px] text-zinc-500">
-                    Choose exactly which sidebar sections this admin can view and manage. You can edit all details and permissions anytime below.
-                  </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-zinc-900">Create New Admin Credential &amp; Allocate Sections</h3>
+                    <p className="text-[11px] text-zinc-500">
+                      Choose exactly which sidebar sections this admin can view and manage. You can edit all details and permissions anytime below.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAdminForm(false)}
+                    className="px-3 py-1 rounded-lg border border-zinc-300 text-zinc-600 hover:bg-zinc-50 font-semibold text-[11px]"
+                  >
+                    Close
+                  </button>
                 </div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
@@ -4854,13 +5054,26 @@ export default function AdminConsolePage() {
                         Ask Gemini about errors, API latency, or site improvements — or review automated reports below.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={loadAiAgent}
-                      className="px-2.5 py-1 rounded-lg border border-zinc-200 text-[11px] font-semibold hover:bg-zinc-50"
-                    >
-                      {aiLoading ? 'Loading...' : 'Refresh'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch('/api/telemetry', { method: 'DELETE' }).catch(() => undefined);
+                          setMsg('Cleared old telemetry error & halt logs. Live health is now fresh.');
+                          loadAiAgent();
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 text-[11px] font-semibold hover:bg-red-50"
+                      >
+                        Clear Logs
+                      </button>
+                      <button
+                        type="button"
+                        onClick={loadAiAgent}
+                        className="px-2.5 py-1 rounded-lg border border-zinc-200 text-[11px] font-semibold hover:bg-zinc-50"
+                      >
+                        {aiLoading ? 'Loading...' : 'Refresh'}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Ask AI Agent Prompt Bar */}
@@ -4951,26 +5164,39 @@ export default function AdminConsolePage() {
                             </div>
                           )}
 
-                          <p className="text-zinc-800 leading-relaxed">{rep.summary}</p>
+                          <p className="text-zinc-800 leading-relaxed whitespace-pre-line">{rep.summary}</p>
 
-                          <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
-                            <div className="bg-white rounded-lg border border-red-100 p-2.5 space-y-1">
-                              <div className="font-bold text-red-700 text-[11px]">Problems &amp; Errors</div>
-                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
-                                {(rep.problems || []).map((p: string, i: number) => (
-                                  <li key={i}>{p}</li>
-                                ))}
-                              </ul>
+                          {((rep.problems && rep.problems.length > 0) ||
+                            (rep.improvements && rep.improvements.length > 0)) && (
+                            <div
+                              className={`grid gap-2.5 pt-1 ${
+                                rep.problems?.length > 0 && rep.improvements?.length > 0
+                                  ? 'sm:grid-cols-2'
+                                  : 'grid-cols-1'
+                              }`}
+                            >
+                              {rep.problems?.length > 0 && (
+                                <div className="bg-white rounded-lg border border-red-100 p-2.5 space-y-1">
+                                  <div className="font-bold text-red-700 text-[11px]">Problems &amp; Errors</div>
+                                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
+                                    {rep.problems.map((p: string, i: number) => (
+                                      <li key={i}>{p}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {rep.improvements?.length > 0 && (
+                                <div className="bg-white rounded-lg border border-emerald-100 p-2.5 space-y-1">
+                                  <div className="font-bold text-emerald-700 text-[11px]">Improvements</div>
+                                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
+                                    {rep.improvements.map((imp: string, i: number) => (
+                                      <li key={i}>{imp}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
                             </div>
-                            <div className="bg-white rounded-lg border border-emerald-100 p-2.5 space-y-1">
-                              <div className="font-bold text-emerald-700 text-[11px]">Improvements</div>
-                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
-                                {(rep.improvements || []).map((imp: string, i: number) => (
-                                  <li key={i}>{imp}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          </div>
+                          )}
 
                           {rep.aiNote && (
                             <div className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">

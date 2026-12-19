@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CertificationsStrip } from '@/components/CertificationsStrip';
 import { ProductCard } from '@/components/ProductCard';
 import { QrScannerModal } from '@/components/QrScannerModal';
 import { SkeletonImage } from '@/components/SkeletonImage';
@@ -567,6 +568,8 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      <CertificationsStrip certifications={settings.certifications || []} />
 
       <QrScannerModal open={qrScannerOpen} onClose={() => setQrScannerOpen(false)} />
     </div>

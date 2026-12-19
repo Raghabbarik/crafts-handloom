@@ -26,13 +26,33 @@ export interface AdvertisementConfig {
   id: string;
   title: string;
   badge: string;
+  description?: string;
+  imageUrl?: string;
+  couponCode?: string;
   ctaText?: string;
   ctaHref?: string;
   maxImpressionsPerUser: number;
   cooldownMinutes: number;
+  displaySeconds?: number;
+  showInCenter?: boolean;
   startAt?: string;
   endAt?: string;
   active: boolean;
+}
+
+export interface AdRotationConfig {
+  enabled: boolean;
+  intervalMinutes: number; // e.g., 5 or 30 minutes between centered ads
+  defaultDisplaySeconds: number; // how long each centered offer stays visible (0 = manual close)
+}
+
+export interface CertificationConfig {
+  id: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  issuer?: string;
+  certificateCode?: string;
 }
 
 export interface FooterConfig {
@@ -54,8 +74,16 @@ export interface SiteSettingsConfig {
   heroOverlayOpacity?: number;
   trustItems?: string[];
   ads?: AdvertisementConfig[];
+  adRotation?: AdRotationConfig;
+  certifications?: CertificationConfig[];
   footer?: FooterConfig;
 }
+
+export const DEFAULT_AD_ROTATION: AdRotationConfig = {
+  enabled: true,
+  intervalMinutes: 30,
+  defaultDisplaySeconds: 15,
+};
 
 export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
   backgroundImage: '',
@@ -79,6 +107,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
   heroOverlayOpacity: 88,
   trustItems: DEFAULT_TRUST_ITEMS,
   ads: [],
+  adRotation: DEFAULT_AD_ROTATION,
+  certifications: [],
   footer: DEFAULT_FOOTER_CONFIG,
   heroSlides: [
     {

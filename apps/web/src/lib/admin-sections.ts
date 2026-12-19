@@ -1,6 +1,7 @@
 export const ADMIN_SECTION_OPTIONS = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'ads', label: 'Ads & Offers' },
+  { key: 'certifications', label: 'Certifications' },
   { key: 'gallery', label: 'Media & Public Gallery' },
   { key: 'gift-cards', label: 'Gift Cards & Wallets' },
   { key: 'sellers', label: 'Verify Sellers' },

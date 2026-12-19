@@ -6,8 +6,11 @@ import { redisGet, redisSet } from '@/lib/redis';
 
 const KEY = 'kalasetu:registered_sellers';
 const TTL_30_DAYS = 60 * 60 * 24 * 30;
+const MEM_SELLERS_TTL_MS = 1000 * 60; // 1-minute fast cache to prevent >1000ms halts
 const DATA_DIR = getDataDir();
 const DATA_FILE = path.join(DATA_DIR, 'sellers.json');
+
+let memSellersCache: { data: any[]; expiresAt: number } | null = null;
 
 export function hashSellerPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -31,11 +34,17 @@ export function sanitizeSeller<T extends Record<string, any>>(s: T): Omit<T, 'pa
 }
 
 export async function readSellers(): Promise<any[]> {
+  if (memSellersCache && Date.now() < memSellersCache.expiresAt) {
+    return memSellersCache.data;
+  }
   try {
     const raw = await redisGet(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        memSellersCache = { data: parsed, expiresAt: Date.now() + MEM_SELLERS_TTL_MS };
+        return parsed;
+      }
     }
   } catch {
     // fall through to disk
@@ -43,7 +52,10 @@ export async function readSellers(): Promise<any[]> {
   try {
     const fileRaw = await readFile(DATA_FILE, 'utf8');
     const parsed = JSON.parse(fileRaw);
-    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed)) {
+      memSellersCache = { data: parsed, expiresAt: Date.now() + MEM_SELLERS_TTL_MS };
+      return parsed;
+    }
   } catch {
     // file does not exist yet
   }
@@ -51,6 +63,7 @@ export async function readSellers(): Promise<any[]> {
 }
 
 export async function writeSellers(list: any[]): Promise<void> {
+  memSellersCache = { data: list, expiresAt: Date.now() + MEM_SELLERS_TTL_MS };
   const payload = JSON.stringify(list, null, 2);
   await redisSet(KEY, payload, TTL_30_DAYS).catch(() => undefined);
   try {

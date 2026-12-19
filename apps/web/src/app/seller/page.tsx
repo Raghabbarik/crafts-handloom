@@ -330,10 +330,12 @@ export default function SellerHubPage() {
     setModalError('');
     setAddingProduct(true);
     try {
-      await apiFetch('/seller/products', {
+      const created = await apiFetch('/seller/products', {
         method: 'POST',
         body: JSON.stringify({
           ...prod,
+          sellerId: seller?.id || user?.id,
+          shopName: seller?.shopName || '',
           priceInr: Number(prod.priceInr),
           stock: Number(prod.stock),
           daysTaken: Number(prod.daysTaken),
@@ -341,7 +343,16 @@ export default function SellerHubPage() {
           processPhotos: prod.imageUrl ? [prod.imageUrl] : [],
         }),
       });
-      setMsg('Product and Making Story submitted for Admin approval.');
+      // Immediately reflect the new product with PENDING_APPROVAL status in the Seller UI
+      setSeller((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              products: [created, ...(prev.products || []).filter((x: any) => x.id !== created?.id)],
+            }
+          : prev,
+      );
+      setMsg('Product submitted! Status: Pending Admin Approval.');
       setShowAddProduct(false);
       setProd({
         name: '',
@@ -1243,15 +1254,19 @@ export default function SellerHubPage() {
                           fallbackLabel={p.name}
                         />
                         <span
-                          className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${
                             p.status === 'APPROVED'
-                              ? 'bg-emerald-700 text-white'
+                              ? 'bg-emerald-600 text-white'
                               : p.status === 'REJECTED'
-                                ? 'bg-red-700 text-white'
-                                : 'bg-amber-500 text-black'
+                                ? 'bg-red-600 text-white'
+                                : 'bg-amber-400 text-zinc-950'
                           }`}
                         >
-                          {p.status}
+                          {p.status === 'APPROVED'
+                            ? '✓ Approved & Live'
+                            : p.status === 'REJECTED'
+                              ? '✕ Rejected'
+                              : 'Pending Approval'}
                         </span>
                       </div>
                       <div className="p-3 space-y-2">

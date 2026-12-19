@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { redisGet, redisSet } from '@/lib/redis';
 import { requireAdmin, stripDangerousKeys } from '@/lib/security';
 import {
+  DEFAULT_AD_ROTATION,
   DEFAULT_FOOTER_CONFIG,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TRUST_ITEMS,
@@ -13,9 +14,17 @@ export const dynamic = 'force-dynamic';
 
 const KEY = 'kalasetu:site_settings';
 const TTL_30_DAYS = 60 * 60 * 24 * 30;
-const MEM_CACHE_TTL_MS = 1000 * 60 * 5; // 5-minute fast in-memory cache to eliminate >1000ms halts
+const MEM_CACHE_TTL_MS = 1000 * 60 * 15; // 15-minute ultra-fast memory cache
 
 let memSettingsCache: { data: StoredSiteSettings; expiresAt: number } | null = null;
+let bgRefreshInFlight = false;
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
 
 interface StoredSiteSettings extends SiteSettingsConfig {
   updatedAt?: number;
@@ -50,22 +59,12 @@ function rowToSettings(row: any): StoredSiteSettings {
   };
 }
 
-async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings> {
-  // 1. Ultra-fast in-memory cache (<1ms)
-  if (!forceFresh && memSettingsCache && Date.now() < memSettingsCache.expiresAt) {
-    return memSettingsCache.data;
-  }
-
-  // 2. Fast Redis cache (<20ms) — avoids hitting Supabase on every page load
+async function fetchFromRemoteStores(): Promise<StoredSiteSettings> {
   let redisData: StoredSiteSettings | null = null;
   try {
-    const raw = await redisGet(KEY);
+    const raw = await withTimeout(redisGet(KEY), 700, null);
     if (raw) {
       redisData = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(raw) };
-      if (!forceFresh && redisData) {
-        memSettingsCache = { data: redisData, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
-        return redisData;
-      }
     }
   } catch {
     // ignore
@@ -75,10 +74,15 @@ async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings>
   const supabase = getSupabase();
   if (supabase) {
     try {
-      const [{ data }, { data: extras }] = await Promise.all([
-        supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle(),
-        supabase.from('site_settings').select('hero_slides,featured_categories,promo_title,promo_subtitle').eq('id', 'ads_and_trust').maybeSingle(),
-      ]);
+      const [{ data }, { data: extras }, { data: certRow }] = await withTimeout(
+        Promise.all([
+          supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle(),
+          supabase.from('site_settings').select('hero_slides,featured_categories,promo_title,promo_subtitle').eq('id', 'ads_and_trust').maybeSingle(),
+          supabase.from('site_settings').select('hero_slides,featured_categories').eq('id', 'certifications').maybeSingle(),
+        ]),
+        900,
+        [{ data: null }, { data: null }, { data: null }] as any,
+      );
       if (data) {
         dbData = rowToSettings(data);
         if (extras) {
@@ -101,6 +105,12 @@ async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings>
             }
           }
         }
+        if (certRow) {
+          if (Array.isArray(certRow.hero_slides)) dbData.certifications = certRow.hero_slides;
+          if (certRow.featured_categories && !Array.isArray(certRow.featured_categories)) {
+            dbData.adRotation = { ...DEFAULT_AD_ROTATION, ...certRow.featured_categories };
+          }
+        }
       }
     } catch {
       // ignore
@@ -119,6 +129,39 @@ async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings>
     redisSet(KEY, JSON.stringify(resolved), TTL_30_DAYS).catch(() => undefined);
   }
   return resolved;
+}
+
+async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings> {
+  // 1. Always serve warm in-memory cache immediately (<2ms)
+  if (!forceFresh && memSettingsCache) {
+    if (Date.now() < memSettingsCache.expiresAt) {
+      return memSettingsCache.data;
+    }
+    // Stale-while-revalidate: refresh in background without delaying this HTTP response
+    if (!bgRefreshInFlight) {
+      bgRefreshInFlight = true;
+      fetchFromRemoteStores().finally(() => {
+        bgRefreshInFlight = false;
+      });
+    }
+    return memSettingsCache.data;
+  }
+
+  // 2. Cold boot: try Redis quickly first (<600ms) before falling back to bounded remote fetch
+  if (!forceFresh) {
+    try {
+      const raw = await withTimeout(redisGet(KEY), 500, null);
+      if (raw) {
+        const parsed = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(raw) };
+        memSettingsCache = { data: parsed, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
+        return parsed;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return fetchFromRemoteStores();
 }
 
 async function writeSiteSettings(next: StoredSiteSettings): Promise<string | null> {
@@ -153,6 +196,19 @@ async function writeSiteSettings(next: StoredSiteSettings): Promise<string | nul
           promo_subtitle: JSON.stringify(next.footer || DEFAULT_FOOTER_CONFIG),
           hero_slides: next.ads || [],
           featured_categories: next.trustItems || DEFAULT_TRUST_ITEMS,
+          updated_at: new Date(next.updatedAt || Date.now()).toISOString(),
+        },
+        { onConflict: 'id' },
+      )
+      .then(() => undefined);
+    await supabase
+      .from('site_settings')
+      .upsert(
+        {
+          id: 'certifications',
+          announcement_text: 'certifications',
+          hero_slides: next.certifications || [],
+          featured_categories: next.adRotation || DEFAULT_AD_ROTATION,
           updated_at: new Date(next.updatedAt || Date.now()).toISOString(),
         },
         { onConflict: 'id' },
@@ -198,6 +254,13 @@ function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
         ? s.trustItems
         : DEFAULT_TRUST_ITEMS,
     ads: Array.isArray(s.ads) ? s.ads : [],
+    adRotation: {
+      ...DEFAULT_AD_ROTATION,
+      ...(s.adRotation || {}),
+    },
+    certifications: Array.isArray(s.certifications)
+      ? s.certifications.map((c) => ({ ...c, imageUrl: sanitizeImageUrl(c.imageUrl) }))
+      : [],
     footer: {
       ...DEFAULT_FOOTER_CONFIG,
       ...(s.footer || {}),
@@ -250,6 +313,12 @@ export async function POST(req: NextRequest) {
           : current.heroOverlayOpacity,
       trustItems: Array.isArray(body.trustItems) ? body.trustItems : current.trustItems,
       ads: Array.isArray(body.ads) ? body.ads : current.ads,
+      adRotation: body.adRotation
+        ? { ...DEFAULT_AD_ROTATION, ...(current.adRotation || {}), ...body.adRotation }
+        : current.adRotation || DEFAULT_AD_ROTATION,
+      certifications: Array.isArray(body.certifications)
+        ? body.certifications
+        : current.certifications || [],
       footer: body.footer
         ? { ...DEFAULT_FOOTER_CONFIG, ...(current.footer || {}), ...body.footer }
         : current.footer || DEFAULT_FOOTER_CONFIG,

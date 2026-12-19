@@ -849,6 +849,29 @@ export async function apiFetch<T = any>(
         ? JSON.parse(localStorage.getItem('kalasetu_seller_overrides') || '{}')
         : {};
 
+    const mergeSellerProducts = async (baseSeller: any) => {
+      if (!baseSeller || typeof window === 'undefined') return baseSeller;
+      try {
+        const res = await fetch(
+          `/api/products-store?sellerId=${encodeURIComponent(baseSeller.id || activeUser.id)}&email=${encodeURIComponent(baseSeller.email || activeUser.email || '')}`,
+          { cache: 'no-store' },
+        );
+        if (res.ok) {
+          const json = await res.json();
+          const storeProds = Array.isArray(json?.products) ? json.products : [];
+          const existing = Array.isArray(baseSeller.products) ? baseSeller.products : [];
+          const byId = new Map<string, any>();
+          for (const p of [...storeProds, ...existing]) {
+            if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
+          }
+          return { ...baseSeller, products: Array.from(byId.values()) };
+        }
+      } catch {
+        // ignore
+      }
+      return baseSeller;
+    };
+
     if (uidErr && !data && !storeSeller) throw new Error('No seller profile');
     if (!uidErr && data) {
       const mapped = mapSeller(data);
@@ -858,22 +881,22 @@ export async function apiFetch<T = any>(
           storeSeller?.status === 'VERIFIED' || overrideStatus === 'VERIFIED'
             ? 'VERIFIED'
             : overrideStatus || storeSeller?.status || mapped.status;
-        return {
+        return (await mergeSellerProducts({
           ...mapped,
           photoUrl: storeSeller?.photoUrl || mapped.photoUrl || '',
           coverUrl: storeSeller?.coverUrl || mapped.coverUrl || '',
           passbookUrl: storeSeller?.passbookUrl || mapped.passbookUrl || '',
           status: effectiveStatus,
-        } as T;
+        })) as T;
       }
     }
     if (storeSeller) {
       const overrideStatus = overrides[storeSeller.id] || overrides[activeUser.id];
-      return {
+      return (await mergeSellerProducts({
         ...storeSeller,
         status: overrideStatus || storeSeller.status,
         products: [],
-      } as T;
+      })) as T;
     }
     throw new Error('No seller profile');
   }
@@ -949,7 +972,7 @@ export async function apiFetch<T = any>(
   }
 
   if (cleanPath === '/seller/products' && method === 'POST') {
-    let activeUser: { id: string; email?: string | null } | null = user
+    let activeUser: { id: string; email?: string | null; shopName?: string } | null = user
       ? { id: user.id, email: user.email }
       : null;
     if (!activeUser && typeof window !== 'undefined') {
@@ -957,7 +980,13 @@ export async function apiFetch<T = any>(
         const raw = localStorage.getItem('kalasetu_verified_seller');
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed?.email) activeUser = { id: parsed.userId || parsed.id, email: parsed.email };
+          if (parsed?.email) {
+            activeUser = {
+              id: parsed.userId || parsed.id,
+              email: parsed.email,
+              shopName: parsed.shopName,
+            };
+          }
         }
       } catch {
         // ignore
@@ -965,65 +994,40 @@ export async function apiFetch<T = any>(
     }
     if (!activeUser) throw new Error('Not signed in');
 
-    let sellerId: string | null = null;
-    const { data: byUid } = await supabase
-      .from('sellers')
-      .select('id')
-      .eq('user_id', activeUser.id)
-      .maybeSingle();
-    sellerId = byUid?.id || null;
-
-    if (!sellerId && activeUser.email) {
-      const { data: byEmail } = await supabase
-        .from('sellers')
-        .select('id')
-        .eq('email', activeUser.email)
-        .maybeSingle();
-      sellerId = byEmail?.id || null;
-    }
-
-    if (!sellerId) {
-      throw new Error('Seller profile not found in database. Please save your Seller Profile first.');
-    }
-
-    const { data: prod, error: pErr } = await supabase
-      .from('products')
-      .insert({
-        seller_id: sellerId,
-        name: body.name,
-        category: body.category,
-        district: body.district,
-        price_inr: body.priceInr,
-        stock: body.stock,
-        description: body.description,
-        images: body.images,
-        status: 'PENDING_APPROVAL',
-      })
-      .select()
-      .single();
-    checkErr(pErr);
-
-    const { error: msErr } = await supabase.from('making_stories').insert({
-      product_id: prod.id,
-      story_code: `KS-MS-${Date.now().toString(36).toUpperCase()}`,
-      maker_name: body.makerName,
-      village: body.village,
-      district: body.district,
-      process_summary: body.processSummary,
-      days_taken: body.daysTaken,
-      material: body.material,
-      meaning: body.meaning,
-      process_photos: body.processPhotos || body.images,
-      maker_consent: body.makerConsent,
+    // Always persist instantly to /api/products-store (fast, zero hang, works for Redis- & Supabase-backed sellers)
+    const storeRes = await fetch('/api/products-store', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...body,
+        sellerId: body.sellerId || activeUser.id,
+        sellerUserId: activeUser.id,
+        sellerEmail: activeUser.email || '',
+        shopName: body.shopName || activeUser.shopName || 'KalaSetu Artisan Shop',
+      }),
     });
-    if (msErr && msErr.code !== '42501') checkErr(msErr);
-    return mapProduct(prod) as T;
+    const storeJson = await storeRes.json().catch(() => ({}));
+    if (!storeRes.ok || !storeJson?.product) {
+      throw new Error(storeJson?.error || 'Failed to save product.');
+    }
+
+    // Clear public cache so approved updates appear promptly
+    if (typeof window !== 'undefined') {
+      fetch('/api/cache/products', { method: 'DELETE' }).catch(() => undefined);
+    }
+    return storeJson.product as T;
   }
 
   if (cleanPath.startsWith('/seller/products/') && cleanPath.endsWith('/stock')) {
     const id = cleanPath.split('/')[3];
-    const { error } = await supabase.from('products').update({ stock: body.stock }).eq('id', id);
-    checkErr(error);
+    if (typeof window !== 'undefined') {
+      await fetch('/api/products-store', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, stock: Number(body.stock) }),
+      }).catch(() => undefined);
+    }
+    await supabase.from('products').update({ stock: body.stock }).eq('id', id).then(() => undefined, () => undefined);
     return { ok: true } as T;
   }
 
@@ -1261,11 +1265,32 @@ export async function apiFetch<T = any>(
   }
 
   if (cleanPath === '/admin/products' && method === 'GET') {
+    let storeProds: any[] = [];
+    if (typeof window !== 'undefined') {
+      try {
+        const sr = await fetch('/api/products-store', { cache: 'no-store' });
+        if (sr.ok) {
+          const sj = await sr.json();
+          if (Array.isArray(sj?.products)) storeProds = sj.products;
+        }
+      } catch {
+        // ignore
+      }
+    }
     const { data, error } = await supabase
       .from('products')
       .select('*, sellers(*), making_stories(*)')
       .order('created_at', { ascending: false });
-    if (!error && data && data.length > 0) return data.map(mapProduct) as T;
+    const dbProds = !error && data && data.length > 0 ? data.map(mapProduct) : [];
+    const combined = [...storeProds, ...dbProds];
+    if (combined.length > 0) {
+      const seen = new Set<string>();
+      return combined.filter((p: any) => {
+        if (!p?.id || seen.has(p.id)) return false;
+        seen.add(p.id);
+        return true;
+      }) as T;
+    }
     const list = [
       ...SAMPLE_PRODUCTS,
       {
@@ -1305,6 +1330,16 @@ export async function apiFetch<T = any>(
         ...(body.priceInr ? { priceInr: Number(body.priceInr) } : {}),
       };
       localStorage.setItem('kalasetu_product_overrides', JSON.stringify(overrides));
+      await fetch('/api/products-store', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          status: body.status,
+          checkedBy: body.checkedBy || 'KalaSetu Admin',
+          ...(body.priceInr ? { priceInr: Number(body.priceInr) } : {}),
+        }),
+      }).catch(() => undefined);
     }
     const updatePayload: Record<string, any> = { status: body.status };
     if (body.priceInr && Number(body.priceInr) > 0) {

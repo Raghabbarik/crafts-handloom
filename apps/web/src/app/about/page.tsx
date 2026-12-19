@@ -2,10 +2,23 @@
 
 import { ArrowRight, CheckCircle2, MapPin, QrCode, ShieldCheck, Truck } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { CertificationsStrip } from '@/components/CertificationsStrip';
 import { useApp } from '@/context/AppContext';
+import { apiFetch } from '@/lib/api';
+import { CertificationConfig } from '@/lib/site-settings';
 
 export default function AboutPage() {
   const { t } = useApp();
+  const [certifications, setCertifications] = useState<CertificationConfig[]>([]);
+
+  useEffect(() => {
+    apiFetch('/site-settings')
+      .then((s) => {
+        if (Array.isArray(s?.certifications)) setCertifications(s.certifications);
+      })
+      .catch(() => undefined);
+  }, []);
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-8 space-y-10">
       {/* Hero Intro */}
@@ -160,6 +173,8 @@ export default function AboutPage() {
           </table>
         </div>
       </section>
+
+      <CertificationsStrip certifications={certifications} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
+import { sendBrandedEmail } from '@/lib/email';
 import {
   hashSellerPassword,
   readSellers,
@@ -10,37 +10,22 @@ import {
 export const dynamic = 'force-dynamic';
 
 async function sendActivationEmail(email: string, shopName: string, makerName: string) {
-  const smtpUser = process.env.SMTP_USER || '';
-  const smtpPass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
-  if (!smtpUser || !smtpPass || !email) return;
+  if (!email) return;
   try {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: { user: smtpUser, pass: smtpPass },
-    });
     const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3200'}/login`;
-    await transporter.sendMail({
-      from: `"KalaSetu Artisan Team" <${smtpUser}>`,
+    await sendBrandedEmail({
       to: email,
-      subject: 'Your KalaSetu Seller Account is Activated!',
-      text: `Namaste ${makerName || 'Artisan'}, your KalaSetu seller account (${shopName}) is now activated! Continue your journey and sign in with your email and password (or Continue with Google) at ${loginUrl}.`,
-      html: `
-        <div style="font-family:sans-serif;max-width:500px;padding:24px;border:1px solid #e7dccb;border-radius:14px;background:#FDFBF2;">
-          <h2 style="color:#9C3D24;margin:0 0 10px;">Your Seller Account is Activated!</h2>
-          <p style="color:#241610;font-size:14px;line-height:1.6;">
-            Namaste <strong>${makerName || 'Artisan'}</strong>,<br/><br/>
-            Your KalaSetu seller account for <strong>${shopName}</strong> has been verified and activated by our Admin team.
-          </p>
-          <p style="color:#241610;font-size:14px;line-height:1.6;">
-            Continue your journey — sign in with your email and password (or Continue with Google) to access your Seller Dashboard and upload your crafts.
-          </p>
-          <a href="${loginUrl}" style="display:inline-block;margin-top:12px;padding:12px 22px;background:#9C3D24;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:bold;font-size:13px;">
-            Sign In to Seller Dashboard
-          </a>
-        </div>
+      recipientName: makerName || shopName || 'Artisan',
+      subject: 'Your KalaSetu Seller Account is Now Activated',
+      heading: 'Welcome to KalaSetu — Your Shop Is Verified!',
+      bodyHtml: `
+        <p>Your seller account for <strong>${shopName}</strong> has been verified and activated by our team.</p>
+        <p>Sign in with your email and password (or Continue with Google) to open your Seller Dashboard, upload your crafts, and share your Making Stories.</p>
       `,
+      bodyText: `Namaste ${makerName || 'Artisan'}, your KalaSetu seller account (${shopName}) is now activated! Sign in at ${loginUrl}.`,
+      ctaText: 'Sign In to Seller Dashboard',
+      ctaHref: loginUrl,
+      isTransactional: true,
     });
   } catch {
     // Do not fail approval if email fails

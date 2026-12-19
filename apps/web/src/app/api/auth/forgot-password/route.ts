@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
+import { sendBrandedEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
 import { upsertBuyerPassword } from '@/lib/buyers-store';
 import { hashSellerPassword, readSellers, writeSellers } from '@/lib/sellers-store';
@@ -11,34 +11,20 @@ const OTP_TTL_SECONDS = 180; // 3 minutes
 const RESET_TOKEN_TTL_SECONDS = 300; // 5 minutes
 
 async function sendResetOtpEmail(email: string, otp: string) {
-  const smtpUser = process.env.SMTP_USER || '';
-  const smtpPass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
-
-  if (!smtpUser || !smtpPass) {
-    throw new Error('Email OTP service (SMTP_USER / SMTP_PASS) is not configured.');
-  }
-
-  const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: { user: smtpUser, pass: smtpPass },
-  });
-
-  await transporter.sendMail({
-    from: `"KalaSetu Security" <${smtpUser}>`,
+  await sendBrandedEmail({
     to: email,
-    subject: `KalaSetu Password Reset OTP: ${otp}`,
-    text: `Your KalaSetu password reset OTP is ${otp}. It expires in 3 minutes.`,
-    html: `
-      <div style="font-family:sans-serif;max-width:460px;padding:20px;border:1px solid #e7dccb;border-radius:12px;">
-        <h2 style="color:#9C3D24;margin:0 0 8px;">KalaSetu Password Reset</h2>
-        <p style="color:#241610;font-size:14px;">Use this 6-digit OTP to reset your password (valid for <strong>3 minutes</strong>):</p>
-        <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:14px;background:#FDFBF2;border-radius:8px;text-align:center;color:#241610;">
-          ${otp}
-        </div>
+    recipientName: email.split('@')[0] || 'KalaSetu Member',
+    subject: `Your KalaSetu Password Reset Code: ${otp}`,
+    heading: 'Password Reset Verification',
+    bodyHtml: `
+      <p>Use this 6-digit verification code to reset your <strong>KalaSetu</strong> password. This code expires in <strong>3 minutes</strong>.</p>
+      <div style="font-size:30px;font-weight:bold;letter-spacing:8px;padding:16px;background:#FDFBF2;border:1px solid #E7DCCB;border-radius:10px;text-align:center;color:#241610;margin:14px 0;">
+        ${otp}
       </div>
+      <p style="font-size:12px;color:#6F5E53;">If you did not request a password reset, please ignore this email.</p>
     `,
+    bodyText: `Your KalaSetu password reset OTP is ${otp}. It expires in 3 minutes. If you did not request this, ignore this email.`,
+    isTransactional: true,
   });
 }
 

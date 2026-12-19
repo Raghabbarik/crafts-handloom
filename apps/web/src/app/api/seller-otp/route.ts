@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
+import { sendBrandedEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
 import { safeEqual, sanitizeEmail } from '@/lib/security';
 import { readSellers, sanitizeSeller, verifySellerPassword } from '@/lib/sellers-store';
@@ -8,35 +8,21 @@ export const dynamic = 'force-dynamic';
 
 const OTP_TTL_SECONDS = 180; // 3 minutes
 
-async function sendOtpEmail(email: string, otp: string) {
-  const smtpUser = process.env.SMTP_USER || '';
-  const smtpPass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
-
-  if (!smtpUser || !smtpPass) {
-    throw new Error('Email OTP service (SMTP_USER / SMTP_PASS) is not configured.');
-  }
-
-  const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: { user: smtpUser, pass: smtpPass },
-  });
-
-  await transporter.sendMail({
-    from: `"KalaSetu Seller Security" <${smtpUser}>`,
+async function sendOtpEmail(email: string, otp: string, recipientName = 'KalaSetu Seller') {
+  await sendBrandedEmail({
     to: email,
-    subject: `KalaSetu Seller Login OTP: ${otp}`,
-    text: `Your KalaSetu Seller 2-Step Verification code is ${otp}. It expires in 3 minutes.`,
-    html: `
-      <div style="font-family:sans-serif;max-width:460px;padding:20px;border:1px solid #e7dccb;border-radius:12px;">
-        <h2 style="color:#9C3D24;margin:0 0 8px;">KalaSetu Seller 2-Step Verification</h2>
-        <p style="color:#241610;font-size:14px;">Your 6-digit seller login OTP (valid for <strong>3 minutes</strong>):</p>
-        <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:14px;background:#FDFBF2;border-radius:8px;text-align:center;color:#241610;">
-          ${otp}
-        </div>
+    recipientName,
+    subject: `Your KalaSetu Seller Verification Code: ${otp}`,
+    heading: 'Seller 2-Step Verification',
+    bodyHtml: `
+      <p>Use the 6-digit verification code below to sign in to your <strong>KalaSetu Seller Dashboard</strong>. This code expires in <strong>3 minutes</strong>.</p>
+      <div style="font-size:30px;font-weight:bold;letter-spacing:8px;padding:16px;background:#FDFBF2;border:1px solid #E7DCCB;border-radius:10px;text-align:center;color:#241610;margin:14px 0;">
+        ${otp}
       </div>
+      <p style="font-size:12px;color:#6F5E53;">Do not share this code with anyone.</p>
     `,
+    bodyText: `Your KalaSetu Seller 2-Step Verification code is ${otp}. It expires in 3 minutes. Do not share this code with anyone.`,
+    isTransactional: true,
   });
 }
 

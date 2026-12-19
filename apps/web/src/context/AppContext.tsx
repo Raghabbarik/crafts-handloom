@@ -205,7 +205,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch (err: any) {
         const durationMs = Math.round(performance.now() - start);
         const endpoint = urlStr.replace(window.location.origin, '').split('?')[0];
-        if (endpoint.startsWith('/api/')) {
+        const msg = String(err?.message || '');
+        const isAbort =
+          err?.name === 'AbortError' ||
+          msg.toLowerCase().includes('aborted') ||
+          msg.toLowerCase().includes('cancelled');
+        if (!isAbort && endpoint.startsWith('/api/')) {
           origFetch('/api/telemetry', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -214,7 +219,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               endpoint,
               status: 500,
               durationMs,
-              message: err?.message || 'Network failure',
+              message: msg || 'Network failure',
             }),
           }).catch(() => undefined);
         }

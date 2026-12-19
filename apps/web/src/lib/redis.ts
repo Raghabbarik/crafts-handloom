@@ -9,45 +9,72 @@ const memoryStore = new Map<string, MemoryEntry>();
 let redisClient: Redis | null = null;
 let redisAvailable = false;
 let connectPromise: Promise<boolean> | null = null;
+let lastFailedAt = 0;
+const RETRY_COOLDOWN_MS = 30_000; // Circuit breaker: skip reconnect for 30s after failure
+
+async function withCmdTimeout<T>(p: Promise<T>, ms = 450): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('redis_timeout')), ms)),
+  ]);
+}
 
 async function ensureRedis(): Promise<Redis | null> {
   if (redisClient && redisAvailable) return redisClient;
+
+  // Circuit breaker: don't stall every HTTP request waiting on an offline/slow Redis server
+  if (lastFailedAt > 0 && Date.now() - lastFailedAt < RETRY_COOLDOWN_MS) {
+    return null;
+  }
+
   if (connectPromise) {
     const ok = await connectPromise;
     return ok ? redisClient : null;
   }
 
-  const url = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
+  const url = process.env.REDIS_URL || '';
+  if (!url) {
+    lastFailedAt = Date.now();
+    return null;
+  }
+
   connectPromise = new Promise<boolean>((resolve) => {
     try {
       const client = new Redis(url, {
         maxRetriesPerRequest: 1,
-        connectTimeout: 800,
+        connectTimeout: 600,
+        commandTimeout: 500,
         lazyConnect: true,
         retryStrategy: () => null,
       });
       client.on('ready', () => {
         redisAvailable = true;
+        lastFailedAt = 0;
       });
       client.on('error', () => {
         redisAvailable = false;
+        lastFailedAt = Date.now();
       });
       client.on('end', () => {
         redisAvailable = false;
       });
       redisClient = client;
-      client
-        .connect()
+
+      withCmdTimeout(client.connect(), 650)
         .then(() => {
           redisAvailable = true;
+          lastFailedAt = 0;
           resolve(true);
         })
         .catch(() => {
           redisAvailable = false;
+          lastFailedAt = Date.now();
+          client.disconnect();
           resolve(false);
         });
     } catch {
       redisAvailable = false;
+      lastFailedAt = Date.now();
       resolve(false);
     }
   });
@@ -67,92 +94,97 @@ function cleanExpiredMemory(key: string) {
 }
 
 export async function redisSet(key: string, value: string, ttlSeconds: number): Promise<void> {
-  const client = await ensureRedis();
-  if (client && redisAvailable) {
-    try {
-      await client.set(key, value, 'EX', ttlSeconds);
-      return;
-    } catch {
-      // fall through to memoryStore
-    }
-  }
+  // Always keep memoryStore warm for <1ms reads
   memoryStore.set(key, {
     value,
     expiresAt: Date.now() + ttlSeconds * 1000,
   });
+  const client = await ensureRedis();
+  if (client && redisAvailable) {
+    try {
+      await withCmdTimeout(client.set(key, value, 'EX', ttlSeconds), 450);
+    } catch {
+      redisAvailable = false;
+      lastFailedAt = Date.now();
+    }
+  }
 }
 
 export async function redisGet(key: string): Promise<string | null> {
+  const memEntry = cleanExpiredMemory(key);
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      return await client.get(key);
+      const val = await withCmdTimeout(client.get(key), 450);
+      if (val !== null) {
+        return val;
+      }
     } catch {
-      // fall through
+      redisAvailable = false;
+      lastFailedAt = Date.now();
     }
   }
-  const entry = cleanExpiredMemory(key);
-  return entry ? entry.value : null;
+  return memEntry ? memEntry.value : null;
 }
 
 export async function redisDel(key: string): Promise<void> {
+  memoryStore.delete(key);
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      await client.del(key);
+      await withCmdTimeout(client.del(key), 450);
     } catch {
-      // ignore
+      redisAvailable = false;
+      lastFailedAt = Date.now();
     }
   }
-  memoryStore.delete(key);
 }
 
 export async function redisTtl(key: string): Promise<number> {
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      return await client.ttl(key);
+      return await withCmdTimeout(client.ttl(key), 450);
     } catch {
-      // fall through
+      redisAvailable = false;
+      lastFailedAt = Date.now();
     }
   }
   const entry = cleanExpiredMemory(key);
   if (!entry) return -2;
-  return Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 1000));
+  return Math.max(0, Math.floor((entry.expiresAt - Date.now()) / 1000));
 }
 
 export async function checkRateLimit(
   bucketKey: string,
-  maxAttempts = 5,
-  windowSeconds = 180,
+  maxRequests: number,
+  windowSeconds: number,
 ): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
-  const client = await ensureRedis();
-  if (client && redisAvailable) {
+  const now = Date.now();
+  const raw = await redisGet(bucketKey);
+  let state: { count: number; resetAt: number } = {
+    count: 0,
+    resetAt: now + windowSeconds * 1000,
+  };
+
+  if (raw) {
     try {
-      const count = await client.incr(bucketKey);
-      if (count === 1) {
-        await client.expire(bucketKey, windowSeconds);
+      const parsed = JSON.parse(raw);
+      if (parsed.resetAt && now < parsed.resetAt) {
+        state = parsed;
       }
-      const ttl = await client.ttl(bucketKey);
-      return {
-        allowed: count <= maxAttempts,
-        remaining: Math.max(0, maxAttempts - count),
-        retryAfterSeconds: ttl > 0 ? ttl : windowSeconds,
-      };
     } catch {
-      // fall through
+      // reset
     }
   }
 
-  const entry = cleanExpiredMemory(bucketKey);
-  const current = entry ? Number(entry.value) : 0;
-  const next = current + 1;
-  const expiresAt = entry ? entry.expiresAt : Date.now() + windowSeconds * 1000;
-  memoryStore.set(bucketKey, { value: String(next), expiresAt });
-  const retryAfter = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
+  state.count += 1;
+  const ttl = Math.max(1, Math.ceil((state.resetAt - now) / 1000));
+  await redisSet(bucketKey, JSON.stringify(state), ttl);
+
   return {
-    allowed: next <= maxAttempts,
-    remaining: Math.max(0, maxAttempts - next),
-    retryAfterSeconds: retryAfter,
+    allowed: state.count <= maxRequests,
+    remaining: Math.max(0, maxRequests - state.count),
+    retryAfterSeconds: ttl,
   };
 }

@@ -82,8 +82,16 @@ export async function POST(req: NextRequest) {
       }
       const durationMs = Math.max(0, Number(body.durationMs || 0));
       const status = Number(body.status || 200);
-      const isErr = status >= 400;
-      const isHalt = durationMs > 1000;
+      // Treat 401/403 as expected auth rejections rather than server crashes
+      const isErr = status >= 400 && status !== 401 && status !== 403;
+      // External SMTP / LLM / upload endpoints naturally take >1s
+      const isSlowExternal =
+        endpoint.startsWith('/api/admin-otp') ||
+        endpoint.startsWith('/api/seller-otp') ||
+        endpoint.startsWith('/api/admin-email') ||
+        endpoint.startsWith('/api/ai-agent') ||
+        endpoint.startsWith('/api/upload');
+      const isHalt = durationMs > (isSlowExternal ? 6000 : 1000);
 
       const prev = store.apis[endpoint] || {
         endpoint,
