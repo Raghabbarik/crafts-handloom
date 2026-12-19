@@ -2,7 +2,8 @@
 
 import { ArrowUpRight, X } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { LoadMoreSentinel } from '@/components/ScrollSection';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 
 interface GalleryPhoto {
@@ -13,9 +14,10 @@ interface GalleryPhoto {
 
 export default function PublicGalleryPage() {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
+  const [visibleCount, setVisibleCount] = useState(10);
   const [loading, setLoading] = useState(true);
-  const [scrollY, setScrollY] = useState(0);
   const [lightbox, setLightbox] = useState<GalleryPhoto | null>(null);
+  const colRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     fetch('/api/gallery?folder=public-gallery', { cache: 'no-store' })
@@ -36,19 +38,37 @@ export default function PublicGalleryPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Zero-re-render 60fps parallax via requestAnimationFrame + direct DOM transform
   useEffect(() => {
-    const onScroll = () => setScrollY(window.scrollY || 0);
+    const colSpeeds = [0.06, 0.14, 0.22, 0.12, 0.26];
+    let rafId = 0;
+    const apply = () => {
+      rafId = 0;
+      const y = window.scrollY || 0;
+      colRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const offset = Math.min(180, y * colSpeeds[idx]);
+        el.style.transform = `translate3d(0, -${offset}px, 0)`;
+      });
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(apply);
+    };
+    apply();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [photos.length, visibleCount]);
 
+  const visiblePhotos = photos.slice(0, visibleCount);
   // Split photos into 5 staggered columns matching editorial gallery layout
   const cols: GalleryPhoto[][] = [[], [], [], [], []];
-  photos.forEach((p, idx) => {
+  visiblePhotos.forEach((p, idx) => {
     cols[idx % 5].push(p);
   });
 
-  const colSpeeds = [0.06, 0.14, 0.22, 0.12, 0.26];
   const colOffsets = ['md:mt-48', 'md:mt-24', 'md:mt-8', 'md:mt-28', 'md:mt-0'];
 
   return (
@@ -99,30 +119,31 @@ export default function PublicGalleryPage() {
             Curated craft stories and heritage frames are coming soon.
           </div>
         ) : (
+          <>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 items-start">
             {cols.map((col, colIdx) => (
               <div
                 key={colIdx}
-                className={`space-y-3 sm:space-y-4 transition-transform duration-150 ease-out ${colOffsets[colIdx]}`}
-                style={{
-                  transform: `translateY(-${Math.min(180, scrollY * colSpeeds[colIdx])}px)`,
+                ref={(el) => {
+                  colRefs.current[colIdx] = el;
                 }}
+                className={`space-y-3 sm:space-y-4 will-change-transform ${colOffsets[colIdx]}`}
               >
                 {col.map((photo, pIdx) => (
                   <button
                     key={photo.id}
                     type="button"
                     onClick={() => setLightbox(photo)}
-                    className={`group relative w-full overflow-hidden rounded-2xl border border-[#E7DCCB] bg-white shadow-xs hover:shadow-lg transition block text-left ${
+                    className={`group relative w-full overflow-hidden rounded-2xl border border-[#E7DCCB] bg-white shadow-xs hover:shadow-lg transition-shadow block text-left ${
                       (colIdx + pIdx) % 2 === 0 ? 'h-48 sm:h-64' : 'h-60 sm:h-80'
                     }`}
                   >
                     <SkeletonImage
                       src={photo.url}
                       alt={photo.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition">
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                       <div className="text-[11px] font-semibold text-white truncate">
                         {photo.title}
                       </div>
@@ -132,6 +153,12 @@ export default function PublicGalleryPage() {
               </div>
             ))}
           </div>
+          <LoadMoreSentinel
+            hasMore={visibleCount < photos.length}
+            onLoadMore={() => setVisibleCount((n) => n + 10)}
+            label="Loading more gallery frames…"
+          />
+          </>
         )}
       </div>
 

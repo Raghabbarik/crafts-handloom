@@ -4,6 +4,7 @@ import { ArrowLeft, Search, SlidersHorizontal } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ProductCard } from '@/components/ProductCard';
+import { LoadMoreSentinel } from '@/components/ScrollSection';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
@@ -24,6 +25,7 @@ function ExploreInner() {
     DEFAULT_SITE_SETTINGS.featuredCategories,
   );
   const [products, setProducts] = useState<any[]>([]);
+  const [visibleCount, setVisibleCount] = useState(8);
   const [loading, setLoading] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -63,6 +65,7 @@ function ExploreInner() {
 
   useEffect(() => {
     setLoading(true);
+    setVisibleCount(8);
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (resolvedCategorySlug !== 'all') params.set('category', resolvedCategorySlug);
@@ -303,11 +306,18 @@ function ExploreInner() {
               No crafts matched your filters. Try clearing filters.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-              {displayedProducts.map((p) => (
-                <ProductCard key={p.id} product={p} compact />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+                {displayedProducts.slice(0, visibleCount).map((p) => (
+                  <ProductCard key={p.id} product={p} compact />
+                ))}
+              </div>
+              <LoadMoreSentinel
+                hasMore={visibleCount < displayedProducts.length}
+                onLoadMore={() => setVisibleCount((n) => n + 8)}
+                label="Loading more crafts…"
+              />
+            </>
           )}
         </div>
       </div>

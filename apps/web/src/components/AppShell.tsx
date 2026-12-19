@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => undefined);
-  }, [pathname, user?.id]);
+  }, [user?.id]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 45);

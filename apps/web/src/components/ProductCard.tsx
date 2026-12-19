@@ -18,12 +18,12 @@ export function ProductCard({ product, compact = false }: { product: any; compac
 
   return (
     <div className="group bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
-      <div className={`relative ${compact ? 'h-32 sm:h-36' : 'h-40 sm:h-44'} bg-white/45 backdrop-blur-md overflow-hidden`}>
+      <div className={`relative ${compact ? 'h-32 sm:h-36' : 'h-40 sm:h-44'} bg-[#F5EDE1] overflow-hidden`}>
         <Link href={`/products/${product.id}`} className="block w-full h-full">
           <SkeletonImage
             src={image}
             alt={product.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             fallbackLabel={product.name.replace('[SAMPLE] ', '')}
           />
         </Link>

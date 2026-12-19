@@ -13,10 +13,11 @@ import {
   Truck,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CertificationsStrip } from '@/components/CertificationsStrip';
 import { ProductCard } from '@/components/ProductCard';
 import { QrScannerModal } from '@/components/QrScannerModal';
+import { LoadMoreSentinel, ScrollSection } from '@/components/ScrollSection';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
@@ -25,23 +26,58 @@ import { DEFAULT_SITE_SETTINGS, DEFAULT_TRUST_ITEMS, SiteSettingsConfig } from '
 export default function HomePage() {
   const { t } = useApp();
   const [products, setProducts] = useState<any[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsLoaded, setProductsLoaded] = useState(false);
+  const [visibleProducts, setVisibleProducts] = useState(4);
   const [reviews, setReviews] = useState<any[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsLoaded, setReviewsLoaded] = useState(false);
   const [settings, setSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
   const [slide, setSlide] = useState(0);
   const [activeProcessIdx, setActiveProcessIdx] = useState(0);
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // 1) Above-the-fold priority fetch ONLY (Hero + Trust + Categories)
   useEffect(() => {
-    Promise.all([
-      apiFetch('/products'),
-      apiFetch('/site-settings'),
-      fetch('/api/reviews-store', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : { reviews: [] }))
-        .catch(() => ({ reviews: [] })),
-    ])
-      .then(([prods, site, revJson]) => {
-        setProducts(prods);
+    apiFetch('/site-settings')
+      .then((site) => {
+        if (site?.heroSlides?.length) {
+          setSettings({
+            ...DEFAULT_SITE_SETTINGS,
+            ...site,
+            featuredCategories:
+              site.featuredCategories?.length > 0
+                ? site.featuredCategories
+                : DEFAULT_SITE_SETTINGS.featuredCategories,
+          });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  }, []);
+
+  // 2) Lazy-load products ONLY when the user scrolls near New Arrivals
+  const loadProducts = useCallback(() => {
+    if (productsLoaded || productsLoading) return;
+    setProductsLoading(true);
+    apiFetch('/products')
+      .then((prods) => {
+        setProducts(Array.isArray(prods) ? prods : []);
+        setProductsLoaded(true);
+      })
+      .catch(() => setProductsLoaded(true))
+      .finally(() => setProductsLoading(false));
+  }, [productsLoaded, productsLoading]);
+
+  // 3) Lazy-load buyer reviews ONLY when the user scrolls near Reviews
+  const loadReviews = useCallback(() => {
+    if (reviewsLoaded || reviewsLoading) return;
+    setReviewsLoading(true);
+    fetch('/api/reviews-store', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { reviews: [] }))
+      .catch(() => ({ reviews: [] }))
+      .then((revJson) => {
         if (Array.isArray(revJson?.reviews) && revJson.reviews.length > 0) {
           setReviews(revJson.reviews.filter((r: any) => r.approved && r.featuredOnHome !== false));
         } else {
@@ -64,24 +100,16 @@ export default function HomePage() {
             },
           ]);
         }
-        if (site?.heroSlides?.length) {
-          setSettings({
-            ...DEFAULT_SITE_SETTINGS,
-            ...site,
-            featuredCategories:
-              site.featuredCategories?.length > 0
-                ? site.featuredCategories
-                : DEFAULT_SITE_SETTINGS.featuredCategories,
-          });
-        }
+        setReviewsLoaded(true);
       })
-      .catch(() => undefined)
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => setReviewsLoading(false));
+  }, [reviewsLoaded, reviewsLoading]);
 
+  // Pause hero auto-rotation when tab is hidden or user has scrolled past the hero
   useEffect(() => {
     if (settings.heroSlides.length <= 1) return;
     const timer = setInterval(() => {
+      if (document.hidden || window.scrollY > 560) return;
       setSlide((prev) => (prev + 1) % settings.heroSlides.length);
     }, 4500);
     return () => clearInterval(timer);
@@ -216,7 +244,7 @@ export default function HomePage() {
                     href={`/explore?category=${encodeURIComponent(cat.slug)}`}
                     className="group flex flex-col items-center gap-2.5"
                   >
-                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-white/70 bg-white/45 backdrop-blur-md flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition duration-300">
+                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
                       <SkeletonImage
                         src={cat.image}
                         alt={cat.label}
@@ -240,28 +268,38 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* NEW ARRIVALS */}
-      <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-6">
-        <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-center tracking-wide uppercase text-[#241610]">
-          {t('newArrivals')}
-        </h2>
+      {/* NEW ARRIVALS (Lazy-loaded on scroll, reveals products in batches) */}
+      <ScrollSection skeletonHeight="h-72" onEnterView={loadProducts}>
+        <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-6">
+          <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-center tracking-wide uppercase text-[#241610]">
+            {t('newArrivals')}
+          </h2>
 
-        {loading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-72 rounded-2xl bg-[#F5EDE1] animate-pulse" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {products.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        )}
-      </section>
+          {productsLoading && !productsLoaded ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-72 rounded-2xl bg-[#F5EDE1] animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {products.slice(0, visibleProducts).map((p) => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </div>
+              <LoadMoreSentinel
+                hasMore={visibleProducts < products.length}
+                onLoadMore={() => setVisibleProducts((n) => n + 4)}
+                label="Loading more new arrivals…"
+              />
+            </>
+          )}
+        </section>
+      </ScrollSection>
 
-      {/* HOW KALASETU WORKS (Expanding Accordion Gallery right after New Arrivals) */}
+      {/* HOW KALASETU WORKS (Mounts & reveals on scroll) */}
+      <ScrollSection skeletonHeight="h-[270px]">
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-5">
         <div className="text-center space-y-1">
           <div className="text-[11px] font-bold uppercase tracking-widest text-[#9C3D24]">
@@ -381,8 +419,10 @@ export default function HomePage() {
           })}
         </div>
       </section>
+      </ScrollSection>
 
       {/* SMALL ABOUT PREVIEW ON HOME (links to /about) */}
+      <ScrollSection skeletonHeight="h-56">
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
         <div className="bg-white rounded-3xl border border-[#E7DCCB] p-6 sm:p-8 grid md:grid-cols-12 gap-6 items-center shadow-xs">
           <div className="md:col-span-8 space-y-3">
@@ -407,7 +447,7 @@ export default function HomePage() {
 
           <div className="md:col-span-4 flex justify-center">
             <SkeletonImage
-              src={products?.[0]?.images?.[0]}
+              src={products?.[0]?.images?.[0] || settings.heroSlides[0]?.image}
               alt="About KalaSetu Crafts"
               containerClassName="relative w-full max-w-[260px] aspect-[4/3] rounded-2xl border border-[#E7DCCB] shadow-sm overflow-hidden"
               className="w-full h-full object-cover"
@@ -416,8 +456,10 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      </ScrollSection>
 
       {/* ADMIN-EDITABLE MAKING STORY BANNER */}
+      <ScrollSection skeletonHeight="h-32">
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
         <div className="rounded-2xl bg-gradient-to-r from-[#F9ECE0] via-[#F3DFCC] to-[#EBD0B8] border border-[#E2CBB5] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="space-y-1.5">
@@ -438,9 +480,15 @@ export default function HomePage() {
           </button>
         </div>
       </section>
+      </ScrollSection>
 
-      {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (with Blurred Side Paddings) */}
-      {reviews.length > 0 && (
+      {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (Lazy-loaded on scroll, zero backdrop-blur jank) */}
+      <ScrollSection skeletonHeight="h-64" onEnterView={loadReviews}>
+      {reviewsLoading && !reviewsLoaded ? (
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-8">
+          <div className="h-56 rounded-3xl bg-[#F5EDE1] animate-pulse" />
+        </div>
+      ) : reviews.length > 0 ? (
         <section className="relative space-y-4 overflow-hidden py-2">
           <div className="max-w-[1320px] mx-auto px-4 sm:px-8 text-center space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-[#9C3D24]">
@@ -452,9 +500,9 @@ export default function HomePage() {
           </div>
 
           <div className="relative space-y-5">
-            {/* Blurred Side Paddings */}
-            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r from-[#FDFBF2] via-[#FDFBF2]/85 to-transparent backdrop-blur-[2px] z-10" />
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l from-[#FDFBF2] via-[#FDFBF2]/85 to-transparent backdrop-blur-[2px] z-10" />
+            {/* Lightweight Alpha-Gradient Side Fades (zero GPU blur cost) */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r from-[#FDFBF2] via-[#FDFBF2]/90 to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l from-[#FDFBF2] via-[#FDFBF2]/90 to-transparent z-10" />
 
             {/* Row 1: Left -> Right */}
             <div className="overflow-hidden">
@@ -567,9 +615,12 @@ export default function HomePage() {
           </div>
           </div>
         </section>
-      )}
+      ) : null}
+      </ScrollSection>
 
-      <CertificationsStrip certifications={settings.certifications || []} />
+      <ScrollSection skeletonHeight="h-28">
+        <CertificationsStrip certifications={settings.certifications || []} />
+      </ScrollSection>
 
       <QrScannerModal open={qrScannerOpen} onClose={() => setQrScannerOpen(false)} />
     </div>

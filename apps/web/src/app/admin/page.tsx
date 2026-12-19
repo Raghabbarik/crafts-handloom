@@ -4428,7 +4428,11 @@ export default function AdminConsolePage() {
                     setMsg(data.error || 'Failed to add Admin');
                     return;
                   }
-                  setMsg(`New Admin ${data.admin.email} created with ${data.admin.allowedSections?.length || 1} allowed section(s)!`);
+                  setMsg(
+                    data.warning
+                      ? `Admin ${data.admin.email} created — WARNING: ${data.warning}`
+                      : `New Admin ${data.admin.email} created with ${data.admin.allowedSections?.length || 1} allowed section(s)!`,
+                  );
                   setNewAdminForm({
                     name: '',
                     email: '',

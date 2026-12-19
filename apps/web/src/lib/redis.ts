@@ -10,9 +10,9 @@ let redisClient: Redis | null = null;
 let redisAvailable = false;
 let connectPromise: Promise<boolean> | null = null;
 let lastFailedAt = 0;
-const RETRY_COOLDOWN_MS = 30_000; // Circuit breaker: skip reconnect for 30s after failure
+const RETRY_COOLDOWN_MS = 8_000; // Short cooldown so transient cold-start TLS blips recover fast
 
-async function withCmdTimeout<T>(p: Promise<T>, ms = 450): Promise<T> {
+async function withCmdTimeout<T>(p: Promise<T>, ms = 1200): Promise<T> {
   return Promise.race([
     p,
     new Promise<T>((_, reject) => setTimeout(() => reject(new Error('redis_timeout')), ms)),
@@ -42,8 +42,8 @@ async function ensureRedis(): Promise<Redis | null> {
     try {
       const client = new Redis(url, {
         maxRetriesPerRequest: 1,
-        connectTimeout: 600,
-        commandTimeout: 500,
+        connectTimeout: 2500,
+        commandTimeout: 1500,
         lazyConnect: true,
         retryStrategy: () => null,
       });
@@ -60,7 +60,7 @@ async function ensureRedis(): Promise<Redis | null> {
       });
       redisClient = client;
 
-      withCmdTimeout(client.connect(), 650)
+      withCmdTimeout(client.connect(), 2800)
         .then(() => {
           redisAvailable = true;
           lastFailedAt = 0;
@@ -93,7 +93,7 @@ function cleanExpiredMemory(key: string) {
   return entry;
 }
 
-export async function redisSet(key: string, value: string, ttlSeconds: number): Promise<void> {
+export async function redisSet(key: string, value: string, ttlSeconds: number): Promise<boolean> {
   // Always keep memoryStore warm for <1ms reads
   memoryStore.set(key, {
     value,
@@ -102,12 +102,14 @@ export async function redisSet(key: string, value: string, ttlSeconds: number): 
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      await withCmdTimeout(client.set(key, value, 'EX', ttlSeconds), 450);
+      await withCmdTimeout(client.set(key, value, 'EX', ttlSeconds), 1200);
+      return true;
     } catch {
       redisAvailable = false;
       lastFailedAt = Date.now();
     }
   }
+  return false;
 }
 
 export async function redisGet(key: string): Promise<string | null> {
@@ -115,7 +117,7 @@ export async function redisGet(key: string): Promise<string | null> {
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      const val = await withCmdTimeout(client.get(key), 450);
+      const val = await withCmdTimeout(client.get(key), 1200);
       if (val !== null) {
         return val;
       }
@@ -132,7 +134,7 @@ export async function redisDel(key: string): Promise<void> {
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      await withCmdTimeout(client.del(key), 450);
+      await withCmdTimeout(client.del(key), 1200);
     } catch {
       redisAvailable = false;
       lastFailedAt = Date.now();
@@ -144,7 +146,7 @@ export async function redisTtl(key: string): Promise<number> {
   const client = await ensureRedis();
   if (client && redisAvailable) {
     try {
-      return await withCmdTimeout(client.ttl(key), 450);
+      return await withCmdTimeout(client.ttl(key), 1200);
     } catch {
       redisAvailable = false;
       lastFailedAt = Date.now();

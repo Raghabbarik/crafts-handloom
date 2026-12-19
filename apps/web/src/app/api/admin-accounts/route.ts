@@ -86,9 +86,19 @@ export async function POST(req: NextRequest) {
       allowedSections,
       createdAt: new Date().toISOString(),
     };
-    await writeAdminAccounts([record, ...list]);
+    const saved = await writeAdminAccounts([record, ...list]);
     const { passwordHash: _ph, ...safe } = record;
-    return NextResponse.json({ ok: true, admin: safe });
+    return NextResponse.json({
+      ok: true,
+      admin: safe,
+      persistence: saved,
+      ...(!saved.redis && !saved.database
+        ? {
+            warning:
+              'Admin saved temporarily in memory only. Configure REDIS_URL and/or SUPABASE_SERVICE_ROLE_KEY on Vercel so added admins persist across serverless instances.',
+          }
+        : {}),
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to add admin' }, { status: 500 });
   }
@@ -158,9 +168,19 @@ export async function PATCH(req: NextRequest) {
     };
 
     list[idx] = updated;
-    await writeAdminAccounts(list);
+    const saved = await writeAdminAccounts(list);
     const { passwordHash: _ph, ...safe } = updated;
-    return NextResponse.json({ ok: true, admin: safe });
+    return NextResponse.json({
+      ok: true,
+      admin: safe,
+      persistence: saved,
+      ...(!saved.redis && !saved.database
+        ? {
+            warning:
+              'Admin updated temporarily in memory only. Configure REDIS_URL and/or SUPABASE_SERVICE_ROLE_KEY on Vercel so changes persist across serverless instances.',
+          }
+        : {}),
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to update admin.' }, { status: 500 });
   }

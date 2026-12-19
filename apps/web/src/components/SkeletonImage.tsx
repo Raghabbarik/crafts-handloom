@@ -46,9 +46,13 @@ export function SkeletonImage({
   const valid = isValidLiveImageUrl(src) && !failed;
 
   return (
-    <div className={`${containerClassName} bg-white/45 backdrop-blur-md`}>
+    <div className={`${containerClassName} bg-[#F5EDE1]`}>
       {(!valid || !loaded) && (
-        <div className="absolute inset-0 bg-gradient-to-br from-white/60 via-[#F5EDE1]/65 to-[#E7DCCB]/55 backdrop-blur-md animate-pulse flex items-center justify-center">
+        <div
+          className={`absolute inset-0 bg-gradient-to-br from-[#FAF5EC] via-[#F5EDE1] to-[#ECE1CF] flex items-center justify-center ${
+            valid ? 'animate-pulse' : ''
+          }`}
+        >
           {fallbackLabel && !valid && (
             <span className="text-xs font-semibold text-[#9C3D24]/80 px-2 text-center line-clamp-1">
               {fallbackLabel}
