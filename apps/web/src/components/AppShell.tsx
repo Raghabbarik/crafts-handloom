@@ -181,21 +181,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }`}
       >
         <div
-          className={`mx-auto flex items-center justify-between gap-4 transition-all duration-300 ${
+          className={`mx-auto flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300 overflow-hidden ${
             scrolled
-              ? 'max-w-[1260px] bg-white/95 backdrop-blur rounded-full border border-[#E7DCCB] shadow-lg px-4 sm:px-6 h-13'
-              : 'max-w-full bg-white/95 backdrop-blur border-b border-[#E7DCCB] px-4 sm:px-10 h-14'
+              ? 'max-w-[1260px] bg-white/95 backdrop-blur rounded-full border border-[#E7DCCB] shadow-lg px-3 sm:px-6 h-13'
+              : 'max-w-full bg-white/95 backdrop-blur border-b border-[#E7DCCB] px-3 sm:px-10 h-14'
           }`}
         >
           {/* Left Circular Brand Logo */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+          <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
             <img
               src="/icons/icon-192.svg"
               alt="KalaSetu"
-              className="w-8 h-8 rounded-full border border-[#E7DCCB]"
+              className="w-8 h-8 rounded-full border border-[#E7DCCB] shrink-0"
             />
             {!scrolled && (
-              <span className="font-serif-display font-bold text-xl tracking-tight text-[#241610]">
+              <span className="font-serif-display font-bold text-lg sm:text-xl tracking-tight text-[#241610] truncate">
                 {t('brand')}
               </span>
             )}
@@ -265,17 +265,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/seller"
                   aria-label="Seller Dashboard"
                   title={`${user.name} — Seller Dashboard`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#18181B] text-amber-400 text-xs font-semibold hover:bg-[#9C3D24] hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#18181B] text-amber-400 text-xs font-semibold hover:bg-[#9C3D24] hover:text-white transition whitespace-nowrap"
                 >
-                  <LayoutDashboard className="w-3.5 h-3.5" />
-                  <span>Dashboard</span>
+                  <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Dashboard</span>
                 </Link>
               ) : (
                 <Link
                   href="/profile"
                   aria-label={t('profile')}
                   title={user.name}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#18181B] text-white text-xs font-semibold hover:bg-[#9C3D24] transition"
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#18181B] text-white text-xs font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap"
                 >
                   <User className="w-3.5 h-3.5" />
                   <ChevronDown className="w-3 h-3 opacity-80" />
@@ -284,7 +284,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <Link
                 href="/login"
-                className="px-3.5 py-1.5 rounded-full bg-[#18181B] text-white text-xs font-semibold hover:bg-[#9C3D24] transition"
+                className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#18181B] text-white text-[11px] sm:text-xs font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap"
               >
                 {t('signInUp')}
               </Link>
@@ -448,26 +448,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </footer>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E7DCCB] flex justify-around py-1.5 text-[11px]">
-        <Link href="/" className="flex flex-col items-center gap-0.5 px-2 py-1">
-          <Home className="w-4 h-4 text-[#9C3D24]" />
-          <span>{t('home')}</span>
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E7DCCB] grid grid-cols-5 py-1.5 px-1 text-[10px] sm:text-[11px] max-w-full overflow-hidden">
+        <Link href="/" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+          <Home className="w-4 h-4 text-[#9C3D24] shrink-0" />
+          <span className="truncate max-w-full">{t('home')}</span>
         </Link>
-        <Link href="/explore" className="flex flex-col items-center gap-0.5 px-2 py-1">
-          <Compass className="w-4 h-4" />
-          <span>{t('explore')}</span>
+        <Link href="/explore" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+          <Compass className="w-4 h-4 shrink-0" />
+          <span className="truncate max-w-full">{t('explore')}</span>
         </Link>
-        <Link href="/orders" className="flex flex-col items-center gap-0.5 px-2 py-1">
-          <Package className="w-4 h-4" />
-          <span>{t('orders')}</span>
+        <Link href="/orders" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+          <Package className="w-4 h-4 shrink-0" />
+          <span className="truncate max-w-full">{t('orders')}</span>
         </Link>
-        <Link href="/seller" className="flex flex-col items-center gap-0.5 px-2 py-1">
-          <Store className="w-4 h-4" />
-          <span>Seller</span>
+        <Link href="/seller" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+          <Store className="w-4 h-4 shrink-0" />
+          <span className="truncate max-w-full">Seller</span>
         </Link>
-        <Link href={user ? '/profile' : '/login'} className="flex flex-col items-center gap-0.5 px-2 py-1">
-          <User className="w-4 h-4" />
-          <span>{user ? t('profile') : t('login')}</span>
+        <Link href={user ? '/profile' : '/login'} className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+          <User className="w-4 h-4 shrink-0" />
+          <span className="truncate max-w-full">{user ? t('profile') : t('login')}</span>
         </Link>
       </nav>
     </div>

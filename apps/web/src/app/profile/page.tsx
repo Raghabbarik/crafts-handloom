@@ -351,10 +351,10 @@ export default function ProfilePage() {
   const handleSlug = `@${(user.email || user.name || 'buyer').split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '')}`;
 
   return (
-    <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-6">
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
+    <div className="max-w-[1320px] mx-auto px-3 sm:px-8 py-4 sm:py-6 overflow-x-hidden">
+      <div className="grid lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* LEFT SIDEBAR */}
-        <aside className="lg:col-span-3 space-y-4">
+        <aside className="lg:col-span-3 space-y-4 min-w-0">
           <div className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F5EFE0]">
               <div className="flex items-center gap-2.5 min-w-0">

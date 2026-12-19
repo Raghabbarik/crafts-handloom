@@ -22,6 +22,7 @@ import {
   LogOut,
   Mail,
   Megaphone,
+  Menu,
   MessageSquare,
   Package,
   PanelLeftClose,
@@ -863,10 +864,12 @@ export default function AdminConsolePage() {
           className="fixed inset-0 bg-black/40 z-20 md:hidden"
         />
       )}
-      {/* COLLAPSIBLE FIXED DARK SIDEBAR */}
+      {/* COLLAPSIBLE FIXED DARK SIDEBAR (slides fully off-screen on phone when closed) */}
       <aside
         className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#121214] text-zinc-300 flex flex-col justify-between transition-all duration-300 ${
-          sidebarOpen ? 'w-60' : 'w-[72px]'
+          sidebarOpen
+            ? 'w-60 translate-x-0'
+            : 'w-60 -translate-x-full md:w-[72px] md:translate-x-0'
         }`}
       >
         <div>
@@ -918,7 +921,12 @@ export default function AdminConsolePage() {
               return (
                 <button
                   key={item.key}
-                  onClick={() => setTab(item.key)}
+                  onClick={() => {
+                    setTab(item.key);
+                    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                      setSidebarOpen(false);
+                    }
+                  }}
                   title={item.label}
                   className={`w-full flex items-center ${
                     sidebarOpen ? 'gap-2.5 px-3' : 'justify-center px-2'
@@ -979,7 +987,12 @@ export default function AdminConsolePage() {
                       <button
                         key={sub.key}
                         type="button"
-                        onClick={() => setTab(sub.key)}
+                        onClick={() => {
+                          setTab(sub.key);
+                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                            setSidebarOpen(false);
+                          }
+                        }}
                         className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-medium transition ${
                           subActive
                             ? 'bg-amber-500/20 text-amber-300 font-semibold'
@@ -1054,15 +1067,23 @@ export default function AdminConsolePage() {
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
+      {/* MAIN CONTENT (full 100% width on phone when drawer is closed) */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
-          sidebarOpen ? 'ml-[72px] md:ml-60' : 'ml-[72px]'
+        className={`flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden transition-all duration-300 ${
+          sidebarOpen ? 'ml-0 md:ml-60' : 'ml-0 md:ml-[72px]'
         }`}
       >
         {/* SECTION HEADER BAR (shown for every section) */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-zinc-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-zinc-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open menu"
+              className="md:hidden w-9 h-9 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-center shrink-0 text-zinc-700"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
               <ActiveSectionIcon className="w-4 h-4" />
             </div>
@@ -1091,7 +1112,7 @@ export default function AdminConsolePage() {
           </div>
         </header>
 
-        <div className="p-6 space-y-5 overflow-y-auto">
+        <div className="p-3 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto overflow-x-hidden">
           {msg && (
             <div className="ks-save-toast p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2 shadow-xs">
               <span className="inline-flex items-center gap-2 font-semibold">

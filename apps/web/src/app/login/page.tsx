@@ -82,6 +82,12 @@ export default function LoginPage() {
   const [reenterPassword, setReenterPassword] = useState('');
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('error') === 'oauth_failed') {
+        setError('Google sign-in could not be completed. Please try again or sign in with email & password.');
+      }
+    }
     fetch('/api/site-settings', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -107,14 +113,16 @@ export default function LoginPage() {
 
   const handleGoogleLogin = async () => {
     setError('');
+    const nextPath = role === 'SELLER' ? '/seller' : '/profile';
     if (typeof window !== 'undefined') {
       localStorage.setItem('kalasetu_pending_oauth_role', role);
+      document.cookie = `ks_oauth_next=${encodeURIComponent(nextPath)}; path=/; max-age=600; samesite=lax`;
     }
-    const nextPath = role === 'SELLER' ? '/seller' : '/profile';
+    // Use clean /auth/callback URL (no query string) so strict Supabase Redirect URL allowlists always match!
     const { error: oauthErr } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        redirectTo: `${window.location.origin}/auth/callback`,
         queryParams: {
           prompt: 'select_account',
         },

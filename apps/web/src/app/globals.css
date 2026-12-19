@@ -12,6 +12,12 @@
   --ks-border: #e7dccb;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--ks-ivory);
   color: var(--ks-charcoal);
