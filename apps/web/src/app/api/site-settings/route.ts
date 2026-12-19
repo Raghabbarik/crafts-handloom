@@ -80,7 +80,7 @@ async function fetchFromRemoteStores(): Promise<StoredSiteSettings> {
           supabase.from('site_settings').select('hero_slides,featured_categories,promo_title,promo_subtitle').eq('id', 'ads_and_trust').maybeSingle(),
           supabase.from('site_settings').select('hero_slides,featured_categories').eq('id', 'certifications').maybeSingle(),
         ]),
-        900,
+        4500,
         [{ data: null }, { data: null }, { data: null }] as any,
       );
       if (data) {
@@ -122,13 +122,18 @@ async function fetchFromRemoteStores(): Promise<StoredSiteSettings> {
       ? (redisData.updatedAt || 0) >= (dbData.updatedAt || 0)
         ? redisData
         : dbData
-      : dbData || redisData || DEFAULT_SITE_SETTINGS;
+      : dbData || redisData || null;
 
-  memSettingsCache = { data: resolved, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
-  if (dbData) {
-    redisSet(KEY, JSON.stringify(resolved), TTL_30_DAYS).catch(() => undefined);
+  // NEVER cache empty DEFAULT_SITE_SETTINGS in memory or Redis when DB was unreachable!
+  // Otherwise a transient cold start hides all deployed hero & category images for 15 minutes.
+  if (resolved) {
+    memSettingsCache = { data: resolved, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
+    if (dbData) {
+      redisSet(KEY, JSON.stringify(resolved), TTL_30_DAYS).catch(() => undefined);
+    }
+    return resolved;
   }
-  return resolved;
+  return DEFAULT_SITE_SETTINGS;
 }
 
 async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings> {

@@ -112,48 +112,81 @@ export async function apiFetch<T = any>(
 
   // PUBLIC SITE SETTINGS (editable by Admin)
   if (cleanPath === '/site-settings' && method === 'GET') {
+    const hasMedia = (s: any): boolean => {
+      if (!s) return false;
+      const heroHas = Array.isArray(s.heroSlides) && s.heroSlides.some((x: any) => typeof x?.image === 'string' && x.image.trim());
+      const catHas = Array.isArray(s.featuredCategories) && s.featuredCategories.some((x: any) => typeof x?.image === 'string' && x.image.trim());
+      const footerHas = typeof s?.footer?.backgroundImage === 'string' && s.footer.backgroundImage.trim().length > 0;
+      return heroHas || catHas || footerHas;
+    };
+
+    let apiSettings: any = null;
     if (typeof window !== 'undefined') {
       try {
         const res = await fetch('/api/site-settings', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
-          if (json?.heroSlides) return json as T;
+          if (json?.heroSlides) {
+            if (hasMedia(json)) {
+              try {
+                localStorage.setItem('kalasetu_site_settings', JSON.stringify(json));
+              } catch {
+                // ignore quota
+              }
+              return json as T;
+            }
+            apiSettings = json;
+          }
         }
       } catch {
         // fall through
       }
     }
+
     const { data, error } = await supabase
       .from('site_settings')
       .select('*')
       .eq('id', 'default')
       .maybeSingle();
     if (!error && data) {
-      return {
-        announcementText: data.announcement_text,
+      const dbSettings: any = {
+        ...(apiSettings || {}),
+        announcementText: data.announcement_text ?? apiSettings?.announcementText ?? '',
         heroSlides:
           Array.isArray(data.hero_slides) && data.hero_slides.length > 0
             ? data.hero_slides
-            : DEFAULT_SITE_SETTINGS.heroSlides,
+            : apiSettings?.heroSlides || DEFAULT_SITE_SETTINGS.heroSlides,
         featuredCategories:
           Array.isArray(data.featured_categories) && data.featured_categories.length > 0
             ? data.featured_categories
-            : DEFAULT_SITE_SETTINGS.featuredCategories,
-        promoTitle: data.promo_title,
-        promoSubtitle: data.promo_subtitle,
-      } as T;
+            : apiSettings?.featuredCategories || DEFAULT_SITE_SETTINGS.featuredCategories,
+        promoTitle: data.promo_title ?? apiSettings?.promoTitle ?? DEFAULT_SITE_SETTINGS.promoTitle,
+        promoSubtitle: data.promo_subtitle ?? apiSettings?.promoSubtitle ?? DEFAULT_SITE_SETTINGS.promoSubtitle,
+      };
+      if (hasMedia(dbSettings) && typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('kalasetu_site_settings', JSON.stringify(dbSettings));
+        } catch {
+          // ignore quota
+        }
+      }
+      if (hasMedia(dbSettings) || !apiSettings) {
+        return dbSettings as T;
+      }
     }
+
     if (typeof window !== 'undefined') {
       const cached = localStorage.getItem('kalasetu_site_settings');
       if (cached) {
         try {
-          return JSON.parse(cached) as T;
+          const parsed = JSON.parse(cached);
+          if (hasMedia(parsed) || !apiSettings) return parsed as T;
         } catch {
           // ignore
         }
       }
     }
-    return DEFAULT_SITE_SETTINGS as T;
+    return (apiSettings || DEFAULT_SITE_SETTINGS) as T;
   }
 
   if (cleanPath === '/admin/site-settings' && method === 'PATCH') {
@@ -233,25 +266,42 @@ export async function apiFetch<T = any>(
     else q = q.order('created_at', { ascending: false });
 
     const { data, error } = await q;
-    if (error || !data || data.length === 0) {
-      let filtered = [...SAMPLE_PRODUCTS];
-      if (cat && cat !== 'all') filtered = filtered.filter((p) => p.category === cat);
-      if (dist && dist !== 'all') filtered = filtered.filter((p) => p.district === dist);
-      if (maxPrice) filtered = filtered.filter((p) => p.priceInr <= Number(maxPrice));
-      if (search) {
-        const s = search.toLowerCase();
-        filtered = filtered.filter(
-          (p) =>
-            p.name.toLowerCase().includes(s) ||
-            p.district.toLowerCase().includes(s) ||
-            p.makingStory.makerName.toLowerCase().includes(s),
-        );
+    let storedApproved: any[] = [];
+    if (typeof window !== 'undefined') {
+      try {
+        const sRes = await fetch('/api/products-store?status=APPROVED', { cache: 'no-store' });
+        if (sRes.ok) {
+          const sJson = await sRes.json();
+          if (Array.isArray(sJson?.products)) storedApproved = sJson.products;
+        }
+      } catch {
+        // ignore
       }
-      if (sort === 'price_asc') filtered.sort((a, b) => a.priceInr - b.priceInr);
-      if (sort === 'price_desc') filtered.sort((a, b) => b.priceInr - a.priceInr);
-      return filtered as T;
     }
-    return data.map(mapProduct) as T;
+
+    const baseList = error || !data || data.length === 0 ? [...SAMPLE_PRODUCTS] : data.map(mapProduct);
+    const byId = new Map<string, any>();
+    for (const p of [...storedApproved, ...baseList]) {
+      if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
+    }
+    let filtered = Array.from(byId.values());
+    const subcat = params.get('subcategory');
+    if (cat && cat !== 'all') filtered = filtered.filter((p) => p.category === cat);
+    if (subcat && subcat !== 'all') filtered = filtered.filter((p) => p.subcategory === subcat);
+    if (dist && dist !== 'all') filtered = filtered.filter((p) => p.district === dist);
+    if (maxPrice) filtered = filtered.filter((p) => Number(p.priceInr) <= Number(maxPrice));
+    if (search) {
+      const s = search.toLowerCase();
+      filtered = filtered.filter(
+        (p) =>
+          String(p.name || '').toLowerCase().includes(s) ||
+          String(p.district || '').toLowerCase().includes(s) ||
+          String(p.makingStory?.makerName || '').toLowerCase().includes(s),
+      );
+    }
+    if (sort === 'price_asc') filtered.sort((a, b) => Number(a.priceInr) - Number(b.priceInr));
+    if (sort === 'price_desc') filtered.sort((a, b) => Number(b.priceInr) - Number(a.priceInr));
+    return filtered as T;
   }
 
   // PRODUCT DETAIL
@@ -259,6 +309,19 @@ export async function apiFetch<T = any>(
     const id = cleanPath.split('/')[2];
     const sample = SAMPLE_PRODUCTS.find((p) => p.id === id);
     if (sample) return sample as T;
+    if (typeof window !== 'undefined') {
+      try {
+        const sRes = await fetch(`/api/products-store?id=${encodeURIComponent(id)}`, {
+          cache: 'no-store',
+        });
+        if (sRes.ok) {
+          const sJson = await sRes.json();
+          if (sJson?.product) return sJson.product as T;
+        }
+      } catch {
+        // fall through to Supabase
+      }
+    }
     const { data, error } = await supabase
       .from('products')
       .select('*, sellers(*), making_stories(*), reviews(*)')
@@ -273,6 +336,20 @@ export async function apiFetch<T = any>(
     const code = cleanPath.split('/')[2];
     const sampleProd = SAMPLE_PRODUCTS.find((p) => p.makingStory.storyCode === code);
     if (sampleProd) return { ...sampleProd.makingStory, product: sampleProd } as T;
+    if (typeof window !== 'undefined') {
+      try {
+        const sRes = await fetch('/api/products-store?status=APPROVED', { cache: 'no-store' });
+        if (sRes.ok) {
+          const sJson = await sRes.json();
+          const match = (sJson?.products || []).find(
+            (p: any) => p?.makingStory?.storyCode === code,
+          );
+          if (match) return { ...match.makingStory, product: match } as T;
+        }
+      } catch {
+        // fall through
+      }
+    }
     const { data, error } = await supabase
       .from('making_stories')
       .select('*, products(*, sellers(*))')
@@ -1027,7 +1104,9 @@ export async function apiFetch<T = any>(
         body: JSON.stringify({ id, stock: Number(body.stock) }),
       }).catch(() => undefined);
     }
-    await supabase.from('products').update({ stock: body.stock }).eq('id', id).then(() => undefined, () => undefined);
+    if (/^[0-9a-f-]{36}$/i.test(id)) {
+      await supabase.from('products').update({ stock: body.stock }).eq('id', id).then(() => undefined, () => undefined);
+    }
     return { ok: true } as T;
   }
 
@@ -1345,16 +1424,18 @@ export async function apiFetch<T = any>(
     if (body.priceInr && Number(body.priceInr) > 0) {
       updatePayload.price_inr = Number(body.priceInr);
     }
-    const { error } = await supabase.from('products').update(updatePayload).eq('id', id);
-    if (error && error.code !== 'PGRST205' && error.code !== '42501') throw new Error(error.message);
-    if (body.status === 'APPROVED') {
-      await supabase
-        .from('making_stories')
-        .update({ checked_by: body.checkedBy || 'KalaSetu Admin', checked_on: new Date().toISOString() })
-        .eq('product_id', id);
+    if (/^[0-9a-f-]{36}$/i.test(id)) {
+      const { error } = await supabase.from('products').update(updatePayload).eq('id', id);
+      if (error && error.code !== 'PGRST205' && error.code !== '42501') throw new Error(error.message);
+      if (body.status === 'APPROVED') {
+        await supabase
+          .from('making_stories')
+          .update({ checked_by: body.checkedBy || 'KalaSetu Admin', checked_on: new Date().toISOString() })
+          .eq('product_id', id);
+      }
     }
     if (typeof window !== 'undefined') {
-      fetch('/api/cache/products', { method: 'DELETE' }).catch(() => undefined);
+      await fetch('/api/cache/products', { method: 'DELETE' }).catch(() => undefined);
     }
     return { ok: true } as T;
   }

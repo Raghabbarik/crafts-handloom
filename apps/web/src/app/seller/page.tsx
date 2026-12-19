@@ -165,13 +165,29 @@ export default function SellerHubPage() {
   const [regBankSelect, setRegBankSelect] = useState<string>(INDIAN_BANKS[0]);
 
   // Add Product form
+  const mergeCategoriesWithDefaultSubs = (
+    liveCats: FeaturedCategoryConfig[],
+  ): FeaturedCategoryConfig[] =>
+    liveCats.map((cat) => {
+      if (Array.isArray(cat.subcategories) && cat.subcategories.length > 0) return cat;
+      const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const match = DEFAULT_SITE_SETTINGS.featuredCategories.find(
+        (d) => d.slug === cat.slug || norm(d.label) === norm(cat.label || ''),
+      );
+      return match?.subcategories?.length ? { ...cat, subcategories: match.subcategories } : cat;
+    });
+
   const [categoriesList, setCategoriesList] = useState<FeaturedCategoryConfig[]>(
     DEFAULT_SITE_SETTINGS.featuredCategories,
   );
+  const getSubcategoriesFor = (catSlug: string) =>
+    categoriesList.find((c) => c.slug === catSlug)?.subcategories || [];
+
   const [prod, setProd] = useState({
     name: '',
     category: 'handloom-sarees',
-    subcategory: '',
+    subcategory:
+      DEFAULT_SITE_SETTINGS.featuredCategories[0]?.subcategories?.[0]?.slug || '',
     district: 'Bargarh',
     priceInr: 1500,
     stock: 5,
@@ -226,7 +242,20 @@ export default function SellerHubPage() {
         apiFetch('/site-settings').catch(() => DEFAULT_SITE_SETTINGS),
       ]);
       if (Array.isArray(site?.featuredCategories) && site.featuredCategories.length > 0) {
-        setCategoriesList(site.featuredCategories);
+        const mergedCats = mergeCategoriesWithDefaultSubs(site.featuredCategories);
+        setCategoriesList(mergedCats);
+        setProd((prev) => {
+          const activeCat = mergedCats.find((c) => c.slug === prev.category) || mergedCats[0];
+          const subs = activeCat?.subcategories || [];
+          const validSub = subs.some((s) => s.slug === prev.subcategory)
+            ? prev.subcategory
+            : subs[0]?.slug || '';
+          return {
+            ...prev,
+            category: activeCat?.slug || prev.category,
+            subcategory: validSub,
+          };
+        });
       }
       setOrders(o);
       setPayouts(p);
@@ -328,6 +357,11 @@ export default function SellerHubPage() {
     e.preventDefault();
     setMsg('');
     setModalError('');
+    const activeSubs = getSubcategoriesFor(prod.category);
+    if (activeSubs.length > 0 && !prod.subcategory) {
+      setModalError('Please select both Category and Subcategory before saving.');
+      return;
+    }
     setAddingProduct(true);
     try {
       const created = await apiFetch('/seller/products', {
@@ -354,10 +388,12 @@ export default function SellerHubPage() {
       );
       setMsg('Product submitted! Status: Pending Admin Approval.');
       setShowAddProduct(false);
+      const defaultCat = categoriesList[0]?.slug || 'handloom-sarees';
+      const defaultSub = getSubcategoriesFor(defaultCat)[0]?.slug || '';
       setProd({
         name: '',
-        category: categoriesList[0]?.slug || 'handloom-sarees',
-        subcategory: '',
+        category: defaultCat,
+        subcategory: defaultSub,
         district: 'Bargarh',
         priceInr: 1500,
         stock: 5,
@@ -1277,8 +1313,9 @@ export default function SellerHubPage() {
                           <span className="font-bold text-[#9C3D24]">
                             ₹{Number(p.priceInr || 0).toLocaleString('en-IN')}
                           </span>
-                          <span className="text-[11px] text-zinc-500 truncate max-w-[120px]">
+                          <span className="text-[11px] text-zinc-500 truncate max-w-[140px]">
                             {p.category}
+                            {p.subcategory ? ` · ${p.subcategory}` : ''}
                           </span>
                         </div>
                         <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-xs">
@@ -1333,7 +1370,15 @@ export default function SellerHubPage() {
                         <label className="text-[11px] font-semibold text-zinc-600">1. Select Category *</label>
                         <select
                           value={prod.category}
-                          onChange={(e) => setProd({ ...prod, category: e.target.value, subcategory: '' })}
+                          onChange={(e) => {
+                            const nextCat = e.target.value;
+                            const nextSubs = getSubcategoriesFor(nextCat);
+                            setProd({
+                              ...prod,
+                              category: nextCat,
+                              subcategory: nextSubs[0]?.slug || '',
+                            });
+                          }}
                           className="mt-1 w-full px-2.5 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
                           required
                         >
@@ -1345,18 +1390,21 @@ export default function SellerHubPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="text-[11px] font-semibold text-zinc-600">2. Select Subcategory</label>
+                        <label className="text-[11px] font-semibold text-zinc-600">
+                          2. Select Subcategory{getSubcategoriesFor(prod.category).length > 0 ? ' *' : ''}
+                        </label>
                         <select
                           value={prod.subcategory}
                           onChange={(e) => setProd({ ...prod, subcategory: e.target.value })}
                           className="mt-1 w-full px-2.5 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs"
+                          required={getSubcategoriesFor(prod.category).length > 0}
                         >
                           <option value="">
-                            {(categoriesList.find((c) => c.slug === prod.category)?.subcategories || []).length > 0
+                            {getSubcategoriesFor(prod.category).length > 0
                               ? 'Select Subcategory'
                               : 'General (No subcategories)'}
                           </option>
-                          {(categoriesList.find((c) => c.slug === prod.category)?.subcategories || []).map((sub) => (
+                          {getSubcategoriesFor(prod.category).map((sub) => (
                             <option key={sub.slug} value={sub.slug}>
                               {sub.label}
                             </option>
