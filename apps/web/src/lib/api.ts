@@ -710,6 +710,7 @@ export async function apiFetch<T = any>(
   }
 
   if (cleanPath === '/payments/webhook' && method === 'POST') {
+    if (!user) throw new Error('Sign in required to place an order.');
     const { data, error } = await supabase
       .from('payments')
       .upsert(

@@ -4,6 +4,7 @@ import {
   Banknote,
   CheckCircle2,
   CreditCard,
+  Lock,
   MapPin,
   Minus,
   Plus,
@@ -128,7 +129,8 @@ export default function CartAndCheckoutPage() {
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      router.push('/login');
+      setError('Please sign in or create a buyer account before placing an order.');
+      router.push('/login?next=/cart');
       return;
     }
     if (!isAddressComplete) {
@@ -354,6 +356,46 @@ export default function CartAndCheckoutPage() {
           <MapPin className="w-4 h-4 text-[#9C3D24]" /> Delivery Address &amp; {t('checkout')}
         </h2>
 
+        {!user ? (
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-[#FDFBF2] border border-[#E7DCCB] space-y-2 text-center">
+              <div className="w-10 h-10 rounded-full bg-[#9C3D24]/10 text-[#9C3D24] flex items-center justify-center mx-auto">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="font-bold text-sm text-[#241610]">
+                Sign In Required to Place Order
+              </div>
+              <p className="text-xs text-[#6F5E53] leading-relaxed">
+                Please sign in or create a buyer account before adding your delivery address and placing an order. Your cart items will stay saved.
+              </p>
+            </div>
+
+            <div className="border-t border-[#F5EFE0] pt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between">
+                <span className="text-[#6F5E53]">Items Subtotal</span>
+                <span>₹{subtotal.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6F5E53]">
+                  Delivery ({sellerGroups.length} parcel{sellerGroups.length > 1 ? 's' : ''})
+                </span>
+                <span>₹{delivery}</span>
+              </div>
+              <div className="flex justify-between font-bold text-base pt-1">
+                <span>Total</span>
+                <span className="text-[#9C3D24]">₹{total.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            <Link
+              href="/login?next=/cart"
+              className="w-full py-3.5 rounded-xl bg-[#9C3D24] text-white font-semibold text-sm hover:bg-[#7D2E19] flex items-center justify-center gap-2 transition"
+            >
+              <Lock className="w-4 h-4" /> Sign In / Sign Up to Order
+            </Link>
+          </div>
+        ) : (
+        <>
         {savedAddresses.length > 0 && (
           <div className="space-y-2 text-xs">
             <div className="font-semibold text-[#6F5E53]">Select Saved Address</div>
@@ -535,6 +577,7 @@ export default function CartAndCheckoutPage() {
         <button
           type="submit"
           disabled={
+            !user ||
             submitting ||
             !isAddressComplete ||
             (!paymentConfig.onlineEnabled && !paymentConfig.codEnabled)
@@ -551,6 +594,8 @@ export default function CartAndCheckoutPage() {
                 ? 'Place Order (Cash on Delivery)'
                 : `Pay ₹${total.toLocaleString('en-IN')} with Razorpay`}
         </button>
+        </>
+        )}
       </form>
     </div>
   );

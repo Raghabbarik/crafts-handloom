@@ -1,8 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { getPaymentSettings } from '@/lib/payment-settings';
+import { BUYER_SESSION_COOKIE, verifyBuyerSessionToken } from '@/lib/security';
+import { createClient } from '@/utils/supabase/server';
 
 export async function POST(req: NextRequest) {
   try {
+    const cookieStore = await cookies();
+    const hasBuyerCookie = verifyBuyerSessionToken(cookieStore.get(BUYER_SESSION_COOKIE)?.value);
+    const supabase = createClient(cookieStore);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    if (!user && !hasBuyerCookie) {
+      return NextResponse.json(
+        { error: 'Please sign in or create an account before placing an order.' },
+        { status: 401 },
+      );
+    }
+
     const body = await req.json();
     const amountInr = Number(body.amountInr || 0);
     if (!amountInr || amountInr <= 0) {

@@ -111,9 +111,15 @@ export default function LoginPage() {
     return () => clearInterval(timer);
   }, [forgotCountdown]);
 
+  const getSafeNext = (fallback: string) => {
+    if (typeof window === 'undefined') return fallback;
+    const raw = new URLSearchParams(window.location.search).get('next') || '';
+    return raw.startsWith('/') && !raw.startsWith('//') ? raw : fallback;
+  };
+
   const handleGoogleLogin = async () => {
     setError('');
-    const nextPath = role === 'SELLER' ? '/seller' : '/profile';
+    const nextPath = role === 'SELLER' ? '/seller' : getSafeNext('/profile');
     if (typeof window !== 'undefined') {
       localStorage.setItem('kalasetu_pending_oauth_role', role);
       document.cookie = `ks_oauth_next=${encodeURIComponent(nextPath)}; path=/; max-age=600; samesite=lax`;
@@ -372,7 +378,7 @@ export default function LoginPage() {
           if (buyerRes.ok && buyerJson.buyer) {
             localStorage.setItem('kalasetu_verified_buyer', JSON.stringify(buyerJson.buyer));
             await refreshMe();
-            router.push('/profile');
+            router.push(getSafeNext('/profile'));
             return;
           }
           throw signInErr;
@@ -443,7 +449,7 @@ export default function LoginPage() {
       }
 
       await refreshMe();
-      router.push(role === 'SELLER' ? '/seller' : '/profile');
+      router.push(role === 'SELLER' ? '/seller' : getSafeNext('/profile'));
     } catch (err: any) {
       const m = err?.message || 'Authentication failed';
       if (m.toLowerCase().includes('email not confirmed')) {

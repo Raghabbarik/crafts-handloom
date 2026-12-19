@@ -269,6 +269,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('kalasetu_verified_seller');
       localStorage.removeItem('kalasetu_verified_buyer');
+      await fetch('/api/auth/buyer-login', { method: 'DELETE' }).catch(() => undefined);
     }
     setToken(null);
     setUser(null);

@@ -180,3 +180,34 @@ export function requireAdmin(
   }
   return { ok: true, session };
 }
+
+export const BUYER_SESSION_COOKIE = 'ks_buyer_sess';
+
+export function signBuyerSession(buyerId: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({ id: buyerId, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 }),
+    'utf8',
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`buyer:${payload}`)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyBuyerSessionToken(token?: string | null): boolean {
+  if (!token || !token.includes('.')) return false;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return false;
+  const expected = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`buyer:${payload}`)
+    .digest('base64url');
+  if (!safeEqual(sig, expected)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Boolean(parsed?.id && typeof parsed.exp === 'number' && Date.now() < parsed.exp);
+  } catch {
+    return false;
+  }
+}
