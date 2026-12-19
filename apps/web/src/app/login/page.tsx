@@ -323,6 +323,10 @@ export default function LoginPage() {
           if (signInErr) {
             if (verifyJson.seller) {
               localStorage.setItem('kalasetu_verified_seller', JSON.stringify(verifyJson.seller));
+      sessionStorage.setItem(
+        'kalasetu_seller_otp_verified',
+        String(verifyJson.seller?.email || '').toLowerCase(),
+      );
               await refreshMe();
               router.push('/seller');
               return;

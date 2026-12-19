@@ -1,0 +1,135 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { readBuyers } from '@/lib/buyers-store';
+import { sendBrandedEmail } from '@/lib/email';
+import { requireAdmin } from '@/lib/security';
+import { readSellers } from '@/lib/sellers-store';
+
+export const dynamic = 'force-dynamic';
+
+function getSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key || url.includes('placeholder')) return null;
+  return createClient(url, key);
+}
+
+export async function GET(req: NextRequest) {
+  const auth = requireAdmin(req, 'email-campaigns');
+  if (!auth.ok) return auth.response;
+
+  const byEmail = new Map<string, { email: string; name: string; role: string }>();
+
+  const buyers = await readBuyers().catch(() => []);
+  for (const b of buyers) {
+    if (b.email) {
+      byEmail.set(b.email.toLowerCase(), {
+        email: b.email,
+        name: b.name || b.email.split('@')[0],
+        role: 'BUYER',
+      });
+    }
+  }
+
+  const sellers = await readSellers().catch(() => []);
+  for (const s of sellers) {
+    if (s.email) {
+      byEmail.set(s.email.toLowerCase(), {
+        email: s.email,
+        name: s.makerName || s.shopName || s.email.split('@')[0],
+        role: 'SELLER',
+      });
+    }
+  }
+
+  const supabase = getSupabase();
+  if (supabase) {
+    const [{ data: profiles }, { data: dbSellers }] = await Promise.all([
+      supabase.from('profiles').select('name,email,role'),
+      supabase.from('sellers').select('maker_name,shop_name,email'),
+    ]);
+    for (const p of profiles || []) {
+      if (p.email && !byEmail.has(p.email.toLowerCase())) {
+        byEmail.set(p.email.toLowerCase(), {
+          email: p.email,
+          name: p.name || p.email.split('@')[0],
+          role: p.role || 'BUYER',
+        });
+      }
+    }
+    for (const s of dbSellers || []) {
+      if (s.email) {
+        byEmail.set(s.email.toLowerCase(), {
+          email: s.email,
+          name: s.maker_name || s.shop_name || s.email.split('@')[0],
+          role: 'SELLER',
+        });
+      }
+    }
+  }
+
+  return NextResponse.json({ recipients: Array.from(byEmail.values()) });
+}
+
+export async function POST(req: NextRequest) {
+  const auth = requireAdmin(req, 'email-campaigns');
+  if (!auth.ok) return auth.response;
+
+  try {
+    const body = await req.json();
+    const subject = String(body.subject || '').trim();
+    const heading = String(body.heading || subject || 'Message from KalaSetu').trim();
+    const messageText = String(body.message || '').trim();
+    const ctaText = body.ctaText ? String(body.ctaText).trim() : undefined;
+    const ctaHref = body.ctaHref ? String(body.ctaHref).trim() : undefined;
+    const recipients: Array<{ email: string; name: string }> = Array.isArray(body.recipients)
+      ? body.recipients
+      : [];
+
+    if (!subject || !messageText || recipients.length === 0) {
+      return NextResponse.json(
+        { error: 'Subject, message, and at least one recipient are required.' },
+        { status: 400 },
+      );
+    }
+
+    let sentCount = 0;
+    const errors: string[] = [];
+
+    for (const r of recipients) {
+      const email = String(r.email || '').trim();
+      const name = String(r.name || email.split('@')[0] || 'Valued Member').trim();
+      if (!email) continue;
+      try {
+        await sendBrandedEmail({
+          to: email,
+          recipientName: name,
+          subject,
+          heading,
+          bodyHtml: `<p style="white-space:pre-line;">${messageText
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')}</p>`,
+          bodyText: messageText,
+          ctaText,
+          ctaHref,
+        });
+        sentCount += 1;
+      } catch (err: any) {
+        errors.push(`${email}: ${err?.message || 'failed'}`);
+      }
+    }
+
+    return NextResponse.json({
+      ok: sentCount > 0,
+      sentCount,
+      failedCount: errors.length,
+      errors: errors.slice(0, 5),
+    });
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || 'Failed to send emails' }, { status: 500 });
+  }
+}

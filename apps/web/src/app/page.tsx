@@ -19,7 +19,7 @@ import { QrScannerModal } from '@/components/QrScannerModal';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
-import { DEFAULT_SITE_SETTINGS, SiteSettingsConfig } from '@/lib/site-settings';
+import { DEFAULT_SITE_SETTINGS, DEFAULT_TRUST_ITEMS, SiteSettingsConfig } from '@/lib/site-settings';
 
 export default function HomePage() {
   const { t } = useApp();
@@ -102,7 +102,12 @@ export default function HomePage() {
           className="w-full h-full object-cover transition-all duration-700"
           priority
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#FCF9F4] via-[#FCF9F4]/88 to-transparent" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `linear-gradient(90deg, rgba(252,249,244,${Math.min(1, Math.max(0, (settings.heroOverlayOpacity ?? 88) / 100))}) 0%, rgba(252,249,244,${Math.min(1, Math.max(0, ((settings.heroOverlayOpacity ?? 88) * 0.85) / 100))}) 45%, rgba(252,249,244,0) 100%)`,
+          }}
+        />
 
         <div className="relative h-full max-w-[1320px] mx-auto px-4 sm:px-8 flex items-center justify-between">
           <div className="max-w-xl space-y-3.5">
@@ -163,24 +168,20 @@ export default function HomePage() {
           <div className="ks-marquee-track items-center text-[11px] font-bold tracking-wider uppercase whitespace-nowrap">
             {[0, 1].map((dup) => (
               <div key={dup} className="flex items-center gap-12 sm:gap-20 pr-12 sm:pr-20">
-                <div className="flex items-center gap-2">
-                  <span className="p-1 rounded-full bg-[#FDE047] text-[#241610] shadow-xs">
-                    <CreditCard className="w-3.5 h-3.5" />
-                  </span>
-                  <span>{t('trustPayments')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="p-1 rounded-full bg-[#FDE047] text-[#241610] shadow-xs">
-                    <Star className="w-3.5 h-3.5 fill-current" />
-                  </span>
-                  <span>{t('trustStories')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="p-1 rounded-full bg-[#FDE047] text-[#241610] shadow-xs">
-                    <Truck className="w-3.5 h-3.5" />
-                  </span>
-                  <span>{t('trustDelivery')}</span>
-                </div>
+                {(settings.trustItems && settings.trustItems.length > 0
+                  ? settings.trustItems
+                  : DEFAULT_TRUST_ITEMS
+                ).map((item, idx) => {
+                  const Icon = idx % 3 === 0 ? CreditCard : idx % 3 === 1 ? Star : Truck;
+                  return (
+                    <div key={`${dup}-${idx}`} className="flex items-center gap-2">
+                      <span className="p-1 rounded-full bg-[#FDE047] text-[#241610] shadow-xs">
+                        <Icon className={`w-3.5 h-3.5 ${idx % 3 === 1 ? 'fill-current' : ''}`} />
+                      </span>
+                      <span>{item}</span>
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -449,7 +450,7 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <div className="relative">
+          <div className="relative space-y-5">
             {/* Blurred Side Paddings */}
             <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r from-[#FDFBF2] via-[#FDFBF2]/85 to-transparent backdrop-blur-[2px] z-10" />
             <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l from-[#FDFBF2] via-[#FDFBF2]/85 to-transparent backdrop-blur-[2px] z-10" />

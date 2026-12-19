@@ -17,6 +17,7 @@ export interface BuyerReviewItem {
   rating: number;
   comment: string;
   photoUrl?: string;
+  videoUrl?: string;
   approved: boolean;
   featuredOnHome: boolean;
   createdAt: string;

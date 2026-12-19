@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 
-export default function AppError({
+export default function GlobalErrorPage({
   error,
   reset,
 }: {
@@ -11,31 +11,39 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('[KalaSetu Route Error]', error);
+    fetch('/api/telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'component_error',
+        source: 'app/error.tsx',
+        message: error?.message || 'Unhandled route error',
+      }),
+    }).catch(() => undefined);
   }, [error]);
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center p-6 bg-[#FDFBF2]">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-[#E7DCCB] p-7 text-center space-y-4 shadow-xs">
-        <h2 className="font-serif-display text-2xl font-bold text-[#241610]">
-          Something went wrong
-        </h2>
+    <div className="min-h-[70vh] bg-[#FDFBF2] flex items-center justify-center px-4 py-12">
+      <div className="max-w-md w-full bg-white rounded-3xl border border-[#E7DCCB] p-8 text-center space-y-4 shadow-sm">
+        <div className="font-serif-display text-2xl font-bold text-[#241610]">
+          Something Went Wrong
+        </div>
         <p className="text-xs text-[#6F5E53]">
-          A component on this page encountered an unexpected issue. Your session and other pages remain safe.
+          KalaSetu caught an unexpected error and logged it for the Admin team.
         </p>
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex items-center justify-center gap-3 pt-1">
           <button
             type="button"
             onClick={() => reset()}
-            className="px-4 py-2 rounded-xl bg-[#9C3D24] text-white text-xs font-semibold"
+            className="px-5 py-2.5 rounded-xl bg-[#9C3D24] text-white text-xs font-semibold hover:bg-[#7D2E19]"
           >
             Try Again
           </button>
           <Link
             href="/"
-            className="px-4 py-2 rounded-xl border border-[#E7DCCB] text-xs font-semibold text-[#241610]"
+            className="px-5 py-2.5 rounded-xl border border-[#DFD1BE] bg-[#FAF5EC] text-xs font-semibold text-[#241610]"
           >
-            Back to Home
+            Home
           </Link>
         </div>
       </div>

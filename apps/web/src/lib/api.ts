@@ -13,6 +13,7 @@ function mapSeller(s: any) {
     makerName: s.maker_name,
     bio: s.bio,
     photoUrl: s.photo_url,
+    coverUrl: s.cover_url || s.coverUrl || '',
     village: s.village,
     district: s.district,
     state: s.state,
@@ -327,6 +328,8 @@ export async function apiFetch<T = any>(
               district: b.district,
               state: b.state || 'Odisha',
               pincode: b.pincode,
+              avatarUrl: b.avatarUrl || null,
+              coverUrl: b.coverUrl || null,
             } as T;
           }
         } catch {
@@ -367,34 +370,56 @@ export async function apiFetch<T = any>(
       district: profile?.district || user.user_metadata?.district,
       state: profile?.state || user.user_metadata?.state || 'Odisha',
       pincode: profile?.pincode || user.user_metadata?.pincode,
+      avatarUrl: profile?.avatar_url || user.user_metadata?.avatarUrl || null,
+      coverUrl: profile?.cover_url || user.user_metadata?.coverUrl || null,
     } as T;
   }
 
   if (cleanPath === '/auth/me' && method === 'PATCH') {
+    if (!user && typeof window !== 'undefined') {
+      const rawBuyer = localStorage.getItem('kalasetu_verified_buyer');
+      if (rawBuyer) {
+        try {
+          const parsed = JSON.parse(rawBuyer);
+          const merged = {
+            ...parsed,
+            ...(body.name !== undefined ? { name: body.name } : {}),
+            ...(body.mobile !== undefined ? { mobile: body.mobile } : {}),
+            ...(body.language !== undefined ? { language: body.language } : {}),
+            ...(body.addressLine !== undefined ? { addressLine: body.addressLine } : {}),
+            ...(body.city !== undefined ? { city: body.city } : {}),
+            ...(body.district !== undefined ? { district: body.district } : {}),
+            ...(body.state !== undefined ? { state: body.state } : {}),
+            ...(body.pincode !== undefined ? { pincode: body.pincode } : {}),
+            ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
+            ...(body.coverUrl !== undefined ? { coverUrl: body.coverUrl } : {}),
+          };
+          localStorage.setItem('kalasetu_verified_buyer', JSON.stringify(merged));
+          return { ok: true } as T;
+        } catch {
+          // ignore
+        }
+      }
+    }
     if (!user) throw new Error('Not signed in');
+    const metaPatch: Record<string, any> = {};
+    for (const k of ['name', 'mobile', 'language', 'addressLine', 'city', 'district', 'state', 'pincode', 'avatarUrl', 'coverUrl']) {
+      if (body[k] !== undefined) metaPatch[k] = body[k];
+    }
     const { error: authErr } = await supabase.auth.updateUser({
-      data: {
-        name: body.name,
-        mobile: body.mobile,
-        language: body.language,
-        addressLine: body.addressLine,
-        city: body.city,
-        district: body.district,
-        pincode: body.pincode,
-      },
+      data: metaPatch,
     });
     if (authErr) throw new Error(authErr.message);
-    const { error } = await supabase.from('profiles').upsert({
-      id: user.id,
-      email: user.email,
-      name: body.name,
-      mobile: body.mobile,
-      language: body.language,
-      address_line: body.addressLine,
-      city: body.city,
-      district: body.district,
-      pincode: body.pincode,
-    });
+    const profilePatch: Record<string, any> = { id: user.id, email: user.email };
+    if (body.name !== undefined) profilePatch.name = body.name;
+    if (body.mobile !== undefined) profilePatch.mobile = body.mobile;
+    if (body.language !== undefined) profilePatch.language = body.language;
+    if (body.addressLine !== undefined) profilePatch.address_line = body.addressLine;
+    if (body.city !== undefined) profilePatch.city = body.city;
+    if (body.district !== undefined) profilePatch.district = body.district;
+    if (body.state !== undefined) profilePatch.state = body.state;
+    if (body.pincode !== undefined) profilePatch.pincode = body.pincode;
+    const { error } = await supabase.from('profiles').upsert(profilePatch);
     // Gracefully ignore missing table (PGRST205) or table GRANT/RLS permission errors (42501)
     // because user_metadata has already been updated via supabase.auth.updateUser above.
     if (error && error.code !== 'PGRST205' && error.code !== '42501' && !error.message?.toLowerCase().includes('permission denied')) {
@@ -631,7 +656,7 @@ export async function apiFetch<T = any>(
     if (!user) return [] as T;
     const { data, error } = await supabase
       .from('orders')
-      .select('*, seller_orders(*, sellers(*), order_items(*, returns(*)), shipments(*))')
+      .select('*, seller_orders(*, sellers(*), order_items(*, products(id, name, images), returns(*)), shipments(*))')
       .eq('buyer_id', user.id)
       .order('created_at', { ascending: false });
     checkErr(error);
@@ -642,15 +667,21 @@ export async function apiFetch<T = any>(
       paymentStatus: o.payment_status,
       isSample: o.is_sample,
       createdAt: o.created_at,
+      expectedDeliveryDate: o.expected_delivery_date || null,
       sellerOrders: (o.seller_orders || []).map((so: any) => ({
         id: so.id,
         subOrderNumber: so.sub_order_number,
         amountInr: so.amount_inr,
         status: so.status,
+        deliveredAt: so.delivered_at || null,
+        packedAt: so.packed_at || null,
+        acceptedAt: so.accepted_at || null,
         seller: mapSeller(so.sellers),
         items: (so.order_items || []).map((it: any) => ({
           id: it.id,
-          productName: it.product_name,
+          productId: it.product_id || it.products?.id || null,
+          productName: it.product_name || it.products?.name || 'Handcrafted Item',
+          image: Array.isArray(it.products?.images) ? it.products.images[0] || '' : '',
           quantity: it.quantity,
           priceInr: it.price_inr,
           returns: it.returns || [],
@@ -726,6 +757,8 @@ export async function apiFetch<T = any>(
         shopName: body.shopName,
         makerName: body.makerName,
         bio: body.bio,
+        photoUrl: body.photoUrl,
+        coverUrl: body.coverUrl,
         village: body.village,
         district: body.district,
         state: body.state || 'Odisha',
@@ -816,6 +849,7 @@ export async function apiFetch<T = any>(
         ? JSON.parse(localStorage.getItem('kalasetu_seller_overrides') || '{}')
         : {};
 
+    if (uidErr && !data && !storeSeller) throw new Error('No seller profile');
     if (!uidErr && data) {
       const mapped = mapSeller(data);
       if (mapped) {
@@ -824,7 +858,13 @@ export async function apiFetch<T = any>(
           storeSeller?.status === 'VERIFIED' || overrideStatus === 'VERIFIED'
             ? 'VERIFIED'
             : overrideStatus || storeSeller?.status || mapped.status;
-        return { ...mapped, status: effectiveStatus } as T;
+        return {
+          ...mapped,
+          photoUrl: storeSeller?.photoUrl || mapped.photoUrl || '',
+          coverUrl: storeSeller?.coverUrl || mapped.coverUrl || '',
+          passbookUrl: storeSeller?.passbookUrl || mapped.passbookUrl || '',
+          status: effectiveStatus,
+        } as T;
       }
     }
     if (storeSeller) {
@@ -839,16 +879,32 @@ export async function apiFetch<T = any>(
   }
 
   if (cleanPath === '/sellers/me' && method === 'PATCH') {
-    if (!user) throw new Error('Not signed in');
+    let activeUser: { id: string; email?: string | null } | null = user
+      ? { id: user.id, email: user.email }
+      : null;
+    if (!activeUser && typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('kalasetu_verified_seller');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.email) activeUser = { id: parsed.userId || parsed.id, email: parsed.email };
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (!activeUser) throw new Error('Not signed in');
     await fetch('/api/sellers-store', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        userId: user.id,
-        email: user.email,
+        userId: activeUser.id,
+        email: activeUser.email,
         shopName: body.shopName,
         makerName: body.makerName,
         bio: body.bio,
+        photoUrl: body.photoUrl,
+        coverUrl: body.coverUrl,
         village: body.village,
         district: body.district,
         state: body.state,
@@ -871,6 +927,7 @@ export async function apiFetch<T = any>(
         shop_name: body.shopName,
         maker_name: body.makerName,
         bio: body.bio,
+        ...(body.photoUrl !== undefined ? { photo_url: body.photoUrl } : {}),
         village: body.village,
         district: body.district,
         state: body.state,
@@ -884,7 +941,7 @@ export async function apiFetch<T = any>(
         bank_ifsc: body.bankIfsc,
         upi_id: body.upiId || null,
       })
-      .eq('user_id', user.id);
+      .eq(user ? 'user_id' : 'email', user ? activeUser.id : activeUser.email || '');
     if (error && error.code !== 'PGRST205' && error.code !== '42501') {
       throw new Error(error.message);
     }
@@ -892,12 +949,47 @@ export async function apiFetch<T = any>(
   }
 
   if (cleanPath === '/seller/products' && method === 'POST') {
-    if (!user) throw new Error('Not signed in');
-    const { data: seller } = await supabase.from('sellers').select('id').eq('user_id', user.id).single();
+    let activeUser: { id: string; email?: string | null } | null = user
+      ? { id: user.id, email: user.email }
+      : null;
+    if (!activeUser && typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('kalasetu_verified_seller');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.email) activeUser = { id: parsed.userId || parsed.id, email: parsed.email };
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (!activeUser) throw new Error('Not signed in');
+
+    let sellerId: string | null = null;
+    const { data: byUid } = await supabase
+      .from('sellers')
+      .select('id')
+      .eq('user_id', activeUser.id)
+      .maybeSingle();
+    sellerId = byUid?.id || null;
+
+    if (!sellerId && activeUser.email) {
+      const { data: byEmail } = await supabase
+        .from('sellers')
+        .select('id')
+        .eq('email', activeUser.email)
+        .maybeSingle();
+      sellerId = byEmail?.id || null;
+    }
+
+    if (!sellerId) {
+      throw new Error('Seller profile not found in database. Please save your Seller Profile first.');
+    }
+
     const { data: prod, error: pErr } = await supabase
       .from('products')
       .insert({
-        seller_id: seller!.id,
+        seller_id: sellerId,
         name: body.name,
         category: body.category,
         district: body.district,
@@ -911,7 +1003,7 @@ export async function apiFetch<T = any>(
       .single();
     checkErr(pErr);
 
-    await supabase.from('making_stories').insert({
+    const { error: msErr } = await supabase.from('making_stories').insert({
       product_id: prod.id,
       story_code: `KS-MS-${Date.now().toString(36).toUpperCase()}`,
       maker_name: body.makerName,
@@ -924,6 +1016,7 @@ export async function apiFetch<T = any>(
       process_photos: body.processPhotos || body.images,
       maker_consent: body.makerConsent,
     });
+    if (msErr && msErr.code !== '42501') checkErr(msErr);
     return mapProduct(prod) as T;
   }
 
@@ -977,6 +1070,10 @@ export async function apiFetch<T = any>(
     } else if (body.action === 'PACK') {
       patch.status = 'PACKED';
       patch.packed_at = now;
+    } else if (body.action === 'DISPATCH') {
+      patch.status = 'PICKED_UP';
+    } else if (body.action === 'REJECT') {
+      patch.status = 'REJECTED';
     } else if (body.action === 'DELIVER') {
       patch.status = 'DELIVERED';
       patch.delivered_at = now;
@@ -1230,7 +1327,28 @@ export async function apiFetch<T = any>(
   // WALLET & GIFT CARDS (Buyer Wallet + Admin Gift Cards)
   if (cleanPath === '/wallet' && method === 'GET') {
     const uid = user?.id || 'guest';
+    const email = (user?.email || '').toLowerCase();
     const lsKey = `kalasetu_wallet_${uid}`;
+    if (typeof window !== 'undefined' && (email || user?.id)) {
+      try {
+        const res = await fetch(
+          `/api/admin-wallet?email=${encodeURIComponent(email)}&userId=${encodeURIComponent(uid)}`,
+          { cache: 'no-store' },
+        );
+        if (res.ok) {
+          const w = await res.json();
+          if (w?.exists) {
+            return {
+              exists: true,
+              balanceInr: Number(w.balanceInr || 0),
+              transactions: Array.isArray(w.transactions) ? w.transactions : [],
+            } as T;
+          }
+        }
+      } catch {
+        // fall through to Supabase / localStorage
+      }
+    }
     if (user) {
       const { data: wallet, error } = await supabase
         .from('wallets')
@@ -1274,7 +1392,31 @@ export async function apiFetch<T = any>(
   if (cleanPath === '/wallet/topup' && method === 'POST') {
     const amount = Number(body.amountInr || 0);
     const uid = user?.id || 'guest';
+    const email = (user?.email || '').toLowerCase();
     const lsKey = `kalasetu_wallet_${uid}`;
+    if (typeof window !== 'undefined' && email) {
+      try {
+        const res = await fetch('/api/admin-wallet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            userId: uid,
+            name: user?.user_metadata?.name || email.split('@')[0],
+            amountInr: amount,
+            type: 'CREDIT',
+            note: body.note || 'Test Wallet Top-up',
+            by: 'USER',
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.wallet) return data.wallet as T;
+        }
+      } catch {
+        // fallback below
+      }
+    }
     if (user) {
       const { data: wallet } = await supabase
         .from('wallets')
@@ -1534,6 +1676,45 @@ export async function apiFetch<T = any>(
     if (body.confirmPayment && so?.order_id) {
       await supabase.from('orders').update({ payment_status: 'PAID' }).eq('id', so.order_id);
       await supabase.from('payments').update({ status: 'PAID' }).eq('order_id', so.order_id);
+    }
+    return { ok: true } as T;
+  }
+
+  if (cleanPath.startsWith('/admin/orders/') && cleanPath.endsWith('/status') && method === 'PATCH') {
+    const id = cleanPath.split('/')[3];
+    const nextStatus = String(body.status || 'OUT_FOR_DELIVERY');
+    const patch: Record<string, any> = { status: nextStatus };
+    if (nextStatus === 'DELIVERED') {
+      patch.delivered_at = new Date().toISOString();
+    }
+    const { error } = await supabase.from('seller_orders').update(patch).eq('id', id);
+    checkErr(error);
+
+    if (body.shipmentId) {
+      const { data: ship } = await supabase
+        .from('shipments')
+        .select('timeline')
+        .eq('id', body.shipmentId)
+        .maybeSingle();
+      const prevTimeline = Array.isArray(ship?.timeline) ? ship.timeline : [];
+      const noteParts = [
+        nextStatus.replaceAll('_', ' '),
+        body.expectedDate ? `Expected Delivery: ${body.expectedDate}` : '',
+      ].filter(Boolean);
+      await supabase
+        .from('shipments')
+        .update({
+          status: nextStatus,
+          timeline: [
+            ...prevTimeline,
+            {
+              status: nextStatus,
+              note: noteParts.join(' · '),
+              at: new Date().toISOString(),
+            },
+          ],
+        })
+        .eq('id', body.shipmentId);
     }
     return { ok: true } as T;
   }

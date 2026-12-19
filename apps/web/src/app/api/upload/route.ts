@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { isSafeStoragePath, validateImageUpload } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,10 +20,20 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const folder = String(formData.get('folder') || 'general').replace(/[^a-z0-9_-]/gi, '');
+    const rawFolder = String(formData.get('folder') || 'general')
+      .replace(/[^a-z0-9_/-]/gi, '')
+      .replace(/\/+/g, '/')
+      .replace(/^\/|\/$/g, '');
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    }
+    if (!isSafeStoragePath(rawFolder)) {
+      return NextResponse.json({ error: 'Invalid upload folder path.' }, { status: 400 });
+    }
+    const validation = validateImageUpload(file);
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
     const supabase = getSupabaseClient();
@@ -35,8 +46,7 @@ export async function POST(request: Request) {
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    const ext = file.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '') || 'jpg';
-    const objectPath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const objectPath = `${rawFolder || 'general'}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${validation.ext}`;
 
     const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(objectPath, buffer, {
       contentType: file.type || 'image/jpeg',

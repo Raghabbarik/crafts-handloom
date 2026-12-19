@@ -25,37 +25,38 @@ function cleanImages(arr: any): string[] {
 }
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const q = searchParams.get('q') || '';
-  const category = searchParams.get('category') || 'all';
-  const district = searchParams.get('district') || 'all';
-  const maxPrice = searchParams.get('maxPrice') || '';
-  const sort = searchParams.get('sort') || 'newest';
+  try {
+    const { searchParams } = new URL(request.url);
+    const q = searchParams.get('q') || '';
+    const category = searchParams.get('category') || 'all';
+    const district = searchParams.get('district') || 'all';
+    const maxPrice = searchParams.get('maxPrice') || '';
+    const sort = searchParams.get('sort') || 'newest';
 
-  const cacheKey = `cache:products:${category}:${district}:${maxPrice}:${sort}:${q.toLowerCase()}`;
-  const cached = await redisGet(cacheKey);
-  if (cached) {
-    return NextResponse.json({
-      source: 'redis-cache',
-      products: JSON.parse(cached),
-    });
-  }
+    const cacheKey = `cache:products:${category}:${district}:${maxPrice}:${sort}:${q.toLowerCase()}`;
+    const cached = await redisGet(cacheKey).catch(() => null);
+    if (cached) {
+      return NextResponse.json({
+        source: 'redis-cache',
+        products: JSON.parse(cached),
+      });
+    }
 
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  let query = supabase
-    .from('products')
-    .select('*, sellers(*), making_stories(*)')
-    .eq('status', 'APPROVED');
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    let query = supabase
+      .from('products')
+      .select('*, sellers(*), making_stories(*)')
+      .eq('status', 'APPROVED');
 
-  if (category !== 'all') query = query.eq('category', category);
-  if (district !== 'all') query = query.eq('district', district);
-  if (maxPrice) query = query.lte('price_inr', Number(maxPrice));
-  if (q.trim()) query = query.ilike('name', `%${q.trim()}%`);
-  if (sort === 'price_asc') query = query.order('price_inr', { ascending: true });
-  else if (sort === 'price_desc') query = query.order('price_inr', { ascending: false });
-  else query = query.order('created_at', { ascending: false });
+    if (category !== 'all') query = query.eq('category', category);
+    if (district !== 'all') query = query.eq('district', district);
+    if (maxPrice) query = query.lte('price_inr', Number(maxPrice));
+    if (q.trim()) query = query.ilike('name', `%${q.trim()}%`);
+    if (sort === 'price_asc') query = query.order('price_inr', { ascending: true });
+    else if (sort === 'price_desc') query = query.order('price_inr', { ascending: false });
+    else query = query.order('created_at', { ascending: false });
 
-  const { data, error } = await query;
+    const { data, error } = await query;
 
   let products: any[];
   if (error || !data || data.length === 0) {
@@ -127,12 +128,18 @@ export async function GET(request: Request) {
     });
   }
 
-  await redisSet(cacheKey, JSON.stringify(products), 60);
+    await redisSet(cacheKey, JSON.stringify(products), 60).catch(() => undefined);
 
-  return NextResponse.json({
-    source: 'supabase-db',
-    products,
-  });
+    return NextResponse.json({
+      source: 'supabase-db',
+      products,
+    });
+  } catch {
+    return NextResponse.json({
+      source: 'fallback',
+      products: SAMPLE_PRODUCTS,
+    });
+  }
 }
 
 export async function DELETE() {

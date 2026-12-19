@@ -14,45 +14,94 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { IntroSplash } from '@/components/IntroSplash';
 import { useApp } from '@/context/AppContext';
 import { LANGUAGES, LangCode } from '@/i18n/translations';
 import { apiFetch } from '@/lib/api';
-import { DEFAULT_SITE_SETTINGS } from '@/lib/site-settings';
+import { AdvertisementConfig, DEFAULT_FOOTER_CONFIG, FooterConfig } from '@/lib/site-settings';
+import { isValidLiveImageUrl } from '@/components/SkeletonImage';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { lang, setLang, t, user, cart } = useApp();
   const pathname = usePathname();
   const router = useRouter();
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [scrolled, setScrolled] = useState(false);
-  const [announcement, setAnnouncement] = useState(DEFAULT_SITE_SETTINGS.announcementText);
+  const [activeAds, setActiveAds] = useState<AdvertisementConfig[]>([]);
+  const [adDismissed, setAdDismissed] = useState(false);
+  const [footerConfig, setFooterConfig] = useState<FooterConfig>(DEFAULT_FOOTER_CONFIG);
+  const recordedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     apiFetch('/site-settings')
       .then((s) => {
-        if (s?.announcementText) setAnnouncement(s.announcementText);
+        if (s?.footer) {
+          setFooterConfig({ ...DEFAULT_FOOTER_CONFIG, ...s.footer });
+        }
+        const ads: AdvertisementConfig[] = Array.isArray(s?.ads) ? s.ads : [];
+        if (ads.length === 0) {
+          setActiveAds([]);
+          return;
+        }
+        const capKey = `kalasetu_ad_caps_${user?.id || 'guest'}`;
+        let caps: Record<string, { count: number; lastShownAt: number }> = {};
+        try {
+          caps = JSON.parse(localStorage.getItem(capKey) || '{}');
+        } catch {
+          caps = {};
+        }
+
+        const now = Date.now();
+        const today = new Date().toISOString().slice(0, 10);
+        const eligible = ads.filter((ad) => {
+          if (!ad.active || !ad.title?.trim()) return false;
+          if (ad.startAt && today < ad.startAt) return false;
+          if (ad.endAt && today > ad.endAt) return false;
+          const st = caps[ad.id] || { count: 0, lastShownAt: 0 };
+          if (st.count >= (ad.maxImpressionsPerUser || 3)) return false;
+          const cooldownMs = (ad.cooldownMinutes ?? 60) * 60_000;
+          if (st.lastShownAt && now - st.lastShownAt < cooldownMs && !recordedRef.current.has(ad.id)) {
+            return false;
+          }
+          return true;
+        });
+
+        if (eligible.length === 0) {
+          setActiveAds([]);
+          return;
+        }
+
+        setActiveAds(eligible);
+        setAdDismissed(false);
+
+        let updated = false;
+        for (const chosen of eligible) {
+          if (!recordedRef.current.has(chosen.id)) {
+            recordedRef.current.add(chosen.id);
+            const prev = caps[chosen.id] || { count: 0, lastShownAt: 0 };
+            caps[chosen.id] = { count: prev.count + 1, lastShownAt: now };
+            updated = true;
+          }
+        }
+        if (updated) {
+          try {
+            localStorage.setItem(capKey, JSON.stringify(caps));
+          } catch {
+            // ignore
+          }
+        }
       })
       .catch(() => undefined);
-  }, [pathname]);
+  }, [pathname, user?.id]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 45);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
   if (pathname.startsWith('/admin') || pathname.startsWith('/login') || pathname.startsWith('/seller')) {
@@ -69,24 +118,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FDFBF2] text-[#241610] overflow-x-clip">
-      {/* Top Announcement Bar */}
-      <div className="bg-[#241610] text-[#FDFBF2] text-[11px] px-4 sm:px-8 py-1.5">
-        <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-2">
-          <div className="flex-1 text-center truncate">{announcement}</div>
-          {installPrompt && (
-            <button
-              onClick={async () => {
-                installPrompt.prompt();
-                await installPrompt.userChoice;
-                setInstallPrompt(null);
-              }}
-              className="text-[10px] px-2 py-0.5 rounded bg-[#C98A1E] text-[#241610] font-bold shrink-0"
-            >
-              {t('installApp')}
-            </button>
-          )}
+      <IntroSplash />
+      {/* Frequency-Capped Advertisements & Offers Right-to-Left Scrolling Bar (No Install App box) */}
+      {activeAds.length > 0 && !adDismissed && (
+        <div className="bg-[#241610] text-[#FDFBF2] text-[11px] py-1.5 relative overflow-hidden">
+          <div className="flex items-center pr-8 overflow-hidden">
+            <div className="ks-marquee-track items-center gap-10 whitespace-nowrap">
+              {[0, 1].map((dup) => (
+                <div key={dup} className="flex items-center gap-10 pr-10">
+                  {activeAds.map((ad) => (
+                    <span key={`${dup}-${ad.id}`} className="inline-flex items-center gap-2">
+                      {ad.badge && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#C98A1E] text-[#241610] text-[9px] font-extrabold uppercase shrink-0">
+                          {ad.badge}
+                        </span>
+                      )}
+                      <span className="font-medium">{ad.title}</span>
+                      {ad.ctaText && ad.ctaHref && (
+                        <Link
+                          href={ad.ctaHref}
+                          className="underline font-bold text-[#FDE047] hover:text-white shrink-0"
+                        >
+                          {ad.ctaText}
+                        </Link>
+                      )}
+                      <span className="text-[#C98A1E]/60 pl-4">✦</span>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAdDismissed(true)}
+            aria-label="Dismiss advertisement"
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#241610]/90 text-zinc-300 hover:text-white font-bold flex items-center justify-center"
+          >
+            ×
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Sticky Header -> Always Fixed at Top on Scroll */}
       <header
@@ -115,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </Link>
 
-          {/* Center Nav Links */}
+          {/* Center Nav Links: Home · Products · Gallery · About */}
           <nav className="hidden lg:flex items-center gap-6 text-[13px] font-medium text-[#241610]">
             <Link
               href="/"
@@ -123,23 +195,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {t('home')}
             </Link>
-            <Link href="/explore?category=handloom-sarees" className="hover:text-[#9C3D24]">
-              {t('handloomSarees')}
+            <Link
+              href="/explore"
+              className={pathname.startsWith('/explore') ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
+            >
+              Products
             </Link>
-            <Link href="/explore?category=pattachitra-art" className="hover:text-[#9C3D24]">
-              {t('pattachitra')}
-            </Link>
-            <Link href="/explore?category=dokra-metalcraft" className="hover:text-[#9C3D24]">
-              {t('dokraCraft')}
-            </Link>
-            <Link href="/story/KS-MS-PASAPALLI-01" className="hover:text-[#9C3D24]">
-              {t('makingStories')}
+            <Link
+              href="/gallery"
+              className={pathname.startsWith('/gallery') ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
+            >
+              Gallery
             </Link>
             <Link
               href="/about"
               className={pathname === '/about' ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
             >
               {t('about')}
+            </Link>
+            <Link
+              href="/support"
+              className={pathname.startsWith('/support') ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
+            >
+              Support
             </Link>
           </nav>
 
@@ -247,35 +325,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* 5-Column Fade-Into-Artwork Footer */}
-      <footer className="hidden md:block relative overflow-hidden mt-14 border-t border-[#E7DCCB]">
-        <img
-          src="/sample-media/footer-art.jpg"
-          alt="KalaSetu Odisha Heritage"
-          className="absolute inset-0 w-full h-full object-cover object-bottom"
+      <footer className="relative overflow-hidden mt-14 border-t border-[#E7DCCB] bg-gradient-to-br from-[#FBF6EB] via-[#F2E5CE] to-[#3B1E14]">
+        {isValidLiveImageUrl(footerConfig.backgroundImage) && (
+          <img
+            src={footerConfig.backgroundImage}
+            alt={footerConfig.brandName || 'KalaSetu Odisha Heritage'}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        )}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: isValidLiveImageUrl(footerConfig.backgroundImage)
+              ? `linear-gradient(to bottom, rgba(253,251,242,${Math.min(1, (footerConfig.overlayOpacity ?? 85) / 100)}), rgba(253,251,242,${Math.min(1, ((footerConfig.overlayOpacity ?? 85) - 10) / 100)}) 55%, rgba(36,22,16,0.88))`
+              : 'linear-gradient(to bottom, rgba(253,251,242,0.92), rgba(247,237,219,0.86) 62%, rgba(36,22,16,0.88))',
+          }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#FDFBF2] via-[#FDFBF2]/85 to-[#241610]/85" />
 
         <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8 pt-12 pb-6 space-y-10">
-          <div className="grid grid-cols-12 gap-6 text-xs text-[#241610]">
-            <div className="col-span-4 space-y-3 pr-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-6 text-xs text-[#241610]">
+            <div className="sm:col-span-2 lg:col-span-4 space-y-3 pr-4">
               <div className="flex items-center gap-2">
                 <img
                   src="/icons/icon-192.svg"
-                  alt="KalaSetu"
+                  alt={footerConfig.brandName || 'KalaSetu'}
                   className="w-8 h-8 rounded-full border border-[#E7DCCB]"
                 />
-                <strong className="font-serif-display text-base text-[#9C3D24]">KalaSetu</strong>
+                <strong className="font-serif-display text-base text-[#9C3D24]">
+                  {footerConfig.brandName || 'KalaSetu'}
+                </strong>
               </div>
               <p className="text-[#6F5E53] leading-relaxed">
-                Your trusted marketplace for authentic Odisha handloom and handicrafts. Every piece carries a field-checked Making Story.
+                {footerConfig.description || DEFAULT_FOOTER_CONFIG.description}
               </p>
               <div className="space-y-1 text-[11px] text-[#241610]/80">
-                <div>Bhubaneswar — 751001, Odisha</div>
-                <div>artisanhand2026@gmail.com</div>
+                <div>{footerConfig.address || DEFAULT_FOOTER_CONFIG.address}</div>
+                <div>{footerConfig.email || DEFAULT_FOOTER_CONFIG.email}</div>
               </div>
             </div>
 
-            <div className="col-span-2 space-y-2.5">
+            <div className="lg:col-span-2 space-y-2.5">
               <div className="font-bold text-sm">Explore</div>
               <div className="flex flex-col gap-1.5 text-[#6F5E53]">
                 <Link href="/explore?category=handloom-sarees" className="hover:text-[#9C3D24]">Handloom Sarees</Link>
@@ -286,17 +375,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="col-span-2 space-y-2.5">
+            <div className="lg:col-span-2 space-y-2.5">
               <div className="font-bold text-sm">Support</div>
               <div className="flex flex-col gap-1.5 text-[#6F5E53]">
                 <Link href="/about" className="hover:text-[#9C3D24]">{t('aboutUs')}</Link>
+                <Link href="/support" className="hover:text-[#9C3D24]">Help &amp; Support</Link>
                 <Link href="/orders" className="hover:text-[#9C3D24]">{t('trackOrders')}</Link>
                 <Link href="/seller" className="hover:text-[#9C3D24]">{t('sellerPortal')}</Link>
                 <Link href="/login" className="hover:text-[#9C3D24]">{t('signInUp')}</Link>
               </div>
             </div>
 
-            <div className="col-span-2 space-y-2.5">
+            <div className="lg:col-span-2 space-y-2.5">
               <div className="font-bold text-sm">Policies</div>
               <div className="flex flex-col gap-1.5 text-[#6F5E53]">
                 <Link href="/about" className="hover:text-[#9C3D24]">Making Story Standard</Link>
@@ -306,7 +396,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="col-span-2 space-y-2.5">
+            <div className="lg:col-span-2 space-y-2.5">
               <div className="font-bold text-sm">Stay Updated</div>
               <p className="text-[11px] text-[#6F5E53]">
                 Get updates on new Odisha weaves and verified makers.
@@ -331,7 +421,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="pt-5 border-t border-white/25 flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#FDFBF2]">
-            <div>© 2026 KalaSetu. All rights reserved. · {t('tagline')}</div>
+            <div>{footerConfig.copyrightText || '© 2026 KalaSetu. All rights reserved.'} · {t('tagline')}</div>
             <div className="flex items-center gap-4 font-medium">
               <span>100% Handmade</span>
               <span>·</span>

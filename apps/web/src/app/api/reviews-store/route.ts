@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
       rating: Math.min(5, Math.max(1, Number(body.rating || 5))),
       comment: String(body.comment || '').trim(),
       photoUrl: body.photoUrl ? String(body.photoUrl).trim() : undefined,
+      videoUrl: body.videoUrl ? String(body.videoUrl).trim() : undefined,
       approved: typeof body.approved === 'boolean' ? body.approved : true,
       featuredOnHome: typeof body.featuredOnHome === 'boolean' ? body.featuredOnHome : true,
       createdAt: new Date().toISOString(),

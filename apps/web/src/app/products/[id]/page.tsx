@@ -15,24 +15,19 @@ import {
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ImageUploader } from '@/components/ImageUploader';
+import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { t, addToCart, user } = useApp();
+  const { t, addToCart } = useApp();
   const [product, setProduct] = useState<any>(null);
   const [activeImage, setActiveImage] = useState<string>('');
   const [showVideo, setShowVideo] = useState(false);
   const [added, setAdded] = useState(false);
   const [loading, setLoading] = useState(true);
-
-  // Local review submission state
   const [reviews, setReviews] = useState<any[]>([]);
-  const [revRating, setRevRating] = useState(5);
-  const [revComment, setRevComment] = useState('');
-  const [revPhoto, setRevPhoto] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -49,15 +44,54 @@ export default function ProductDetailPage() {
               rating: r.rating,
               comment: r.comment,
               imageUrl: r.photoUrl,
+              videoUrl: r.videoUrl,
               buyer: { name: `${r.buyerName}${r.location ? ` (${r.location})` : ''}` },
             }))
           : [];
         setReviews([...mappedStore, ...(data.reviews || [])]);
-        setActiveImage(data.images?.[0] || '/sample-media/saree-pasapalli.svg');
+        setActiveImage(data.images?.[0] || '');
+
+        if (data?.id) {
+          fetch('/api/analytics', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ productId: data.id, productName: data.name, isView: true, secondsSpent: 0 }),
+          }).catch(() => undefined);
+        }
       })
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!product?.id) return;
+    const enteredAt = Date.now();
+    const sendDwell = () => {
+      const secs = Math.round((Date.now() - enteredAt) / 1000);
+      if (secs <= 0) return;
+      const payload = JSON.stringify({
+        productId: product.id,
+        productName: product.name,
+        secondsSpent: secs,
+        isView: false,
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/analytics', payload);
+      } else {
+        fetch('/api/analytics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+    };
+    window.addEventListener('beforeunload', sendDwell);
+    return () => {
+      window.removeEventListener('beforeunload', sendDwell);
+      sendDwell();
+    };
+  }, [product?.id, product?.name]);
 
   if (loading) {
     return <div className="max-w-[1140px] mx-auto px-6 sm:px-10 py-8">Loading craft details...</div>;
@@ -69,40 +103,6 @@ export default function ProductDetailPage() {
 
   const story = product.makingStory;
   const seller = product.seller;
-
-  const submitReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!revComment.trim()) return;
-    const payload = {
-      productId: id,
-      productName: product.name,
-      buyerName: user?.name || 'KalaSetu Buyer',
-      location: user?.city || user?.district || 'India',
-      rating: revRating,
-      comment: revComment.trim(),
-      photoUrl: revPhoto || undefined,
-      approved: true,
-      featuredOnHome: true,
-    };
-    await fetch('/api/reviews-store', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }).catch(() => undefined);
-
-    setReviews([
-      {
-        id: `rev-${Date.now()}`,
-        rating: revRating,
-        comment: revComment.trim(),
-        imageUrl: revPhoto || undefined,
-        buyer: { name: payload.buyerName },
-      },
-      ...reviews,
-    ]);
-    setRevComment('');
-    setRevPhoto('');
-  };
 
   return (
     <div className="max-w-[1140px] mx-auto px-6 sm:px-10 py-6 space-y-7">
@@ -297,13 +297,48 @@ export default function ProductDetailPage() {
         </section>
       )}
 
-      {/* BUYER REVIEWS WITH MESSAGES & IMAGES */}
+      {/* VERIFIED BUYER REVIEWS, UPLOADED PHOTOS & VIDEOS (Read-Only; collected after delivery in My Orders) */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-serif-display text-xl font-bold">
-            Buyer Reviews ({reviews.length})
+            Verified Buyer Reviews ({reviews.length})
           </h2>
+          <span className="text-[11px] text-[#6F5E53]">
+            Reviews &amp; photos/videos are collected from buyers after delivery in My Orders.
+          </span>
         </div>
+
+        {/* Buyer Uploaded Photos & Videos Gallery for This Product */}
+        {reviews.some((r: any) => r.imageUrl || r.videoUrl) && (
+          <div className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-2.5">
+            <div className="text-xs font-bold text-[#241610]">
+              Buyer Uploaded Photos &amp; Videos
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-1">
+              {reviews.map((rev: any) => (
+                <div key={`media-${rev.id}`} className="flex gap-2 shrink-0">
+                  {rev.imageUrl && (
+                    <a
+                      href={rev.imageUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-24 h-24 rounded-xl overflow-hidden border border-[#E7DCCB] shrink-0 block"
+                    >
+                      <SkeletonImage src={rev.imageUrl} alt="Buyer uploaded craft" />
+                    </a>
+                  )}
+                  {rev.videoUrl && (
+                    <video
+                      src={rev.videoUrl}
+                      controls
+                      className="w-40 h-24 rounded-xl object-cover border border-[#E7DCCB] bg-black shrink-0"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Review Cards */}
         {reviews.length > 0 ? (
@@ -311,70 +346,41 @@ export default function ProductDetailPage() {
             {reviews.map((rev: any) => (
               <div
                 key={rev.id}
-                className="bg-white rounded-2xl border border-[#E7DCCB] p-4 flex gap-3.5 items-start shadow-xs"
+                className="bg-white rounded-2xl border border-[#E7DCCB] p-4 flex flex-col gap-3 shadow-xs"
               >
-                {rev.imageUrl && (
-                  <img
-                    src={rev.imageUrl}
-                    alt="Buyer craft photo"
-                    className="w-20 h-20 rounded-xl object-cover border border-[#E7DCCB] shrink-0"
+                <div className="flex gap-3.5 items-start">
+                  {rev.imageUrl && (
+                    <div className="w-20 h-20 rounded-xl overflow-hidden border border-[#E7DCCB] shrink-0">
+                      <SkeletonImage src={rev.imageUrl} alt="Buyer craft photo" />
+                    </div>
+                  )}
+                  <div className="flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-xs text-[#241610]">
+                        {rev.buyer?.name || 'Verified Buyer'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#C98A1E]">
+                        <Star className="w-3.5 h-3.5 fill-current" /> {rev.rating}/5
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#6F5E53] leading-relaxed">{rev.comment}</p>
+                  </div>
+                </div>
+                {rev.videoUrl && (
+                  <video
+                    src={rev.videoUrl}
+                    controls
+                    className="w-full max-h-48 rounded-xl border border-[#E7DCCB] bg-black"
                   />
                 )}
-                <div className="flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs text-[#241610]">
-                      {rev.buyer?.name || 'Verified Buyer'}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#C98A1E]">
-                      <Star className="w-3.5 h-3.5 fill-current" /> {rev.rating}/5
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#6F5E53] leading-relaxed">{rev.comment}</p>
-                </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="text-xs text-[#6F5E53]">No reviews yet. Be the first to review!</div>
-        )}
-
-        {/* Add Review Form */}
-        <form
-          onSubmit={submitReview}
-          className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-3 text-xs"
-        >
-          <div className="font-bold text-sm">Write a Buyer Review</div>
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              value={revRating}
-              onChange={(e) => setRevRating(Number(e.target.value))}
-              className="px-3 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB]"
-            >
-              <option value={5}>★★★★★ (5/5)</option>
-              <option value={4}>★★★★☆ (4/5)</option>
-              <option value={3}>★★★☆☆ (3/5)</option>
-            </select>
-            <input
-              value={revComment}
-              onChange={(e) => setRevComment(e.target.value)}
-              placeholder="Share your experience with this craft..."
-              className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB]"
-              required
-            />
+          <div className="bg-white rounded-2xl border border-[#E7DCCB] p-5 text-xs text-[#6F5E53]">
+            No verified buyer reviews yet for this craft.
           </div>
-          <ImageUploader
-            folder="buyer"
-            label="Optional: Upload a photo of your craft"
-            value={revPhoto}
-            onChange={setRevPhoto}
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-xl bg-[#9C3D24] text-white font-semibold hover:bg-[#7D2E19]"
-          >
-            Post Review
-          </button>
-        </form>
+        )}
       </section>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { FolderOpen, Image as ImageIcon, Link2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
+import { useApp } from '@/context/AppContext';
 import { uploadImageToSupabase } from '@/lib/storage';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 
@@ -16,13 +17,16 @@ export function ImageUploader({
   value,
   onChange,
   folder,
+  ownerId,
   label = 'Upload Image, Choose from Gallery, or Paste URL',
 }: {
   value: string;
   onChange: (url: string) => void;
-  folder: 'admin' | 'seller' | 'buyer';
+  folder: 'admin' | 'seller' | 'buyer' | 'public-gallery';
+  ownerId?: string;
   label?: string;
 }) {
+  const { user } = useApp();
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -30,18 +34,22 @@ export function ImageUploader({
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [galleryFilter, setGalleryFilter] = useState<string>('all');
 
+  const isPrivateUserScope = folder === 'seller' || folder === 'buyer';
+  const effectiveOwnerId = ownerId || (isPrivateUserScope ? user?.id || user?.seller?.id || '' : '');
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setErr('');
     setUploading(true);
     try {
-      const publicUrl = await uploadImageToSupabase(file, folder);
+      const publicUrl = await uploadImageToSupabase(file, folder, effectiveOwnerId);
       onChange(publicUrl);
     } catch (error: any) {
       setErr(error?.message || 'Upload failed');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -49,7 +57,18 @@ export function ImageUploader({
     setGalleryOpen(true);
     setGalleryLoading(true);
     try {
-      const res = await fetch('/api/gallery', { cache: 'no-store' });
+      let queryUrl = '/api/gallery';
+      if (isPrivateUserScope) {
+        if (!effectiveOwnerId) {
+          setGalleryItems([]);
+          setGalleryLoading(false);
+          return;
+        }
+        queryUrl = `/api/gallery?scope=${encodeURIComponent(folder)}&ownerId=${encodeURIComponent(effectiveOwnerId)}`;
+      } else if (folder === 'public-gallery') {
+        queryUrl = '/api/gallery?folder=public-gallery';
+      }
+      const res = await fetch(queryUrl, { cache: 'no-store' });
       const data = await res.json();
       setGalleryItems(Array.isArray(data?.items) ? data.items : []);
     } catch {
@@ -60,10 +79,23 @@ export function ImageUploader({
   };
 
   const hasValidUrl = isValidLiveImageUrl(value);
-  const filteredItems =
-    galleryFilter === 'all'
-      ? galleryItems
-      : galleryItems.filter((i) => i.folder === galleryFilter);
+  const filteredItems = isPrivateUserScope || folder === 'public-gallery' || galleryFilter === 'all'
+    ? galleryItems
+    : galleryItems.filter((i) => i.folder === galleryFilter);
+
+  const galleryTitle = isPrivateUserScope
+    ? folder === 'seller'
+      ? 'My Seller Gallery'
+      : 'My Uploaded Images'
+    : folder === 'public-gallery'
+      ? 'Public Gallery Images'
+      : 'Select from Admin Media Gallery';
+
+  const gallerySubtitle = isPrivateUserScope
+    ? 'Private library — only images you uploaded appear here. Admin images are kept separate.'
+    : folder === 'public-gallery'
+      ? 'Images curated exclusively for the public /gallery page.'
+      : 'Pick any previously uploaded admin image, icon, or logo.';
 
   return (
     <div className="space-y-2">
@@ -95,7 +127,7 @@ export function ImageUploader({
           className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold hover:bg-zinc-800 shrink-0"
         >
           <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span>Gallery</span>
+          <span>{isPrivateUserScope ? 'My Gallery' : 'Gallery'}</span>
         </button>
 
         <div className="relative flex-1 min-w-[160px]">
@@ -115,10 +147,8 @@ export function ImageUploader({
           <div className="bg-white rounded-2xl border border-zinc-200 max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <div>
-                <h4 className="text-sm font-bold text-zinc-900">Select from Supabase Media Gallery</h4>
-                <p className="text-[11px] text-zinc-500">
-                  Pick any previously uploaded image, icon, or logo
-                </p>
+                <h4 className="text-sm font-bold text-zinc-900">{galleryTitle}</h4>
+                <p className="text-[11px] text-zinc-500">{gallerySubtitle}</p>
               </div>
               <button
                 type="button"
@@ -129,27 +159,29 @@ export function ImageUploader({
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
-              {[
-                ['all', 'All'],
-                ['admin', 'Images'],
-                ['icons', 'Icons'],
-                ['logos', 'Logos'],
-              ].map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setGalleryFilter(k)}
-                  className={`px-2.5 py-1 rounded-full font-semibold border ${
-                    galleryFilter === k
-                      ? 'bg-zinc-900 text-white border-zinc-900'
-                      : 'bg-zinc-50 text-zinc-600 border-zinc-200'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
+            {folder === 'admin' && (
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {[
+                  ['all', 'All'],
+                  ['admin', 'Images'],
+                  ['icons', 'Icons'],
+                  ['logos', 'Logos'],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setGalleryFilter(k)}
+                    className={`px-2.5 py-1 rounded-full font-semibold border ${
+                      galleryFilter === k
+                        ? 'bg-zinc-900 text-white border-zinc-900'
+                        : 'bg-zinc-50 text-zinc-600 border-zinc-200'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="flex-1 overflow-y-auto">
               {galleryLoading ? (
@@ -160,13 +192,15 @@ export function ImageUploader({
                 </div>
               ) : filteredItems.length === 0 ? (
                 <div className="py-10 text-center text-xs text-zinc-500">
-                  No images in this folder yet. Upload an image in Admin Media Gallery or click Upload.
+                  {isPrivateUserScope
+                    ? 'You have not uploaded any images yet. Click Upload above to add your own images.'
+                    : 'No images in this folder yet. Upload an image above.'}
                 </div>
               ) : (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                   {filteredItems.map((item) => (
                     <button
-                      key={item.path}
+                      key={item.path || item.url}
                       type="button"
                       onClick={() => {
                         onChange(item.url);
@@ -178,7 +212,7 @@ export function ImageUploader({
                         <SkeletonImage src={item.url} alt={item.name} />
                       </div>
                       <div className="p-1.5 text-[10px] truncate text-zinc-600 font-medium">
-                        {item.folder} · {item.name}
+                        {item.name}
                       </div>
                     </button>
                   ))}

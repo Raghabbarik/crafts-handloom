@@ -28,6 +28,8 @@ export interface UserSession {
   district?: string | null;
   state?: string | null;
   pincode?: string | null;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
   seller?: any;
 }
 
@@ -78,6 +80,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 name: parsed.makerName || parsed.shopName || parsed.email,
                 email: parsed.email,
                 mobile: parsed.phone || null,
+                avatarUrl: parsed.photoUrl || null,
+                coverUrl: parsed.coverUrl || null,
                 role: 'SELLER',
               });
               return;
@@ -97,6 +101,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 name: parsed.name || parsed.email,
                 email: parsed.email,
                 mobile: parsed.mobile || null,
+                avatarUrl: parsed.avatarUrl || null,
+                coverUrl: parsed.coverUrl || null,
                 role: 'BUYER',
               });
               return;
@@ -133,6 +139,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         name: u.user_metadata?.name || u.email || 'KalaSetu User',
         email: u.email || null,
         mobile: u.phone || null,
+        avatarUrl: u.user_metadata?.avatarUrl || null,
+        coverUrl: u.user_metadata?.coverUrl || null,
         role: (u.user_metadata?.role as 'BUYER' | 'SELLER' | 'ADMIN') || 'BUYER',
       });
     }
@@ -169,7 +177,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
 
-    return () => subscription.unsubscribe();
+    // Live API & runtime error telemetry monitor
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (urlStr.includes('/api/telemetry') || urlStr.includes('/api/analytics') || !urlStr.includes('/api/')) {
+        return origFetch(input, init);
+      }
+      const start = performance.now();
+      try {
+        const res = await origFetch(input, init);
+        const durationMs = Math.round(performance.now() - start);
+        const endpoint = urlStr.replace(window.location.origin, '').split('?')[0];
+        if (endpoint.startsWith('/api/')) {
+          origFetch('/api/telemetry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'api_call',
+              endpoint,
+              status: res.status,
+              durationMs,
+            }),
+          }).catch(() => undefined);
+        }
+        return res;
+      } catch (err: any) {
+        const durationMs = Math.round(performance.now() - start);
+        const endpoint = urlStr.replace(window.location.origin, '').split('?')[0];
+        if (endpoint.startsWith('/api/')) {
+          origFetch('/api/telemetry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'api_call',
+              endpoint,
+              status: 500,
+              durationMs,
+              message: err?.message || 'Network failure',
+            }),
+          }).catch(() => undefined);
+        }
+        throw err;
+      }
+    };
+
+    const onWinErr = (ev: ErrorEvent) => {
+      origFetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'runtime_error',
+          source: ev.filename ? ev.filename.split('/').pop() : 'window',
+          message: ev.message || 'Runtime error',
+        }),
+      }).catch(() => undefined);
+    };
+    window.addEventListener('error', onWinErr);
+
+    return () => {
+      subscription.unsubscribe();
+      window.fetch = origFetch;
+      window.removeEventListener('error', onWinErr);
+    };
   }, []);
 
   const setLang = (l: LangCode) => {

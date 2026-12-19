@@ -29,6 +29,9 @@ import {
   StateSelect,
   UseCurrentLocationButton,
 } from '@/components/LocationAddressBar';
+import { ImageUploader } from '@/components/ImageUploader';
+import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
+import { uploadImageToSupabase } from '@/lib/storage';
 import { LANGUAGES, LangCode } from '@/i18n/translations';
 import { apiFetch } from '@/lib/api';
 
@@ -49,6 +52,9 @@ export default function ProfilePage() {
   const [district, setDistrict] = useState(user?.district || '');
   const [profileState, setProfileState] = useState(user?.state || '');
   const [pincode, setPincode] = useState(user?.pincode || '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
+  const [coverUrl, setCoverUrl] = useState(user?.coverUrl || '');
+  const [uploadingPhoto, setUploadingPhoto] = useState<'avatar' | 'cover' | null>(null);
 
   const [orders, setOrders] = useState<any[]>([]);
   const [addresses, setAddresses] = useState<any[]>([]);
@@ -73,12 +79,27 @@ export default function ProfilePage() {
   const [giftCards, setGiftCards] = useState<any[]>([]);
   const [redeemCode, setRedeemCode] = useState('');
 
-  // Buyer Notification & Settings
+  // Buyer Notification & Account Settings
   const [notifPrefs, setNotifPrefs] = useState({
     orderUpdates: true,
     makingStories: true,
     walletAndGifts: true,
     smsAlerts: false,
+    promoEmails: true,
+  });
+  const [shopPrefs, setShopPrefs] = useState({
+    defaultPayment: 'ONLINE' as 'ONLINE' | 'COD',
+    deliverySlot: 'ANY' as 'ANY' | 'MORNING' | 'AFTERNOON' | 'EVENING',
+    autoApplyWallet: true,
+  });
+  const [privacyPrefs, setPrivacyPrefs] = useState({
+    showNameOnReviews: true,
+    personalizedRecommendations: true,
+    sharedDeviceWarning: false,
+  });
+  const [uiPrefs, setUiPrefs] = useState({
+    density: 'COMFORTABLE' as 'COMFORTABLE' | 'COMPACT',
+    highContrastButtons: false,
   });
 
   const [msg, setMsg] = useState('');
@@ -102,7 +123,18 @@ export default function ProfilePage() {
     const savedNotifs = localStorage.getItem('kalasetu_notif_prefs');
     if (savedNotifs) {
       try {
-        setNotifPrefs(JSON.parse(savedNotifs));
+        setNotifPrefs((prev) => ({ ...prev, ...JSON.parse(savedNotifs) }));
+      } catch {
+        // ignore
+      }
+    }
+    const savedAll = localStorage.getItem('kalasetu_buyer_settings');
+    if (savedAll) {
+      try {
+        const parsed = JSON.parse(savedAll);
+        if (parsed.shopPrefs) setShopPrefs((prev) => ({ ...prev, ...parsed.shopPrefs }));
+        if (parsed.privacyPrefs) setPrivacyPrefs((prev) => ({ ...prev, ...parsed.privacyPrefs }));
+        if (parsed.uiPrefs) setUiPrefs((prev) => ({ ...prev, ...parsed.uiPrefs }));
       } catch {
         // ignore
       }
@@ -117,6 +149,8 @@ export default function ProfilePage() {
     setCity(user.city || '');
     setDistrict(user.district || '');
     setPincode(user.pincode || '');
+    setAvatarUrl(user.avatarUrl || '');
+    setCoverUrl(user.coverUrl || '');
     setNewAddr((prev) => ({
       ...prev,
       recipientName: prev.recipientName || user.name || '',
@@ -162,6 +196,38 @@ export default function ProfilePage() {
     );
   }
 
+  const handleDirectPhotoUpload = async (
+    kind: 'avatar' | 'cover',
+    file?: File | null,
+  ) => {
+    if (!file) return;
+    setErr('');
+    setMsg('');
+    setUploadingPhoto(kind);
+    try {
+      const url = await uploadImageToSupabase(file, 'buyer', user.id);
+      if (kind === 'avatar') {
+        setAvatarUrl(url);
+        await apiFetch('/auth/me', {
+          method: 'PATCH',
+          body: JSON.stringify({ avatarUrl: url }),
+        });
+      } else {
+        setCoverUrl(url);
+        await apiFetch('/auth/me', {
+          method: 'PATCH',
+          body: JSON.stringify({ coverUrl: url }),
+        });
+      }
+      await refreshMe();
+      setMsg(kind === 'avatar' ? 'Profile photo updated!' : 'Cover thumbnail updated!');
+    } catch (e: any) {
+      setErr(e?.message || 'Failed to upload image.');
+    } finally {
+      setUploadingPhoto(null);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
@@ -170,11 +236,22 @@ export default function ProfilePage() {
     try {
       await apiFetch('/auth/me', {
         method: 'PATCH',
-        body: JSON.stringify({ name, mobile, addressLine, city, district, pincode, language: lang }),
+        body: JSON.stringify({
+          name,
+          mobile,
+          addressLine,
+          city,
+          district,
+          state: profileState,
+          pincode,
+          avatarUrl,
+          coverUrl,
+          language: lang,
+        }),
       });
       await refreshMe();
       setSavedFlash('profile');
-      setMsg('Profile and phone number saved!');
+      setMsg('Profile, photos, and phone number saved!');
       setTimeout(() => {
         setEditing(false);
         setSavedFlash(null);
@@ -398,21 +475,60 @@ export default function ProfilePage() {
         <div className="lg:col-span-9 space-y-6">
           {/* Cover + Avatar Header */}
           <div className="bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-xs">
-            <div className="relative h-36 sm:h-44 bg-[#241610]">
-              <img
-                src="/sample-media/hero-odisha-crafts.jpg"
-                alt="Cover"
-                className="w-full h-full object-cover opacity-65"
-              />
+            <div className="relative h-36 sm:h-44 bg-gradient-to-br from-[#241610] via-[#5C2515] to-[#9C3D24]">
+              {isValidLiveImageUrl(coverUrl || user.coverUrl) && (
+                <SkeletonImage
+                  src={(coverUrl || user.coverUrl) as string}
+                  alt="Profile Cover"
+                  className="w-full h-full object-cover opacity-90"
+                />
+              )}
+              <label className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/75 text-white text-[11px] font-semibold cursor-pointer backdrop-blur-sm transition">
+                <Camera className="w-3.5 h-3.5" />
+                <span>{uploadingPhoto === 'cover' ? 'Uploading...' : 'Change Cover'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingPhoto !== null}
+                  onChange={(e) => {
+                    handleDirectPhotoUpload('cover', e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
             </div>
 
             <div className="px-6 pb-5 flex flex-wrap items-end justify-between gap-4 -mt-10 relative">
               <div className="flex items-end gap-4">
-                <div className="relative w-20 h-20 rounded-full bg-[#9C3D24] text-white border-4 border-white shadow-md flex items-center justify-center text-2xl font-bold">
-                  {(user.name || 'U').slice(0, 2).toUpperCase()}
-                  <span className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-white border border-[#E7DCCB] flex items-center justify-center text-[#241610]">
-                    <Camera className="w-3 h-3" />
-                  </span>
+                <div className="relative w-20 h-20 rounded-full bg-[#9C3D24] text-white border-4 border-white shadow-md flex items-center justify-center text-2xl font-bold overflow-visible">
+                  <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                    {isValidLiveImageUrl(avatarUrl || user.avatarUrl) ? (
+                      <SkeletonImage
+                        src={(avatarUrl || user.avatarUrl) as string}
+                        alt={user.name || 'Profile'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      (user.name || 'U').slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <label
+                    title="Upload Profile Photo"
+                    className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-white border border-[#E7DCCB] flex items-center justify-center text-[#241610] cursor-pointer hover:border-[#9C3D24] hover:text-[#9C3D24] shadow-sm transition"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingPhoto !== null}
+                      onChange={(e) => {
+                        handleDirectPhotoUpload('avatar', e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 </div>
                 <div className="pt-10">
                   <h1 className="text-xl font-bold text-[#241610]">{user.name}</h1>
@@ -509,6 +625,20 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
+                    <ImageUploader
+                      folder="buyer"
+                      ownerId={user.id}
+                      label="Profile Photo (Upload, My Gallery, or URL)"
+                      value={avatarUrl}
+                      onChange={setAvatarUrl}
+                    />
+                    <ImageUploader
+                      folder="buyer"
+                      ownerId={user.id}
+                      label="Profile Cover / Thumbnail (Upload, My Gallery, or URL)"
+                      value={coverUrl}
+                      onChange={setCoverUrl}
+                    />
                     <div>
                       <label className="text-[#6F5E53] font-medium">Full Name</label>
                       <input
@@ -880,12 +1010,29 @@ export default function ProfilePage() {
                       <div className="text-xs text-[#6F5E53]">No transactions yet.</div>
                     ) : (
                       <div className="divide-y divide-[#F5EFE0] text-xs">
-                        {wallet.transactions.map((tx: any) => (
-                          <div key={tx.id} className="py-2 flex justify-between">
-                            <span>{tx.note}</span>
-                            <span className="font-bold text-emerald-700">+₹{tx.amount_inr}</span>
-                          </div>
-                        ))}
+                        {wallet.transactions.map((tx: any) => {
+                          const isDebit = tx.type === 'DEBIT';
+                          return (
+                            <div key={tx.id} className="py-2 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="truncate font-medium text-[#241610]">{tx.note}</div>
+                                {tx.created_at && (
+                                  <div className="text-[10px] text-[#6F5E53]">
+                                    {new Date(tx.created_at).toLocaleString()}
+                                    {tx.by === 'ADMIN' ? ' · By KalaSetu Admin' : ''}
+                                  </div>
+                                )}
+                              </div>
+                              <span
+                                className={`font-bold shrink-0 ${
+                                  isDebit ? 'text-red-700' : 'text-emerald-700'
+                                }`}
+                              >
+                                {isDebit ? '−' : '+'}₹{Number(tx.amount_inr || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -929,7 +1076,7 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* PURCHASES TAB */}
+          {/* PURCHASES TAB (Shows Product Image, Name, Total & Delivery Date) */}
           {tab === 'purchases' && (
             <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-4 shadow-xs">
               <div className="flex items-center justify-between">
@@ -942,75 +1089,295 @@ export default function ProfilePage() {
                 <div className="text-xs text-[#6F5E53]">No orders placed yet.</div>
               ) : (
                 <div className="space-y-3 text-xs">
-                  {orders.map((o) => (
-                    <div key={o.id} className="p-3.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] flex justify-between">
-                      <div>
-                        <div className="font-bold">Order {o.orderNumber}</div>
-                        <div className="text-[#6F5E53]">{o.sellerOrders?.length || 1} parcel(s)</div>
-                      </div>
-                      <div className="font-bold text-[#9C3D24]">₹{o.totalInr}</div>
-                    </div>
-                  ))}
+                  {orders.map((o) => {
+                    const allItems = (o.sellerOrders || []).flatMap((so: any) =>
+                      (so.items || []).map((it: any) => ({ ...it, status: so.status, deliveredAt: so.deliveredAt })),
+                    );
+                    const firstItem = allItems[0];
+                    const orderStatus = o.sellerOrders?.[0]?.status || o.paymentStatus || 'PLACED';
+                    const isDelivered = orderStatus === 'DELIVERED';
+                    const deliveredAt = o.sellerOrders?.find((so: any) => so.deliveredAt)?.deliveredAt;
+                    const expectedDate =
+                      o.expectedDeliveryDate ||
+                      (o.createdAt
+                        ? new Date(new Date(o.createdAt).getTime() + 5 * 86400000).toISOString()
+                        : null);
+                    const dateLabel = isDelivered && deliveredAt
+                      ? `Delivered ${new Date(deliveredAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      : expectedDate
+                        ? `Est. Delivery ${new Date(expectedDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                        : 'Delivery date updating';
+
+                    return (
+                      <Link
+                        key={o.id}
+                        href="/orders"
+                        className="p-3.5 rounded-2xl bg-[#FDFBF2] border border-[#E7DCCB] hover:border-[#9C3D24] flex flex-wrap sm:flex-nowrap items-center gap-3.5 transition"
+                      >
+                        {/* Product Thumbnail Image */}
+                        <div className="w-16 h-16 rounded-xl border border-[#E7DCCB] overflow-hidden bg-white shrink-0">
+                          {isValidLiveImageUrl(firstItem?.image) ? (
+                            <SkeletonImage
+                              src={firstItem.image}
+                              alt={firstItem?.productName || `Order ${o.orderNumber}`}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-[#F5EFE0] text-[#9C3D24]">
+                              <Package className="w-6 h-6" />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Product Name, Order Number & Delivery Date */}
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="font-bold text-sm text-[#241610] truncate">
+                            {firstItem?.productName?.replace('[SAMPLE] ', '') || `Order ${o.orderNumber}`}
+                            {allItems.length > 1 && (
+                              <span className="ml-1.5 text-[11px] font-medium text-[#6F5E53]">
+                                +{allItems.length - 1} more item(s)
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#6F5E53]">
+                            <span className="font-semibold text-[#241610]">Order {o.orderNumber}</span>
+                            <span>·</span>
+                            <span>{o.sellerOrders?.length || 1} parcel(s)</span>
+                            <span>·</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isDelivered
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {orderStatus.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-medium text-emerald-800">
+                            {dateLabel}
+                          </div>
+                        </div>
+
+                        {/* Total Price */}
+                        <div className="text-right shrink-0 ml-auto">
+                          <div className="text-[10px] uppercase text-[#6F5E53] font-semibold">Total</div>
+                          <div className="text-base font-bold text-[#9C3D24]">
+                            ₹{Number(o.totalInr || 0).toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
-          {/* BUYER SETTINGS & NOTIFICATIONS TAB */}
+          {/* BUYER SETTINGS — MULTIPLE ORGANIZED SECTIONS */}
           {tab === 'settings' && (
-            <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-6 shadow-xs">
-              <div>
-                <h2 className="font-bold text-lg flex items-center gap-2">
-                  <Bell className="w-5 h-5 text-[#9C3D24]" /> Notification &amp; Account Settings
-                </h2>
-                <p className="text-xs text-[#6F5E53] mt-0.5">
-                  Control how KalaSetu notifies you about orders, Making Stories, and Gift Cards.
-                </p>
+            <div className="space-y-5 text-xs">
+              {/* 1. Notifications & Alerts */}
+              <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-4 shadow-xs">
+                <div>
+                  <h2 className="font-bold text-base flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-[#9C3D24]" /> Notifications &amp; Alerts
+                  </h2>
+                  <p className="text-[#6F5E53] mt-0.5">
+                    Control how KalaSetu notifies you about orders, Making Stories, offers, and your wallet.
+                  </p>
+                </div>
+                <div className="space-y-2.5">
+                  {(
+                    [
+                      ['orderUpdates', 'Order & Courier Tracking Updates', 'Live parcel pickup, transit, and delivery alerts.'],
+                      ['makingStories', 'New Making Stories & Craft Drops', 'Get notified when verified Odisha weavers publish new crafts.'],
+                      ['walletAndGifts', 'My Balance, Wallet & Gift Card Alerts', 'Instant alert when Admin pushes balance or sends a Gift Card.'],
+                      ['smsAlerts', 'SMS / WhatsApp Delivery Alerts', 'Receive delivery OTP and courier updates on your phone.'],
+                      ['promoEmails', 'Offers, Festive Discounts & Emails', 'Receive exclusive craft offers and seasonal deals.'],
+                    ] as const
+                  ).map(([key, title, desc]) => (
+                    <label
+                      key={key}
+                      className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer"
+                    >
+                      <div>
+                        <div className="font-bold text-[#241610]">{title}</div>
+                        <div className="text-[#6F5E53]">{desc}</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={notifPrefs[key]}
+                        onChange={() => toggleNotif(key)}
+                        className="w-4 h-4 accent-[#9C3D24]"
+                      />
+                    </label>
+                  ))}
+                </div>
               </div>
 
-              <div className="space-y-3 text-xs">
-                {(
-                  [
-                    ['orderUpdates', 'Order & Courier Tracking Updates', 'Receive live parcel pickup, transit, and delivery alerts.'],
-                    ['makingStories', 'New Making Stories & Craft Drops', 'Get notified when verified Odisha weavers publish new crafts.'],
-                    ['walletAndGifts', 'Wallet & Gift Card Alerts', 'Alerts when Admin sends you a Gift Card or refund.'],
-                    ['smsAlerts', 'SMS / WhatsApp Delivery Alerts', 'Receive delivery OTP and courier updates on your phone.'],
-                  ] as const
-                ).map(([key, title, desc]) => (
-                  <label
-                    key={key}
-                    className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer"
-                  >
+              {/* 2. Language & Region */}
+              <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-4 shadow-xs">
+                <h2 className="font-bold text-base">Language &amp; Region</h2>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-bold text-[#241610]">Display Language</label>
+                    <select
+                      value={lang}
+                      onChange={(e) => {
+                        setLang(e.target.value as LangCode);
+                        setMsg('Display language updated!');
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold"
+                    >
+                      {LANGUAGES.map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.native} ({l.label})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-bold text-[#241610]">Currency &amp; Region</label>
+                    <div className="px-3.5 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold text-[#6F5E53]">
+                      India · INR (₹)
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Shopping & Delivery Preferences */}
+              <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-4 shadow-xs">
+                <h2 className="font-bold text-base">Shopping &amp; Delivery Preferences</h2>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="font-bold text-[#241610]">Default Payment Method</label>
+                    <select
+                      value={shopPrefs.defaultPayment}
+                      onChange={(e) =>
+                        setShopPrefs({ ...shopPrefs, defaultPayment: e.target.value as 'ONLINE' | 'COD' })
+                      }
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold"
+                    >
+                      <option value="ONLINE">Online Payment (UPI / Card / NetBanking)</option>
+                      <option value="COD">Cash on Delivery (COD)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-[#241610]">Preferred Delivery Slot</label>
+                    <select
+                      value={shopPrefs.deliverySlot}
+                      onChange={(e) =>
+                        setShopPrefs({
+                          ...shopPrefs,
+                          deliverySlot: e.target.value as 'ANY' | 'MORNING' | 'AFTERNOON' | 'EVENING',
+                        })
+                      }
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold"
+                    >
+                      <option value="ANY">Any Time (9 AM – 9 PM)</option>
+                      <option value="MORNING">Morning (9 AM – 1 PM)</option>
+                      <option value="AFTERNOON">Afternoon (1 PM – 5 PM)</option>
+                      <option value="EVENING">Evening (5 PM – 9 PM)</option>
+                    </select>
+                  </div>
+                </div>
+                <label className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer">
+                  <div>
+                    <div className="font-bold text-[#241610]">Auto-apply My Balance at Checkout</div>
+                    <div className="text-[#6F5E53]">Use your KalaSetu Wallet balance automatically when placing orders.</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={shopPrefs.autoApplyWallet}
+                    onChange={(e) => setShopPrefs({ ...shopPrefs, autoApplyWallet: e.target.checked })}
+                    className="w-4 h-4 accent-[#9C3D24]"
+                  />
+                </label>
+              </div>
+
+              {/* 4. Privacy, Security & Appearance */}
+              <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-4 shadow-xs">
+                <h2 className="font-bold text-base">Privacy, Security &amp; Appearance</h2>
+                <div className="space-y-2.5">
+                  <label className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer">
                     <div>
-                      <div className="font-bold text-[#241610]">{title}</div>
-                      <div className="text-[#6F5E53]">{desc}</div>
+                      <div className="font-bold text-[#241610]">Show my name on product reviews</div>
+                      <div className="text-[#6F5E53]">Turn off to display &quot;Verified Buyer&quot; instead of your full name.</div>
                     </div>
                     <input
                       type="checkbox"
-                      checked={notifPrefs[key]}
-                      onChange={() => toggleNotif(key)}
+                      checked={privacyPrefs.showNameOnReviews}
+                      onChange={(e) => setPrivacyPrefs({ ...privacyPrefs, showNameOnReviews: e.target.checked })}
                       className="w-4 h-4 accent-[#9C3D24]"
                     />
                   </label>
-                ))}
-              </div>
-
-              <div className="pt-4 border-t border-[#F5EFE0] flex flex-wrap items-center justify-between gap-4 text-xs">
-                <div>
-                  <div className="font-bold">Display Language</div>
-                  <div className="text-[#6F5E53]">Switch language across all KalaSetu pages.</div>
+                  <label className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer">
+                    <div>
+                      <div className="font-bold text-[#241610]">Personalized Craft Recommendations</div>
+                      <div className="text-[#6F5E53]">Show weaves &amp; crafts tailored to your viewed categories.</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={privacyPrefs.personalizedRecommendations}
+                      onChange={(e) =>
+                        setPrivacyPrefs({ ...privacyPrefs, personalizedRecommendations: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-[#9C3D24]"
+                    />
+                  </label>
+                  <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="font-bold text-[#241610]">Layout Density</label>
+                      <select
+                        value={uiPrefs.density}
+                        onChange={(e) =>
+                          setUiPrefs({ ...uiPrefs, density: e.target.value as 'COMFORTABLE' | 'COMPACT' })
+                        }
+                        className="mt-1 w-full px-3.5 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold"
+                      >
+                        <option value="COMFORTABLE">Comfortable Spacing</option>
+                        <option value="COMPACT">Compact View</option>
+                      </select>
+                    </div>
+                    <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer self-end">
+                      <span className="font-bold text-[#241610]">High-Contrast Buttons</span>
+                      <input
+                        type="checkbox"
+                        checked={uiPrefs.highContrastButtons}
+                        onChange={(e) => setUiPrefs({ ...uiPrefs, highContrastButtons: e.target.checked })}
+                        className="w-4 h-4 accent-[#9C3D24]"
+                      />
+                    </label>
+                  </div>
                 </div>
-                <select
-                  value={lang}
-                  onChange={(e) => setLang(e.target.value as LangCode)}
-                  className="px-3.5 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold"
-                >
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.native} ({l.label})
-                    </option>
-                  ))}
-                </select>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#F5EFE0]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      router.push('/login');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 text-red-700 font-semibold hover:bg-red-50"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign Out of This Device
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.setItem(
+                        'kalasetu_buyer_settings',
+                        JSON.stringify({ shopPrefs, privacyPrefs, uiPrefs }),
+                      );
+                      localStorage.setItem('kalasetu_notif_prefs', JSON.stringify(notifPrefs));
+                      setMsg('All account settings saved!');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#9C3D24] text-white font-bold hover:bg-[#7D2E19]"
+                  >
+                    <CheckCircle2 className="w-4 h-4" /> Save All Settings
+                  </button>
+                </div>
               </div>
             </div>
           )}

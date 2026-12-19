@@ -22,16 +22,64 @@ export interface FeaturedCategoryConfig {
   subcategories?: SubCategoryConfig[];
 }
 
+export interface AdvertisementConfig {
+  id: string;
+  title: string;
+  badge: string;
+  ctaText?: string;
+  ctaHref?: string;
+  maxImpressionsPerUser: number;
+  cooldownMinutes: number;
+  startAt?: string;
+  endAt?: string;
+  active: boolean;
+}
+
+export interface FooterConfig {
+  backgroundImage: string;
+  brandName: string;
+  description: string;
+  address: string;
+  email: string;
+  copyrightText: string;
+  overlayOpacity: number;
+}
+
 export interface SiteSettingsConfig {
   announcementText: string;
   heroSlides: HeroSlideConfig[];
   featuredCategories: FeaturedCategoryConfig[];
   promoTitle: string;
   promoSubtitle: string;
+  heroOverlayOpacity?: number;
+  trustItems?: string[];
+  ads?: AdvertisementConfig[];
+  footer?: FooterConfig;
 }
 
+export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
+  backgroundImage: '',
+  brandName: 'KalaSetu',
+  description:
+    'Your trusted marketplace for authentic Odisha handloom and handicrafts. Every piece carries a field-checked Making Story.',
+  address: 'Bhubaneswar — 751001, Odisha',
+  email: 'artisanhand2026@gmail.com',
+  copyrightText: '© 2026 KalaSetu. All rights reserved.',
+  overlayOpacity: 85,
+};
+
+export const DEFAULT_TRUST_ITEMS = [
+  'FLAT SECURE TEST PAYMENTS',
+  'AUTHENTIC & CHECKED MAKING STORIES',
+  'DIRECT VILLAGE DELIVERY',
+];
+
 export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
-  announcementText: 'Sign up & get verified Odisha handloom · Direct from weavers (Sample Mode)',
+  announcementText: '',
+  heroOverlayOpacity: 88,
+  trustItems: DEFAULT_TRUST_ITEMS,
+  ads: [],
+  footer: DEFAULT_FOOTER_CONFIG,
   heroSlides: [
     {
       eyebrow: 'Handcrafted',

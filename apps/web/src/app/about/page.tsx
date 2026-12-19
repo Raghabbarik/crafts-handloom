@@ -36,11 +36,11 @@ export default function AboutPage() {
           </div>
         </div>
         <div className="md:col-span-5">
-          <img
-            src="/sample-media/hero-odisha-crafts.jpg"
-            alt="KalaSetu Odisha Crafts"
-            className="w-full rounded-2xl border border-[#E7DCCB] object-cover aspect-[4/3] shadow-sm"
-          />
+          <div className="w-full rounded-2xl border border-[#E7DCCB] aspect-[4/3] shadow-sm bg-gradient-to-br from-[#241610] via-[#6D2E1B] to-[#C98A1E] p-6 flex flex-col justify-end text-white">
+            <div className="text-[11px] uppercase tracking-widest text-amber-200 font-semibold">Odisha Handloom &amp; Craft</div>
+            <div className="font-serif-display text-2xl font-bold mt-1">KalaSetu</div>
+            <p className="text-xs text-white/85 mt-1">Verified makers, natural dyes, and authentic village heritage.</p>
+          </div>
         </div>
       </section>
 

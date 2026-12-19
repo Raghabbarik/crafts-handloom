@@ -29,6 +29,17 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (typeof console !== 'undefined') {
       console.error(`[KalaSetu ErrorBoundary${this.props.label ? `:${this.props.label}` : ''}]`, error);
     }
+    if (typeof window !== 'undefined') {
+      fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'component_error',
+          source: this.props.label || 'Component',
+          message: error?.message || 'Component render error',
+        }),
+      }).catch(() => undefined);
+    }
   }
 
   render() {

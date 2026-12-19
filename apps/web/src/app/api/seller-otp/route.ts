@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
+import { safeEqual, sanitizeEmail } from '@/lib/security';
 import { readSellers, sanitizeSeller, verifySellerPassword } from '@/lib/sellers-store';
 
 export const dynamic = 'force-dynamic';
@@ -42,12 +43,13 @@ async function sendOtpEmail(email: string, otp: string) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const email = String(body.email || '').trim().toLowerCase();
-    if (!email || !email.includes('@')) {
+    const email = sanitizeEmail(body.email);
+    if (!email) {
       return NextResponse.json({ error: 'Valid seller email is required.' }, { status: 400 });
     }
 
     const otpKey = `otp:seller:${email}`;
+    const attemptsKey = `otp:seller_attempts:${email}`;
 
     if (body.action === 'verify-password') {
       const password = String(body.password || '');
@@ -106,7 +108,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === 'verify') {
-      const otp = String(body.otp || '').trim();
+      const otp = String(body.otp || '').replace(/\D/g, '').slice(0, 6);
       const stored = await redisGet(otpKey);
       if (!stored) {
         return NextResponse.json(
@@ -114,10 +116,24 @@ export async function POST(request: Request) {
           { status: 400 },
         );
       }
-      if (stored !== otp) {
-        return NextResponse.json({ error: 'Invalid OTP code. Please check and try again.' }, { status: 401 });
+      if (!safeEqual(stored, otp)) {
+        const attempts = Number((await redisGet(attemptsKey)) || '0') + 1;
+        if (attempts >= 5) {
+          await redisDel(otpKey);
+          await redisDel(attemptsKey);
+          return NextResponse.json(
+            { error: 'Too many wrong OTP attempts. OTP invalidated — request a new one.' },
+            { status: 429 },
+          );
+        }
+        await redisSet(attemptsKey, String(attempts), OTP_TTL_SECONDS);
+        return NextResponse.json(
+          { error: `Invalid OTP code (${5 - attempts} attempts remaining).` },
+          { status: 401 },
+        );
       }
       await redisDel(otpKey);
+      await redisDel(attemptsKey);
       const list = await readSellers();
       const seller = list.find((s) => s.email?.toLowerCase() === email);
       return NextResponse.json({

@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, PackageCheck, QrCode, RotateCcw, Truck } from 'lucide-react';
+import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
@@ -24,6 +24,13 @@ export default function BuyerOrdersPage() {
   const [reason, setReason] = useState('DAMAGED');
   const [buyerNote, setBuyerNote] = useState('');
   const [returnPhotoUrl, setReturnPhotoUrl] = useState('');
+  const [reviewTarget, setReviewTarget] = useState<any>(null);
+  const [revRating, setRevRating] = useState(5);
+  const [revComment, setRevComment] = useState('');
+  const [revPhotoUrl, setRevPhotoUrl] = useState('');
+  const [revVideoUrl, setRevVideoUrl] = useState('');
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [msg, setMsg] = useState('');
 
   const loadOrders = () => {
@@ -277,6 +284,25 @@ export default function BuyerOrdersPage() {
                           >
                             <QrCode className="w-3 h-3 text-[#9C3D24]" /> Story Card (QR)
                           </button>
+                          {so.status === 'DELIVERED' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewTarget({
+                                  productId: item.productId || item.product?.id,
+                                  productName: item.productName,
+                                  location: selectedOrder.city || selectedOrder.state || 'India',
+                                });
+                                setRevRating(5);
+                                setRevComment('');
+                                setRevPhotoUrl('');
+                                setRevVideoUrl('');
+                              }}
+                              className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-[#9C3D24] text-white font-medium hover:bg-[#7D2E19]"
+                            >
+                              <Star className="w-3 h-3 fill-current" /> Write Review (Photo / Video)
+                            </button>
+                          )}
                           {so.status === 'DELIVERED' && (!item.returns || item.returns.length === 0) && (
                             <button
                               onClick={() => setReturnTarget(item)}
@@ -323,6 +349,138 @@ export default function BuyerOrdersPage() {
         </div>
       )}
 
+      {/* Write Review Modal (Only for Delivered Products) */}
+      {reviewTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSubmittingReview(true);
+              try {
+                const res = await fetch('/api/reviews-store', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    productId: reviewTarget.productId,
+                    productName: reviewTarget.productName,
+                    buyerName: user?.name || 'Verified Buyer',
+                    location: reviewTarget.location,
+                    rating: revRating,
+                    comment: revComment,
+                    photoUrl: revPhotoUrl || undefined,
+                    videoUrl: revVideoUrl || undefined,
+                    approved: true,
+                    featuredOnHome: true,
+                  }),
+                });
+                if (!res.ok) throw new Error('Failed to submit review');
+                setMsg(`Thank you! Your review for ${reviewTarget.productName} is now live.`);
+                setReviewTarget(null);
+              } catch (err: any) {
+                setMsg(err?.message || 'Failed to submit review');
+              } finally {
+                setSubmittingReview(false);
+              }
+            }}
+            className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 border border-[#DFD1BE] shadow-2xl my-auto"
+          >
+            <div>
+              <h2 className="text-lg font-bold">Write Verified Review</h2>
+              <p className="text-xs text-[#6B5B50]">{reviewTarget.productName}</p>
+            </div>
+
+            <div className="space-y-1 text-xs">
+              <label className="font-semibold text-[#6F5E53]">Your Rating</label>
+              <select
+                value={revRating}
+                onChange={(e) => setRevRating(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+              >
+                <option value={5}>★★★★★ (5/5 — Excellent)</option>
+                <option value={4}>★★★★☆ (4/5 — Very Good)</option>
+                <option value={3}>★★★☆☆ (3/5 — Good)</option>
+                <option value={2}>★★☆☆☆ (2/5 — Fair)</option>
+                <option value={1}>★☆☆☆☆ (1/5 — Poor)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1 text-xs">
+              <label className="font-semibold text-[#6F5E53]">Your Review *</label>
+              <textarea
+                value={revComment}
+                onChange={(e) => setRevComment(e.target.value)}
+                placeholder="Share how the craft looks, quality, and packaging..."
+                className="w-full px-3 py-2 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE]"
+                rows={3}
+                required
+              />
+            </div>
+
+            <ImageUploader
+              folder="buyer"
+              label="Upload Review Photo (or Paste URL)"
+              value={revPhotoUrl}
+              onChange={setRevPhotoUrl}
+            />
+
+            <div className="space-y-1.5 text-xs">
+              <label className="font-semibold text-[#6F5E53]">
+                Upload Review Video (Optional) or Paste Video URL
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <label className="px-3 py-2 rounded-lg bg-[#241610] text-white font-semibold cursor-pointer hover:bg-[#9C3D24]">
+                  {uploadingVideo ? 'Uploading Video...' : 'Upload Video'}
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    disabled={uploadingVideo}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingVideo(true);
+                      try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        fd.append('folder', 'buyer');
+                        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+                        const data = await res.json();
+                        if (res.ok && data?.url) setRevVideoUrl(data.url);
+                      } finally {
+                        setUploadingVideo(false);
+                      }
+                    }}
+                  />
+                </label>
+                <input
+                  value={revVideoUrl}
+                  onChange={(e) => setRevVideoUrl(e.target.value)}
+                  placeholder="Or paste video URL (https://...)"
+                  className="flex-1 min-w-[160px] px-3 py-2 rounded-lg border border-[#DFD1BE] bg-[#FAF5EC]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setReviewTarget(null)}
+                className="px-4 py-2 rounded-xl border border-[#DFD1BE] text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="px-4 py-2 rounded-xl bg-[#9C3D24] text-white text-xs font-semibold disabled:opacity-60"
+              >
+                {submittingReview ? 'Submitting...' : 'Submit Review'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Return Modal */}
       {returnTarget && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
@@ -352,7 +510,7 @@ export default function BuyerOrdersPage() {
             />
             <ImageUploader
               folder="buyer"
-              label="Return Proof Photo (Upload to Supabase Storage or paste URL)"
+              label="Return Proof Photo (Upload or paste URL)"
               value={returnPhotoUrl}
               onChange={setReturnPhotoUrl}
             />

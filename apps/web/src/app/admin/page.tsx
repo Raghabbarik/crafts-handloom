@@ -1,30 +1,42 @@
 'use client';
 
 import {
+  Activity,
   AlertTriangle,
+  BarChart3,
   Bell,
+  Bot,
   Calendar,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
   CreditCard,
   Download,
   Edit3,
   Gift,
+  Headphones,
   Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Mail,
+  Megaphone,
   MessageSquare,
   Package,
   PanelLeftClose,
+  Printer,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Save,
   Search,
+  Send,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   Star,
   TrendingUp,
+  UserPlus,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -33,12 +45,24 @@ import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
-import { DEFAULT_SITE_SETTINGS, SiteSettingsConfig } from '@/lib/site-settings';
+import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
+import {
+  ADMIN_SECTION_OPTIONS,
+  ALL_ADMIN_SECTION_KEYS,
+} from '@/lib/admin-sections';
+import {
+  AdvertisementConfig,
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_TRUST_ITEMS,
+  SiteSettingsConfig,
+} from '@/lib/site-settings';
 import { createClient } from '@/utils/supabase/client';
 
 type AdminTab =
   | 'dashboard'
   | 'site-editor'
+  | 'ads'
   | 'gallery'
   | 'gift-cards'
   | 'sellers'
@@ -49,6 +73,12 @@ type AdminTab =
   | 'returns'
   | 'payouts'
   | 'payment-settings'
+  | 'email-campaigns'
+  | 'system-health'
+  | 'buyer-analytics'
+  | 'support'
+  | 'admin-profile'
+  | 'ai-agent'
   | 'reviews';
 
 export default function AdminConsolePage() {
@@ -69,6 +99,34 @@ export default function AdminConsolePage() {
   // Dashboard state
   const [tab, setTab] = useState<AdminTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [adminMenuHover, setAdminMenuHover] = useState(false);
+  const [adminMenuPinned, setAdminMenuPinned] = useState(false);
+  // AI Health & Performance Agent state
+  const [aiAgentData, setAiAgentData] = useState<{
+    config: {
+      autoEmailEnabled: boolean;
+      alertEmail: string;
+      errorThreshold: number;
+      haltThreshold: number;
+      geminiConfigured: boolean;
+    };
+    metrics: any;
+    reports: any[];
+  }>({
+    config: {
+      autoEmailEnabled: true,
+      alertEmail: 'rraghabbarik@gmail.com',
+      errorThreshold: 1,
+      haltThreshold: 2,
+      geminiConfigured: true,
+    },
+    metrics: null,
+    reports: [],
+  });
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiSavingCfg, setAiSavingCfg] = useState(false);
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setSidebarOpen(false);
@@ -118,9 +176,12 @@ export default function AdminConsolePage() {
   const [editingCatIdx, setEditingCatIdx] = useState<number | null>(null);
   const [editingSlideIdx, setEditingSlideIdx] = useState<number | null>(null);
   const [galleryItems, setGalleryItems] = useState<any[]>([]);
-  const [galleryFolder, setGalleryFolder] = useState<'admin' | 'icons' | 'logos'>('admin');
+  const [publicGalleryItems, setPublicGalleryItems] = useState<any[]>([]);
+  const [galleryFolder, setGalleryFolder] = useState<'admin' | 'icons' | 'logos' | 'public-gallery'>('admin');
   const [galleryFilter, setGalleryFilter] = useState<string>('all');
   const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryUrlInput, setGalleryUrlInput] = useState('');
+  const [galleryTitleInput, setGalleryTitleInput] = useState('');
   const [newSubcatName, setNewSubcatName] = useState('');
   const [productFilter, setProductFilter] = useState('ALL');
   const [orderFilter, setOrderFilter] = useState('ALL');
@@ -130,6 +191,65 @@ export default function AdminConsolePage() {
   const [selectedOrderModal, setSelectedOrderModal] = useState<any>(null);
   const [returnFilter, setReturnFilter] = useState('ALL');
   const [payoutFilter, setPayoutFilter] = useState('ALL');
+  const [orderStatusDrafts, setOrderStatusDrafts] = useState<Record<string, { status: string; expectedDate: string }>>({});
+  const [adminAccounts, setAdminAccounts] = useState<any[]>([]);
+  // Admin Push User Balance / Wallet Management state
+  const [adminWallets, setAdminWallets] = useState<any[]>([]);
+  const [walletForm, setWalletForm] = useState({
+    email: '',
+    name: '',
+    amountInr: 250,
+    type: 'CREDIT' as 'CREDIT' | 'DEBIT',
+    note: 'Bonus balance from KalaSetu Admin',
+    notifyEmail: true,
+  });
+  const [pushingWallet, setPushingWallet] = useState(false);
+  // Support Tickets & Social Channels state
+  const [supportTickets, setSupportTickets] = useState<any[]>([]);
+  const [supportStatusFilter, setSupportStatusFilter] = useState<'ALL' | 'PENDING' | 'IN_PROCESS' | 'SOLVED'>('ALL');
+  const [supportTypeFilter, setSupportTypeFilter] = useState<string>('ALL');
+  const [supportNoteDrafts, setSupportNoteDrafts] = useState<Record<string, string>>({});
+  const [supportChannels, setSupportChannels] = useState({
+    phone: '+91 90000 00000',
+    whatsapp: 'https://wa.me/919000000000',
+    telegram: 'https://t.me/kalasetu_odisha',
+    instagram: 'https://instagram.com/kalasetu.odisha',
+    email: 'artisanhand2026@gmail.com',
+    facebook: 'https://facebook.com/kalasetu.odisha',
+    youtube: 'https://youtube.com/@kalasetu',
+    hours: 'Mon–Sat · 9:00 AM – 7:00 PM IST',
+  });
+  const [savingChannels, setSavingChannels] = useState(false);
+  const [newAdminForm, setNewAdminForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    roleLabel: 'Operations Admin',
+    allowedSections: ['dashboard', 'orders', 'products', 'sellers'] as string[],
+  });
+  const [editingAdmin, setEditingAdmin] = useState<{
+    id: string;
+    name: string;
+    email: string;
+    roleLabel: string;
+    password: string;
+    allowedSections: string[];
+  } | null>(null);
+  const [emailRecipientsList, setEmailRecipientsList] = useState<any[]>([]);
+  const [emailMode, setEmailMode] = useState<'INDIVIDUAL' | 'ALL_BUYERS' | 'ALL_SELLERS' | 'SELECTED'>('INDIVIDUAL');
+  const [customRecipient, setCustomRecipient] = useState({ name: '', email: '' });
+  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
+  const [emailCampaign, setEmailCampaign] = useState({
+    category: 'New Offer',
+    subject: '',
+    heading: '',
+    message: '',
+    ctaText: 'Explore KalaSetu',
+    ctaHref: 'https://kalasetu.vercel.app/explore',
+  });
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [telemetryData, setTelemetryData] = useState<any>(null);
+  const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [msg, setMsg] = useState('');
 
   const exportData = (
@@ -254,11 +374,8 @@ export default function AdminConsolePage() {
     return () => clearInterval(t);
   }, [otpCountdown]);
 
-  const activeAdmin =
-    adminSessionUser ||
-    (user && (user.role === 'ADMIN' || user.email?.toLowerCase() === adminEmail.toLowerCase())
-      ? { ...user, role: 'ADMIN' }
-      : null);
+  // Strictly require sessionStorage OTP verification so closing the tab & reopening /admin requires fresh OTP
+  const activeAdmin = adminSessionUser;
 
   const loadAll = async (silent = false) => {
     if (!activeAdmin) return;
@@ -287,6 +404,30 @@ export default function AdminConsolePage() {
           if (Array.isArray(rv?.reviews)) setAdminReviews(rv.reviews);
         })
         .catch(() => undefined);
+      fetch('/api/admin-accounts', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.admins)) setAdminAccounts(d.admins);
+        })
+        .catch(() => undefined);
+      fetch('/api/admin-email', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.recipients)) setEmailRecipientsList(d.recipients);
+        })
+        .catch(() => undefined);
+      fetch('/api/telemetry', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.summary) setTelemetryData(d);
+        })
+        .catch(() => undefined);
+      fetch('/api/analytics', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) setAnalyticsData(d);
+        })
+        .catch(() => undefined);
       setSellers(s);
       setProducts(p);
       setOrders(o);
@@ -306,11 +447,17 @@ export default function AdminConsolePage() {
   const loadGallery = async () => {
     setGalleryLoading(true);
     try {
-      const res = await fetch('/api/gallery', { cache: 'no-store' });
-      const data = await res.json();
-      setGalleryItems(Array.isArray(data?.items) ? data.items : []);
+      const [adminRes, pubRes] = await Promise.all([
+        fetch('/api/gallery', { cache: 'no-store' }),
+        fetch('/api/gallery?folder=public-gallery', { cache: 'no-store' }),
+      ]);
+      const adminData = await adminRes.json();
+      const pubData = await pubRes.json();
+      setGalleryItems(Array.isArray(adminData?.items) ? adminData.items : []);
+      setPublicGalleryItems(Array.isArray(pubData?.items) ? pubData.items : []);
     } catch {
       setGalleryItems([]);
+      setPublicGalleryItems([]);
     } finally {
       setGalleryLoading(false);
     }
@@ -345,6 +492,48 @@ export default function AdminConsolePage() {
       supabase.removeChannel(channel);
     };
   }, [user, adminSessionUser, search]);
+
+  const loadAiAgent = async () => {
+    setAiLoading(true);
+    try {
+      const res = await fetch('/api/ai-agent', { cache: 'no-store' });
+      const data = await res.json();
+      if (data?.config) setAiAgentData(data);
+    } catch {
+      // ignore
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const loadAdminWallets = async () => {
+    try {
+      const res = await fetch('/api/admin-wallet', { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data?.wallets)) setAdminWallets(data.wallets);
+    } catch {
+      // ignore
+    }
+  };
+
+  const loadAdminSupport = async () => {
+    try {
+      const res = await fetch('/api/support?admin=1', { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data?.tickets)) setSupportTickets(data.tickets);
+      if (data?.channels) setSupportChannels((prev) => ({ ...prev, ...data.channels }));
+    } catch {
+      // ignore
+    }
+  };
+
+  // Hooks MUST always live before any early return (fixes /admin React Error #310 crash!)
+  useEffect(() => {
+    if (!activeAdmin) return;
+    if (tab === 'ai-agent') loadAiAgent();
+    if (tab === 'gift-cards') loadAdminWallets();
+    if (tab === 'support') loadAdminSupport();
+  }, [tab, adminSessionUser]);
 
   const parseSafeJson = async (res: Response) => {
     const text = await res.text();
@@ -386,7 +575,7 @@ export default function AdminConsolePage() {
       const res = await fetch('/api/admin-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'verify', otp: adminOtp }),
+        body: JSON.stringify({ action: 'verify', email: adminEmail, otp: adminOtp }),
       });
       const data = await parseSafeJson(res);
       if (!res.ok) throw new Error(data.error || 'OTP verification failed.');
@@ -564,43 +753,83 @@ export default function AdminConsolePage() {
   const saveSiteSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/admin/site-settings', {
+      const saved = await apiFetch('/admin/site-settings', {
         method: 'PATCH',
         body: JSON.stringify(siteSettings),
       });
-      setMsg('Public storefront updated! Changes are live on Home.');
+      if (saved?.featuredCategories) {
+        setSiteSettings((prev) => ({ ...prev, ...saved }));
+      }
+      setMsg('Public storefront updated! Category order & changes are live.');
     } catch (err: any) {
       setMsg(err?.message || 'Failed to save public storefront settings.');
     }
   };
 
-  const navItems: Array<{ key: AdminTab; label: string; icon: any }> = [
-    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { key: 'site-editor', label: 'Public Site Editor', icon: Edit3 },
-    { key: 'gallery', label: 'Media Gallery', icon: ImageIcon },
-    { key: 'gift-cards', label: 'Gift Cards', icon: Gift },
-    { key: 'sellers', label: 'Verify Sellers', icon: ShieldCheck },
-    { key: 'messages', label: 'Message Sellers', icon: MessageSquare },
-    { key: 'products', label: 'Approve Stories', icon: ClipboardCheck },
-    { key: 'orders', label: 'All Orders', icon: Package },
-    { key: 'problems', label: `Problems (${problems.length})`, icon: AlertTriangle },
-    { key: 'returns', label: 'Returns & Refunds', icon: RotateCcw },
-    { key: 'payouts', label: 'Payouts', icon: Wallet },
-    { key: 'reviews', label: 'Buyer Reviews', icon: Star },
-    { key: 'payment-settings', label: 'Payment Controls', icon: CreditCard },
-  ];
+  const navItems: Array<{ key: AdminTab; label: string; icon: any }> = (
+    [
+      { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { key: 'ads', label: 'Ads & Offers', icon: Megaphone },
+      { key: 'gallery', label: 'Media Gallery', icon: ImageIcon },
+      { key: 'gift-cards', label: 'Gift Cards', icon: Gift },
+      { key: 'sellers', label: 'Verify Sellers', icon: ShieldCheck },
+      { key: 'messages', label: 'Message Sellers', icon: MessageSquare },
+      { key: 'products', label: 'Approve Stories', icon: ClipboardCheck },
+      { key: 'orders', label: 'All Orders', icon: Package },
+      { key: 'problems', label: `Problems (${problems.length})`, icon: AlertTriangle },
+      { key: 'returns', label: 'Returns & Refunds', icon: RotateCcw },
+      { key: 'payouts', label: 'Payouts', icon: Wallet },
+      { key: 'reviews', label: 'Buyer Reviews', icon: Star },
+      { key: 'buyer-analytics', label: 'Buyer Analytics', icon: BarChart3 },
+      { key: 'support', label: `Support (${supportTickets.filter((t) => t.status === 'PENDING').length})`, icon: Headphones },
+      { key: 'email-campaigns', label: 'Email Campaigns', icon: Mail },
+    ] as Array<{ key: AdminTab; label: string; icon: any }>
+  ).filter((item) => {
+    const perms: string[] = Array.isArray(activeAdmin?.allowedSections)
+      ? activeAdmin.allowedSections
+      : ['*'];
+    return Boolean(activeAdmin?.isPrimary || perms.includes('*') || perms.includes(item.key));
+  });
+
+  const adminProfileSubItems: Array<{ key: AdminTab; label: string; icon: any; desc: string }> = (
+    [
+      { key: 'admin-profile', label: 'Admin Profile', icon: UserPlus, desc: 'Active session & admin accounts' },
+      { key: 'ai-agent', label: 'AI Health & Agent', icon: Bot, desc: 'Performance, improvements & Gemini email alerts' },
+      { key: 'site-editor', label: 'Public Site Editor', icon: Edit3, desc: 'Hero slides, categories & footer editor' },
+      { key: 'system-health', label: 'System Health & APIs', icon: Activity, desc: 'Live API calls, halts & error logs' },
+      { key: 'payment-settings', label: 'Payment Controls', icon: CreditCard, desc: 'Razorpay & Cash on Delivery controls' },
+    ] as Array<{ key: AdminTab; label: string; icon: any; desc: string }>
+  ).filter((item) => {
+    const perms: string[] = Array.isArray(activeAdmin?.allowedSections)
+      ? activeAdmin.allowedSections
+      : ['*'];
+    return Boolean(activeAdmin?.isPrimary || perms.includes('*') || perms.includes(item.key));
+  });
+
+  const canAccessCurrentTab = Boolean(
+    activeAdmin?.isPrimary ||
+      !Array.isArray(activeAdmin?.allowedSections) ||
+      activeAdmin.allowedSections.includes('*') ||
+      activeAdmin.allowedSections.includes(tab),
+  );
+
+  const isInAdminProfileGroup = adminProfileSubItems.some((s) => s.key === tab);
 
   const gmv = reports?.summary?.gmvInr ?? 6210;
   const totalOrders = orders.length;
   const verifiedSellers = sellers.filter((s) => s.status === 'VERIFIED').length;
   const approvedProducts = products.filter((p) => p.status === 'APPROVED').length;
 
-  const activeNav = navItems.find((n) => n.key === tab) || navItems[0];
+  const activeNav =
+    navItems.find((n) => n.key === tab) ||
+    adminProfileSubItems.find((n) => n.key === tab) ||
+    navItems[0];
   const ActiveSectionIcon = activeNav.icon;
   const sectionSubtitles: Record<AdminTab, string> = {
     dashboard: 'Live marketplace overview, revenue, and artisan activity',
-    'site-editor': 'Compact editor for hero slides, categories, and storefront banners',
-    gallery: 'Upload and manage Images, Icons, and Logos in Supabase Storage',
+    'site-editor': 'Compact editor for hero slides, trust strip, categories, banners, and footer',
+    ads: 'Run frequency-capped advertisements & offers with per-user impression & cooldown limits',
+    gallery: 'Manage admin-only media and dedicated Public Gallery (/gallery) photos',
     'gift-cards': 'Issue and track KalaSetu buyer gift cards',
     sellers: 'Review artisan applications, bank/GST details, and verify sellers',
     messages: 'Send direct announcements and verification notes to sellers',
@@ -610,7 +839,13 @@ export default function AdminConsolePage() {
     returns: 'Review buyer return requests and process refunds',
     payouts: 'Manage artisan settlements and bank payout releases',
     reviews: 'Approve, hide, feature on Home, or delete buyer product reviews',
+    'buyer-analytics': 'See top-selling products and where buyers spend the most time',
+    support: 'Manage user complaints, improvement messages (Pending / In Process / Solved) & social links',
+    'system-health': 'Live API traffic, slow halts (>1s), component crashes, and API failures',
+    'email-campaigns': 'Send individual or bulk personalized emails for offers, ads & updates',
     'payment-settings': 'Control Razorpay online payments, API keys, and Cash on Delivery',
+    'admin-profile': 'View your admin profile and create new Admin login credentials (with 2-step OTP)',
+    'ai-agent': 'Gemini AI monitor for site performance, activity, errors, improvements & automated email alerts',
   };
 
   return (
@@ -685,6 +920,102 @@ export default function AdminConsolePage() {
                 </button>
               );
             })}
+
+            {/* ADMIN PROFILE HOVER/EXPANDABLE GROUP (Contains AI Agent, Public Site Editor, System Health & APIs, Payment Controls) */}
+            {adminProfileSubItems.length > 0 && (
+            <div
+              className="pt-1 mt-1 border-t border-zinc-800/80 relative"
+              onMouseEnter={() => setAdminMenuHover(true)}
+              onMouseLeave={() => setAdminMenuHover(false)}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isInAdminProfileGroup) setTab('admin-profile');
+                  setAdminMenuPinned((v) => !v);
+                }}
+                title="Admin Profile (Hover for System Health, Payments, Public Site Editor & AI Agent)"
+                className={`w-full flex items-center ${
+                  sidebarOpen ? 'justify-between px-3' : 'justify-center px-2'
+                } py-2.5 rounded-xl text-xs font-medium transition ${
+                  isInAdminProfileGroup
+                    ? 'bg-[#232328] text-amber-400 font-semibold'
+                    : 'text-zinc-300 hover:bg-[#1C1C20] hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <UserPlus className="w-4 h-4 shrink-0" />
+                  {sidebarOpen && <span className="truncate">Admin Profile</span>}
+                </span>
+                {sidebarOpen && (
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                      adminMenuHover || adminMenuPinned || isInAdminProfileGroup ? 'rotate-90 text-amber-400' : 'text-zinc-500'
+                    }`}
+                  />
+                )}
+              </button>
+
+              {/* Inline expanded submenu when sidebar is open */}
+              {sidebarOpen && (adminMenuHover || adminMenuPinned || isInAdminProfileGroup) && (
+                <div className="mt-1 ml-4 pl-2.5 border-l border-zinc-700/80 space-y-0.5">
+                  {adminProfileSubItems.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const subActive = tab === sub.key;
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        onClick={() => setTab(sub.key)}
+                        className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-medium transition ${
+                          subActive
+                            ? 'bg-amber-500/20 text-amber-300 font-semibold'
+                            : 'text-zinc-400 hover:bg-[#1C1C20] hover:text-white'
+                        }`}
+                      >
+                        <SubIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{sub.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Floating flyout popover when sidebar is collapsed */}
+              {!sidebarOpen && adminMenuHover && (
+                <div className="fixed left-[72px] bottom-16 z-50 w-60 bg-[#18181B] border border-zinc-700 rounded-2xl p-2 shadow-2xl space-y-1">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-400 border-b border-zinc-800">
+                    Admin Profile &amp; Controls
+                  </div>
+                  {adminProfileSubItems.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const subActive = tab === sub.key;
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        onClick={() => {
+                          setTab(sub.key);
+                          setAdminMenuHover(false);
+                        }}
+                        className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${
+                          subActive
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                        }`}
+                      >
+                        <SubIcon className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold truncate">{sub.label}</div>
+                          <div className="text-[10px] text-zinc-400 truncate">{sub.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            )}
           </nav>
         </div>
 
@@ -693,7 +1024,8 @@ export default function AdminConsolePage() {
             <div className="px-1 text-xs text-white font-semibold truncate">{activeAdmin.name}</div>
           )}
           <button
-            onClick={() => {
+            onClick={async () => {
+              await fetch('/api/admin-otp', { method: 'DELETE' }).catch(() => undefined);
               sessionStorage.removeItem('kalasetu_admin_session');
               setAdminSessionUser(null);
               logout();
@@ -745,6 +1077,34 @@ export default function AdminConsolePage() {
             </span>
           </div>
         </header>
+
+        {/* Sub-navigation bar when viewing any section inside Admin Profile */}
+        {isInAdminProfileGroup && (
+          <div className="bg-white border-b border-zinc-200 px-4 sm:px-6 py-2 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+              Admin Profile Menu:
+            </span>
+            {adminProfileSubItems.map((sub) => {
+              const SubIcon = sub.icon;
+              const activeSub = tab === sub.key;
+              return (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={() => setTab(sub.key)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-semibold transition border ${
+                    activeSub
+                      ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                      : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-zinc-400 hover:text-zinc-900'
+                  }`}
+                >
+                  <SubIcon className="w-3.5 h-3.5" />
+                  <span>{sub.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="p-6 space-y-5 overflow-y-auto">
           {msg && (
@@ -941,15 +1301,26 @@ export default function AdminConsolePage() {
                 </button>
               </div>
 
-              {/* Compact Top Boxes: Announcement + Promo Banner */}
+              {/* Compact Top Boxes: Hero Transparency + Promo Banner */}
               <div className="grid sm:grid-cols-3 gap-3 text-xs">
                 <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
-                  <label className="font-semibold text-zinc-700">Announcement Bar</label>
+                  <div className="flex items-center justify-between">
+                    <label className="font-semibold text-zinc-700">Hero Overlay Transparency</label>
+                    <span className="font-bold text-amber-800">{siteSettings.heroOverlayOpacity ?? 88}%</span>
+                  </div>
                   <input
-                    value={siteSettings.announcementText}
-                    onChange={(e) => setSiteSettings({ ...siteSettings, announcementText: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={siteSettings.heroOverlayOpacity ?? 88}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, heroOverlayOpacity: Number(e.target.value) })
+                    }
+                    className="mt-2 w-full accent-[#9C3D24]"
                   />
+                  <div className="text-[10px] text-zinc-500 mt-0.5">
+                    0% = Full clear photo · 100% = Solid light backdrop
+                  </div>
                 </div>
                 <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
                   <label className="font-semibold text-zinc-700">Promo Banner Title</label>
@@ -966,6 +1337,54 @@ export default function AdminConsolePage() {
                     onChange={(e) => setSiteSettings({ ...siteSettings, promoSubtitle: e.target.value })}
                     className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
                   />
+                </div>
+              </div>
+
+              {/* Editable Trust Marquee Strip (Green/Terracotta Bar below Hero) */}
+              <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-zinc-700">
+                    Trust Marquee Strip Items (Scrolling Bar Below Hero)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSiteSettings({
+                        ...siteSettings,
+                        trustItems: [...(siteSettings.trustItems || DEFAULT_TRUST_ITEMS), 'NEW TRUST HIGHLIGHT'],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold"
+                  >
+                    + Add Item
+                  </button>
+                </div>
+                <div className="grid sm:grid-cols-3 gap-2">
+                  {(siteSettings.trustItems || DEFAULT_TRUST_ITEMS).map((item, tIdx) => (
+                    <div key={tIdx} className="flex gap-1.5 items-center">
+                      <input
+                        value={item}
+                        onChange={(e) => {
+                          const next = [...(siteSettings.trustItems || DEFAULT_TRUST_ITEMS)];
+                          next[tIdx] = e.target.value;
+                          setSiteSettings({ ...siteSettings, trustItems: next });
+                        }}
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                      />
+                      {(siteSettings.trustItems || DEFAULT_TRUST_ITEMS).length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (siteSettings.trustItems || DEFAULT_TRUST_ITEMS).filter((_, i) => i !== tIdx);
+                            setSiteSettings({ ...siteSettings, trustItems: next });
+                          }}
+                          className="px-2 py-1.5 rounded-lg border border-red-200 text-red-700 text-[11px]"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -1400,6 +1819,129 @@ export default function AdminConsolePage() {
                 )}
               </div>
 
+              {/* FOOTER SECTION EDITOR */}
+              <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3 text-xs">
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-900">Footer Section Editor</h3>
+                  <p className="text-[11px] text-zinc-500">
+                    Customize the website footer background image, overlay transparency, brand bio, contact info, and copyright line.
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="sm:col-span-2">
+                    <ImageUploader
+                      folder="admin"
+                      label="Footer Background Image (Upload, Admin Gallery, or Paste URL)"
+                      value={siteSettings.footer?.backgroundImage || ''}
+                      onChange={(url) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), backgroundImage: url },
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className="font-semibold text-zinc-700">Footer Overlay Opacity</label>
+                      <span className="font-bold text-amber-800">
+                        {siteSettings.footer?.overlayOpacity ?? DEFAULT_FOOTER_CONFIG.overlayOpacity}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={15}
+                      max={98}
+                      value={siteSettings.footer?.overlayOpacity ?? DEFAULT_FOOTER_CONFIG.overlayOpacity}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: {
+                            ...DEFAULT_FOOTER_CONFIG,
+                            ...(siteSettings.footer || {}),
+                            overlayOpacity: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="mt-2 w-full accent-[#9C3D24]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-zinc-700">Brand Name</label>
+                    <input
+                      value={siteSettings.footer?.brandName ?? DEFAULT_FOOTER_CONFIG.brandName}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), brandName: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-zinc-700">Footer Description</label>
+                    <textarea
+                      rows={2}
+                      value={siteSettings.footer?.description ?? DEFAULT_FOOTER_CONFIG.description}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), description: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-zinc-700">Address</label>
+                    <input
+                      value={siteSettings.footer?.address ?? DEFAULT_FOOTER_CONFIG.address}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), address: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-zinc-700">Contact Email</label>
+                    <input
+                      value={siteSettings.footer?.email ?? DEFAULT_FOOTER_CONFIG.email}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), email: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-zinc-700">Copyright Text</label>
+                    <input
+                      value={siteSettings.footer?.copyrightText ?? DEFAULT_FOOTER_CONFIG.copyrightText}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), copyrightText: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="pt-2 flex justify-end border-t border-zinc-200">
                 <button
                   type="submit"
@@ -1411,23 +1953,234 @@ export default function AdminConsolePage() {
             </form>
           )}
 
+          {/* ADVERTISEMENTS & OFFERS TAB (Frequency Capped per User & Time Period) */}
+          {tab === 'ads' && (
+            <form onSubmit={saveSiteSettings} className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold">Advertisements &amp; Offers Manager</h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Control how many times a single user sees each ad and the cooldown period before showing it again.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newAd: AdvertisementConfig = {
+                        id: `ad-${Date.now()}`,
+                        title: 'Festive Handloom Offer — Extra 10% OFF on Sambalpuri Sarees',
+                        badge: 'OFFER',
+                        ctaText: 'Shop Now',
+                        ctaHref: '/explore',
+                        maxImpressionsPerUser: 3,
+                        cooldownMinutes: 60,
+                        active: true,
+                      };
+                      setSiteSettings({
+                        ...siteSettings,
+                        ads: [newAd, ...(siteSettings.ads || [])],
+                      });
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold"
+                  >
+                    + Add Advertisement / Offer
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold hover:bg-amber-400"
+                  >
+                    <Save className="w-4 h-4" /> Save &amp; Publish Ads
+                  </button>
+                </div>
+              </div>
+
+              {(siteSettings.ads || []).length === 0 ? (
+                <div className="py-10 text-center text-xs text-zinc-500 border border-dashed border-zinc-300 rounded-2xl">
+                  No advertisements or offers configured. Click <strong>+ Add Advertisement / Offer</strong> to create one.
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                  {(siteSettings.ads || []).map((ad, idx) => (
+                    <div key={ad.id} className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-900 font-bold text-[10px]">
+                          Ad #{idx + 1}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <label className="inline-flex items-center gap-1 font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={ad.active}
+                              onChange={(e) => {
+                                const next = [...(siteSettings.ads || [])];
+                                next[idx] = { ...ad, active: e.target.checked };
+                                setSiteSettings({ ...siteSettings, ads: next });
+                              }}
+                            />
+                            {ad.active ? 'Active' : 'Paused'}
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSiteSettings({
+                                ...siteSettings,
+                                ads: (siteSettings.ads || []).filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="px-2 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[10px]"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="font-semibold text-zinc-700">Badge</label>
+                          <input
+                            value={ad.badge}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, badge: e.target.value };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            placeholder="OFFER / AD"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <label className="font-semibold text-zinc-700">Advertisement / Offer Text *</label>
+                          <input
+                            value={ad.title}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, title: e.target.value };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="font-semibold text-zinc-700">Max Views Per User</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={ad.maxImpressionsPerUser}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, maxImpressionsPerUser: Math.max(1, Number(e.target.value)) };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-zinc-700">Cooldown (Minutes)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={ad.cooldownMinutes}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, cooldownMinutes: Math.max(0, Number(e.target.value)) };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="font-semibold text-zinc-700">Start Date (Optional)</label>
+                          <input
+                            type="date"
+                            value={ad.startAt || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, startAt: e.target.value };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-zinc-700">End Date (Optional)</label>
+                          <input
+                            type="date"
+                            value={ad.endAt || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, endAt: e.target.value };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="font-semibold text-zinc-700">Button Text (Optional)</label>
+                          <input
+                            value={ad.ctaText || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, ctaText: e.target.value };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            placeholder="Shop Now"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-zinc-700">Button Link</label>
+                          <input
+                            value={ad.ctaHref || ''}
+                            onChange={(e) => {
+                              const next = [...(siteSettings.ads || [])];
+                              next[idx] = { ...ad, ctaHref: e.target.value };
+                              setSiteSettings({ ...siteSettings, ads: next });
+                            }}
+                            placeholder="/explore"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </form>
+          )}
+
           {/* ADMIN MEDIA GALLERY TAB (Images, Icons, Logos stored in Supabase Storage) */}
           {tab === 'gallery' && (
             <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-bold">Supabase Media Gallery</h2>
+                  <h2 className="text-base font-bold">Admin Media &amp; Public Gallery</h2>
                   <p className="text-[11px] text-zinc-500">
-                    Upload Images, Icons, and Logos here so you can reuse them anywhere in Public Site Editor &amp; Products.
+                    Admin-only library (Images, Icons, Logos) is strictly hidden from Sellers &amp; Buyers. Select <strong>Public Gallery Page (/gallery)</strong> to manage photos displayed exclusively on <code>/gallery</code>.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={galleryFolder}
-                    onChange={(e) => setGalleryFolder(e.target.value as 'admin' | 'icons' | 'logos')}
+                    onChange={(e) =>
+                      setGalleryFolder(
+                        e.target.value as 'admin' | 'icons' | 'logos' | 'public-gallery',
+                      )
+                    }
                     className="px-2.5 py-2 rounded-xl border border-zinc-300 bg-zinc-50 text-xs font-semibold"
                   >
-                    <option value="admin">Folder: Images</option>
+                    <option value="public-gallery">Folder: Public Gallery Page (/gallery)</option>
+                    <option value="admin">Folder: Admin Images</option>
                     <option value="icons">Folder: Icons</option>
                     <option value="logos">Folder: Logos</option>
                   </select>
@@ -1443,23 +2196,71 @@ export default function AdminConsolePage() {
                         const fd = new FormData();
                         fd.append('file', file);
                         fd.append('folder', galleryFolder);
+                        if (galleryTitleInput.trim()) fd.append('title', galleryTitleInput.trim());
                         const res = await fetch('/api/gallery', { method: 'POST', body: fd });
                         const data = await res.json();
                         if (res.ok && data?.ok) {
-                          setMsg(`Uploaded to ${galleryFolder} gallery!`);
+                          setMsg(`Uploaded to ${galleryFolder}!`);
+                          setGalleryTitleInput('');
+                          if (galleryFolder === 'public-gallery') setGalleryFilter('public-gallery');
                           loadGallery();
                         } else {
                           setMsg(data?.error || 'Gallery upload failed');
                         }
+                        e.target.value = '';
                       }}
                     />
                   </label>
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-2 items-center bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs">
+                <input
+                  value={galleryTitleInput}
+                  onChange={(e) => setGalleryTitleInput(e.target.value)}
+                  placeholder="Title / caption (e.g. Sambalpuri Loom)"
+                  className="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white sm:w-52"
+                />
+                <input
+                  value={galleryUrlInput}
+                  onChange={(e) => setGalleryUrlInput(e.target.value)}
+                  placeholder="Or paste Image URL (https://...) to add to selected folder"
+                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!galleryUrlInput.trim()) return;
+                    const res = await fetch('/api/gallery', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        url: galleryUrlInput.trim(),
+                        name: galleryTitleInput.trim() || 'Gallery Photo',
+                        folder: galleryFolder,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data?.ok) {
+                      setMsg(`Added URL to ${galleryFolder}!`);
+                      setGalleryUrlInput('');
+                      setGalleryTitleInput('');
+                      if (galleryFolder === 'public-gallery') setGalleryFilter('public-gallery');
+                      loadGallery();
+                    } else {
+                      setMsg(data?.error || 'Could not add URL');
+                    }
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white font-semibold"
+                >
+                  + Add URL
+                </button>
+              </div>
+
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {[
-                  ['all', 'All'],
+                  ['all', `Admin All (${galleryItems.length})`],
+                  ['public-gallery', `Public Gallery Page (/gallery) (${publicGalleryItems.length})`],
                   ['admin', 'Images'],
                   ['icons', 'Icons'],
                   ['logos', 'Logos'],
@@ -1470,7 +2271,9 @@ export default function AdminConsolePage() {
                     onClick={() => setGalleryFilter(k)}
                     className={`px-3 py-1 rounded-full font-semibold border ${
                       galleryFilter === k
-                        ? 'bg-zinc-900 text-white border-zinc-900'
+                        ? k === 'public-gallery'
+                          ? 'bg-[#9C3D24] text-white border-[#9C3D24]'
+                          : 'bg-zinc-900 text-white border-zinc-900'
                         : 'bg-zinc-50 text-zinc-600 border-zinc-200'
                     }`}
                   >
@@ -1487,19 +2290,21 @@ export default function AdminConsolePage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-                  {(galleryFilter === 'all'
-                    ? galleryItems
-                    : galleryItems.filter((it) => it.folder === galleryFilter)
+                  {(galleryFilter === 'public-gallery'
+                    ? publicGalleryItems
+                    : galleryFilter === 'all'
+                      ? galleryItems
+                      : galleryItems.filter((it) => it.folder === galleryFilter)
                   ).map((item) => (
                     <div
-                      key={item.path}
+                      key={item.path || item.url}
                       className="rounded-xl border border-zinc-200 bg-zinc-50 p-2 flex flex-col justify-between gap-1.5 text-[11px]"
                     >
                       <div className="h-20 rounded-lg overflow-hidden bg-white border border-zinc-200">
                         <SkeletonImage src={item.url} alt={item.name} />
                       </div>
                       <div className="truncate font-medium text-zinc-700" title={item.name}>
-                        {item.folder} · {item.name}
+                        {item.folder === 'public-gallery' ? 'Public' : item.folder} · {item.name}
                       </div>
                       <div className="flex gap-1">
                         <button
@@ -1515,9 +2320,12 @@ export default function AdminConsolePage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await fetch(`/api/gallery?path=${encodeURIComponent(item.path)}`, {
-                              method: 'DELETE',
-                            });
+                            const fQuery =
+                              item.folder === 'public-gallery' ? '&folder=public-gallery' : '';
+                            await fetch(
+                              `/api/gallery?path=${encodeURIComponent(item.path || '')}&url=${encodeURIComponent(item.url)}${fQuery}`,
+                              { method: 'DELETE' },
+                            );
                             loadGallery();
                           }}
                           className="px-2 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[10px]"
@@ -1527,9 +2335,11 @@ export default function AdminConsolePage() {
                       </div>
                     </div>
                   ))}
-                  {galleryItems.length === 0 && (
+                  {(galleryFilter === 'public-gallery' ? publicGalleryItems : galleryItems).length === 0 && (
                     <div className="col-span-full py-10 text-center text-xs text-zinc-500">
-                      No media uploaded to Supabase Storage yet. Upload your first image, icon, or logo above.
+                      {galleryFilter === 'public-gallery'
+                        ? 'No separate Public Gallery images added yet. Select "Public Gallery Page (/gallery)" above and upload or add a URL.'
+                        : 'No media uploaded to Supabase Storage yet. Upload your first image, icon, or logo above.'}
                     </div>
                   )}
                 </div>
@@ -1537,9 +2347,148 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* GIFT CARDS TAB */}
+          {/* GIFT CARDS & PUSH USER BALANCE (WALLET) TAB */}
           {tab === 'gift-cards' && (
             <div className="space-y-5">
+              {/* PUSH BALANCE TO USER'S "MY BALANCE / WALLET" */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setPushingWallet(true);
+                  setMsg('');
+                  try {
+                    const res = await fetch('/api/admin-wallet', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        email: walletForm.email,
+                        name: walletForm.name,
+                        amountInr: Number(walletForm.amountInr),
+                        type: walletForm.type,
+                        note: walletForm.note,
+                        notifyEmail: walletForm.notifyEmail,
+                        by: 'ADMIN',
+                      }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Failed to push balance');
+                    setMsg(
+                      `${walletForm.type === 'CREDIT' ? 'Pushed' : 'Adjusted'} ₹${walletForm.amountInr} for ${walletForm.email}. New balance: ₹${data.wallet?.balanceInr?.toLocaleString('en-IN')}`,
+                    );
+                    setWalletForm((prev) => ({ ...prev, email: '', name: '', amountInr: 250 }));
+                    loadAdminWallets();
+                  } catch (err: any) {
+                    setMsg(err?.message || 'Could not update wallet balance');
+                  } finally {
+                    setPushingWallet(false);
+                  }
+                }}
+                className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-4 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-bold flex items-center gap-2">
+                      <Wallet className="w-5 h-5 text-emerald-600" /> Push User My Balance (Wallet)
+                    </h2>
+                    <p className="text-[11px] text-zinc-500">
+                      Instantly credit or adjust any buyer&apos;s wallet balance. Updates live in their Profile → My Balance / Wallet.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="font-semibold text-zinc-700">User Email *</label>
+                    <input
+                      type="email"
+                      value={walletForm.email}
+                      onChange={(e) => setWalletForm({ ...walletForm, email: e.target.value })}
+                      placeholder="buyer@example.com"
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Action</label>
+                    <select
+                      value={walletForm.type}
+                      onChange={(e) =>
+                        setWalletForm({ ...walletForm, type: e.target.value as 'CREDIT' | 'DEBIT' })
+                      }
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white font-semibold"
+                    >
+                      <option value="CREDIT">+ Credit (Push Balance)</option>
+                      <option value="DEBIT">− Debit (Deduct Balance)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Amount (₹) *</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={walletForm.amountInr}
+                      onChange={(e) =>
+                        setWalletForm({ ...walletForm, amountInr: Number(e.target.value) })
+                      }
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Reason / Note</label>
+                    <input
+                      value={walletForm.note}
+                      onChange={(e) => setWalletForm({ ...walletForm, note: e.target.value })}
+                      placeholder="Cashback / Refund / Festive Bonus"
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-300"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 text-zinc-600 font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={walletForm.notifyEmail}
+                      onChange={(e) => setWalletForm({ ...walletForm, notifyEmail: e.target.checked })}
+                    />
+                    Email user about this wallet update
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={pushingWallet}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {pushingWallet ? 'Updating...' : 'Push Balance to User'}
+                  </button>
+                </div>
+
+                {adminWallets.length > 0 && (
+                  <div className="pt-3 border-t border-zinc-200 space-y-2">
+                    <div className="font-bold text-zinc-700">Active User Wallets ({adminWallets.length})</div>
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {adminWallets.map((w) => (
+                        <div
+                          key={w.email}
+                          className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-semibold text-zinc-900 truncate">{w.email}</div>
+                            <div className="text-[10px] text-zinc-500">
+                              {w.transactions?.length || 0} txns · Updated{' '}
+                              {w.updatedAt ? new Date(w.updatedAt).toLocaleDateString() : ''}
+                            </div>
+                          </div>
+                          <div className="font-bold text-emerald-700 shrink-0">
+                            ₹{Number(w.balanceInr || 0).toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </form>
+
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -2217,6 +3166,37 @@ export default function AdminConsolePage() {
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
+                            onClick={() => openOrderInvoicePrint(so)}
+                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-zinc-300 bg-zinc-50 text-zinc-800 font-semibold hover:bg-zinc-100"
+                          >
+                            <Printer className="w-3.5 h-3.5" /> Invoice
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const firstItem = so.items?.[0];
+                              const matchedProd = products.find(
+                                (p: any) => p.id === firstItem?.productId || p.name === firstItem?.productName,
+                              );
+                              openStoryCardPrint({
+                                productName: firstItem?.productName || matchedProd?.name || 'Odisha Handcraft',
+                                productImage: matchedProd?.images?.[0],
+                                makerName: matchedProd?.makingStory?.makerName || so.seller?.makerName || 'KalaSetu Artisan',
+                                makerImage: matchedProd?.makingStory?.makerPhotoUrl || so.seller?.photoUrl,
+                                village: matchedProd?.makingStory?.village || so.seller?.village,
+                                district: matchedProd?.makingStory?.district || so.seller?.district,
+                                materials: matchedProd?.makingStory?.material,
+                                daysTaken: matchedProd?.makingStory?.daysTaken,
+                                storyText: matchedProd?.makingStory?.processSummary,
+                                storyCode: matchedProd?.makingStory?.storyCode,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-semibold hover:bg-amber-100"
+                          >
+                            <QrCode className="w-3.5 h-3.5" /> Story Card
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setSelectedOrderModal(so)}
                             className="px-3 py-2 rounded-xl border border-zinc-300 text-zinc-700 font-semibold hover:bg-zinc-50"
                           >
@@ -2307,12 +3287,18 @@ export default function AdminConsolePage() {
                           <span className="text-zinc-400">→</span>
                           <span
                             className={`px-2.5 py-1 rounded-full border font-medium ${
-                              isConfirmed
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                : 'bg-zinc-100 text-zinc-500 border-zinc-200'
+                              so.status === 'REJECTED'
+                                ? 'bg-red-50 text-red-800 border-red-200'
+                                : isConfirmed
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                             }`}
                           >
-                            {isConfirmed ? '✓ Seller Confirmed' : 'Seller Confirm'}
+                            {so.status === 'REJECTED'
+                              ? '✕ Seller Rejected'
+                              : isConfirmed
+                                ? '✓ Seller Accepted'
+                                : 'Seller Accept / Reject'}
                             {so.acceptedAt ? ` (${new Date(so.acceptedAt).toLocaleDateString('en-IN')})` : ''}
                           </span>
                           <span className="text-zinc-400">→</span>
@@ -2323,8 +3309,34 @@ export default function AdminConsolePage() {
                                 : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                             }`}
                           >
-                            {isPacked ? '✓ Order Packed' : 'Order Packed'}
+                            {isPacked ? '✓ Packing Done' : 'Packing'}
                             {so.packedAt ? ` (${new Date(so.packedAt).toLocaleDateString('en-IN')})` : ''}
+                          </span>
+                          <span className="text-zinc-400">→</span>
+                          <span
+                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                              ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW', 'DELIVERED'].includes(so.status)
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : 'bg-zinc-100 text-zinc-500 border-zinc-200'
+                            }`}
+                          >
+                            {['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW', 'DELIVERED'].includes(so.status)
+                              ? '✓ Dispatched (Out from Seller)'
+                              : 'Dispatch / Out from Seller'}
+                          </span>
+                          <span className="text-zinc-400">→</span>
+                          <span
+                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                              ['OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW', 'DELIVERED'].includes(so.status)
+                                ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                : 'bg-zinc-100 text-zinc-500 border-zinc-200'
+                            }`}
+                          >
+                            {so.status === 'DELIVERING_TOMORROW'
+                              ? '🚚 Delivering Tomorrow'
+                              : ['OUT_FOR_DELIVERY', 'DELIVERED'].includes(so.status)
+                                ? '✓ Out for Delivery'
+                                : 'Out for Delivery'}
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
@@ -2338,6 +3350,69 @@ export default function AdminConsolePage() {
                           </span>
                         </div>
                       </div>
+
+                      {/* Admin Delivery Milestone & Expected Date Controls */}
+                      {(() => {
+                        const draft = orderStatusDrafts[so.id] || {
+                          status: so.status || 'OUT_FOR_DELIVERY',
+                          expectedDate: '',
+                        };
+                        return (
+                          <div className="pt-2 border-t border-zinc-100 flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="font-bold text-zinc-700">Admin Delivery Update:</span>
+                            <select
+                              value={draft.status}
+                              onChange={(e) =>
+                                setOrderStatusDrafts((prev) => ({
+                                  ...prev,
+                                  [so.id]: { ...draft, status: e.target.value },
+                                }))
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-zinc-50 font-semibold"
+                            >
+                              <option value="PLACED_AND_PAID">Forwarded to Seller</option>
+                              <option value="ACCEPTED">Seller Accepted</option>
+                              <option value="PACKED">Packing</option>
+                              <option value="PICKED_UP">Dispatched / Out from Seller</option>
+                              <option value="IN_TRANSIT">In Transit</option>
+                              <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
+                              <option value="DELIVERING_TOMORROW">Delivering Tomorrow</option>
+                              <option value="DELIVERED">Delivered</option>
+                              <option value="REJECTED">Rejected</option>
+                            </select>
+                            <input
+                              type="date"
+                              value={draft.expectedDate}
+                              onChange={(e) =>
+                                setOrderStatusDrafts((prev) => ({
+                                  ...prev,
+                                  [so.id]: { ...draft, expectedDate: e.target.value },
+                                }))
+                              }
+                              title="Expected Delivery Date"
+                              className="px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-zinc-50"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiFetch(`/admin/orders/${so.id}/status`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({
+                                    status: draft.status,
+                                    expectedDate: draft.expectedDate || undefined,
+                                    shipmentId: so.shipment?.id,
+                                  }),
+                                });
+                                setMsg(`Order ${so.subOrderNumber} updated to ${draft.status.replaceAll('_', ' ')}!`);
+                                await loadAll(true);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-semibold hover:bg-[#9C3D24]"
+                            >
+                              Update Status
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })}
@@ -2463,6 +3538,1456 @@ export default function AdminConsolePage() {
                     </div>
                   </div>
                 ))}
+            </div>
+          )}
+
+          {/* BUYER ANALYTICS TAB (Most Selling & Most Time-Spent Products) */}
+          {tab === 'buyer-analytics' && (
+            <div className="space-y-5 text-xs">
+              <div className="grid lg:grid-cols-2 gap-5">
+                {/* Most Selling Products */}
+                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-zinc-900">Most Selling Products</h3>
+                      <p className="text-[11px] text-zinc-500">Ranked by units sold &amp; revenue from placed orders</p>
+                    </div>
+                    {renderExportButtons(
+                      'kalasetu-top-selling',
+                      'Most Selling Products Analytics',
+                      ['Product Name', 'Units Sold', 'Revenue INR'],
+                      (analyticsData?.topSelling || []).map((p: any) => [
+                        p.productName,
+                        p.unitsSold,
+                        p.revenueInr,
+                      ]),
+                    )}
+                  </div>
+
+                  {(analyticsData?.topSelling || []).length === 0 ? (
+                    <div className="py-8 text-center text-zinc-500">No sales data recorded yet.</div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(analyticsData?.topSelling || []).map((item: any, idx: number) => {
+                        const maxUnits = analyticsData.topSelling[0]?.unitsSold || 1;
+                        const pct = Math.max(8, Math.round((item.unitsSold / maxUnits) * 100));
+                        return (
+                          <div key={item.productId} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-zinc-900 truncate">
+                                #{idx + 1} {item.productName}
+                              </span>
+                              <span className="font-bold text-[#9C3D24] shrink-0">
+                                {item.unitsSold} sold · ₹{item.revenueInr?.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-zinc-200 overflow-hidden">
+                              <div className="h-full bg-[#9C3D24] rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Most Time-Spent Products */}
+                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-zinc-900">Most Time-Spent Products</h3>
+                      <p className="text-[11px] text-zinc-500">Products where buyers spend the longest browsing time</p>
+                    </div>
+                    {renderExportButtons(
+                      'kalasetu-time-spent',
+                      'Buyer Product Dwell-Time Analytics',
+                      ['Product Name', 'Views', 'Total Seconds', 'Avg Seconds / View'],
+                      (analyticsData?.mostTimeSpent || []).map((p: any) => [
+                        p.productName,
+                        p.views,
+                        p.totalSeconds,
+                        p.avgSeconds,
+                      ]),
+                    )}
+                  </div>
+
+                  {(analyticsData?.mostTimeSpent || []).length === 0 ? (
+                    <div className="py-8 text-center text-zinc-500">
+                      No product browsing time recorded yet. Open any product page to start tracking.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(analyticsData?.mostTimeSpent || []).map((item: any, idx: number) => {
+                        const maxSec = analyticsData.mostTimeSpent[0]?.totalSeconds || 1;
+                        const pct = Math.max(8, Math.round((item.totalSeconds / maxSec) * 100));
+                        return (
+                          <div key={item.productId} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-zinc-900 truncate">
+                                #{idx + 1} {item.productName}
+                              </span>
+                              <span className="font-bold text-emerald-700 shrink-0">
+                                {item.totalSeconds}s total ({item.avgSeconds}s avg · {item.views} views)
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-zinc-200 overflow-hidden">
+                              <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SYSTEM HEALTH, LIVE API TRAFFIC, HALTS & ERRORS TAB */}
+          {tab === 'system-health' && (
+            <div className="space-y-5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-white rounded-2xl border border-zinc-200 p-4">
+                  <div className="text-zinc-500">Live Status</div>
+                  <div className={`text-lg font-bold mt-1 ${telemetryData?.summary?.health === 'DEGRADED' ? 'text-amber-700' : 'text-emerald-700'}`}>
+                    {telemetryData?.summary?.health || 'HEALTHY'}
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-zinc-200 p-4">
+                  <div className="text-zinc-500">Total API Calls</div>
+                  <div className="text-lg font-bold mt-1">{telemetryData?.summary?.totalRequests ?? 0}</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-zinc-200 p-4">
+                  <div className="text-zinc-500">Slow Halts (&gt;1s)</div>
+                  <div className="text-lg font-bold text-amber-700 mt-1">{telemetryData?.summary?.totalHalts ?? 0}</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex items-center justify-between">
+                  <div>
+                    <div className="text-zinc-500">Live Errors</div>
+                    <div className="text-lg font-bold text-red-700 mt-1">{telemetryData?.summary?.totalErrors ?? 0}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch('/api/telemetry', { method: 'DELETE' });
+                      loadAll(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-zinc-300 text-[11px] font-semibold hover:bg-zinc-50"
+                  >
+                    Clear Logs
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid lg:grid-cols-2 gap-5">
+                {/* Most Requested APIs & Latency */}
+                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-zinc-900">Live API Calls &amp; Latency</h3>
+                  {(telemetryData?.apis || []).length === 0 ? (
+                    <div className="py-6 text-center text-zinc-500">No API calls recorded yet.</div>
+                  ) : (
+                    <div className="space-y-2 max-h-96 overflow-y-auto">
+                      {(telemetryData?.apis || []).map((api: any) => {
+                        const avgMs = api.count > 0 ? Math.round(api.totalMs / api.count) : 0;
+                        return (
+                          <div key={api.endpoint} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <code className="font-bold text-zinc-900 truncate block">{api.endpoint}</code>
+                              <div className="text-[11px] text-zinc-500">
+                                Avg {avgMs}ms · Max {api.maxMs}ms · Halts: {api.haltCount} · Fails: {api.errorCount}
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-zinc-900 text-amber-400 font-bold shrink-0">
+                              {api.count} reqs
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Live Website Errors, Component Fails & API Fails */}
+                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-zinc-900">Website Live Errors, Component &amp; API Fails</h3>
+                  {(telemetryData?.errors || []).length === 0 ? (
+                    <div className="py-6 text-center text-emerald-700 font-semibold">
+                      ✓ Zero live errors or halts recorded!
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-96 overflow-y-auto">
+                      {(telemetryData?.errors || []).map((err: any) => (
+                        <div
+                          key={err.id}
+                          className={`p-3 rounded-xl border space-y-0.5 ${
+                            err.type === 'halt'
+                              ? 'bg-amber-50 border-amber-200 text-amber-950'
+                              : 'bg-red-50 border-red-200 text-red-950'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold uppercase text-[10px]">
+                              {err.type.replace('_', ' ')} · {err.source}
+                            </span>
+                            <span className="text-[10px] opacity-75">
+                              {new Date(err.at).toLocaleTimeString('en-IN')}
+                            </span>
+                          </div>
+                          <div>{err.message}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SUPPORT, COMPLAINTS & IMPROVEMENT MESSAGES TAB */}
+          {tab === 'support' && canAccessCurrentTab && (
+            <div className="space-y-5 text-xs">
+              {/* Summary KPIs */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  ['Total Messages', supportTickets.length, 'text-zinc-900'],
+                  ['Pending', supportTickets.filter((t) => t.status === 'PENDING').length, 'text-red-700'],
+                  ['In Process', supportTickets.filter((t) => t.status === 'IN_PROCESS').length, 'text-amber-700'],
+                  ['Solved', supportTickets.filter((t) => t.status === 'SOLVED').length, 'text-emerald-700'],
+                ].map(([lbl, val, tone]) => (
+                  <div key={String(lbl)} className="bg-white rounded-2xl border border-zinc-200 p-4">
+                    <div className="text-[10px] font-bold uppercase text-zinc-500">{lbl}</div>
+                    <div className={`text-2xl font-bold mt-1 ${tone}`}>{val}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Editable Support Social & Direct Contact Links */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSavingChannels(true);
+                  setMsg('');
+                  try {
+                    const res = await fetch('/api/support', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'save-channels', ...supportChannels }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Failed to save support links');
+                    setMsg('Support contact & social platform links updated live on /support!');
+                  } catch (err: any) {
+                    setMsg(err?.message || 'Error saving links');
+                  } finally {
+                    setSavingChannels(false);
+                  }
+                }}
+                className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-zinc-900">
+                      Support Social &amp; Platform Links (Shown on /support)
+                    </h3>
+                    <p className="text-[11px] text-zinc-500">
+                      Users contacting you via WhatsApp, Telegram, Instagram, Facebook, or YouTube message directly on those platforms.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingChannels}
+                    className="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold hover:bg-amber-400"
+                  >
+                    {savingChannels ? 'Saving...' : 'Save Platform Links'}
+                  </button>
+                </div>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {(
+                    [
+                      ['phone', 'Phone Number', '+91 90000 00000'],
+                      ['whatsapp', 'WhatsApp Link', 'https://wa.me/91...'],
+                      ['telegram', 'Telegram Link', 'https://t.me/...'],
+                      ['instagram', 'Instagram Link', 'https://instagram.com/...'],
+                      ['email', 'Support Email', 'artisanhand2026@gmail.com'],
+                      ['facebook', 'Facebook Link', 'https://facebook.com/...'],
+                      ['youtube', 'YouTube Link', 'https://youtube.com/...'],
+                      ['hours', 'Support Hours', 'Mon–Sat · 9 AM – 7 PM IST'],
+                    ] as const
+                  ).map(([field, lbl, ph]) => (
+                    <div key={field}>
+                      <label className="font-semibold text-zinc-600">{lbl}</label>
+                      <input
+                        value={supportChannels[field]}
+                        onChange={(e) =>
+                          setSupportChannels({ ...supportChannels, [field]: e.target.value })
+                        }
+                        placeholder={ph}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-zinc-50"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </form>
+
+              {/* Complaints & Improvement Messages Inbox */}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-sm font-bold text-zinc-900">
+                    Incoming Complaints &amp; Improvement Messages
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['ALL', 'PENDING', 'IN_PROCESS', 'SOLVED'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setSupportStatusFilter(st)}
+                        className={`px-3 py-1 rounded-full font-semibold border text-[11px] ${
+                          supportStatusFilter === st
+                            ? 'bg-zinc-900 text-white border-zinc-900'
+                            : 'bg-zinc-50 text-zinc-600 border-zinc-200'
+                        }`}
+                      >
+                        {st.replace('_', ' ')}
+                      </button>
+                    ))}
+                    <select
+                      value={supportTypeFilter}
+                      onChange={(e) => setSupportTypeFilter(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-zinc-300 bg-white font-semibold text-[11px]"
+                    >
+                      <option value="ALL">All Types</option>
+                      <option value="COMPLAINT">Complaints</option>
+                      <option value="IMPROVEMENT">Improvements</option>
+                      <option value="ORDER_HELP">Order Help</option>
+                      <option value="GENERAL">General</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={loadAdminSupport}
+                      className="px-2.5 py-1 rounded-lg border border-zinc-200 font-semibold hover:bg-zinc-50"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {supportTickets.filter(
+                  (t) =>
+                    (supportStatusFilter === 'ALL' || t.status === supportStatusFilter) &&
+                    (supportTypeFilter === 'ALL' || t.type === supportTypeFilter),
+                ).length === 0 ? (
+                  <div className="py-10 text-center text-zinc-500 border border-dashed border-zinc-200 rounded-xl">
+                    No support messages matching your filter yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {supportTickets
+                      .filter(
+                        (t) =>
+                          (supportStatusFilter === 'ALL' || t.status === supportStatusFilter) &&
+                          (supportTypeFilter === 'ALL' || t.type === supportTypeFilter),
+                      )
+                      .map((ticket) => (
+                        <div
+                          key={ticket.id}
+                          className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <code className="font-bold text-[#9C3D24]">{ticket.ticketCode}</code>
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-[10px] font-bold">
+                                {ticket.type.replace('_', ' ')}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  ticket.status === 'SOLVED'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : ticket.status === 'IN_PROCESS'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-red-100 text-red-700'
+                                }`}
+                              >
+                                {ticket.status.replace('_', ' ')}
+                              </span>
+                              {ticket.orderNumber && (
+                                <span className="text-[11px] font-semibold text-zinc-600">
+                                  Order: {ticket.orderNumber}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-zinc-400">
+                              {new Date(ticket.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+
+                          <div>
+                            <div className="font-bold text-sm text-zinc-900">{ticket.subject}</div>
+                            <p className="text-zinc-700 mt-0.5 leading-relaxed">{ticket.message}</p>
+                          </div>
+
+                          <div className="text-[11px] text-zinc-600">
+                            From: <strong>{ticket.name}</strong>
+                            {ticket.email && ` · ${ticket.email}`}
+                            {ticket.phone && ` · ${ticket.phone}`}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-200">
+                            <input
+                              value={supportNoteDrafts[ticket.id] ?? ticket.adminNote ?? ''}
+                              onChange={(e) =>
+                                setSupportNoteDrafts((prev) => ({
+                                  ...prev,
+                                  [ticket.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Write resolution note / reply to user..."
+                              className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                            />
+                            {(
+                              [
+                                ['PENDING', 'Pending', 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'],
+                                ['IN_PROCESS', 'In Process', 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'],
+                                ['SOLVED', 'Mark Solved', 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'],
+                              ] as const
+                            ).map(([st, lbl, cls]) => (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={async () => {
+                                  const note = supportNoteDrafts[ticket.id] ?? ticket.adminNote ?? '';
+                                  const res = await fetch('/api/support', {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      id: ticket.id,
+                                      status: st,
+                                      adminNote: note,
+                                      notifyEmail: Boolean(ticket.email),
+                                    }),
+                                  });
+                                  const data = await res.json();
+                                  if (res.ok && data?.ticket) {
+                                    setSupportTickets((prev) =>
+                                      prev.map((x) => (x.id === ticket.id ? data.ticket : x)),
+                                    );
+                                    setMsg(`Ticket ${ticket.ticketCode} marked ${st.replace('_', ' ')}!`);
+                                  } else {
+                                    setMsg(data?.error || 'Update failed');
+                                  }
+                                }}
+                                className={`px-3 py-1.5 rounded-lg border font-bold text-[11px] transition ${cls}`}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch(`/api/support?id=${encodeURIComponent(ticket.id)}`, {
+                                  method: 'DELETE',
+                                });
+                                setSupportTickets((prev) => prev.filter((x) => x.id !== ticket.id));
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-zinc-300 text-zinc-500 hover:text-red-700 hover:border-red-200 text-[11px]"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* EMAIL CAMPAIGNS TAB (Individual & Bulk Personalized Offers / Ads / Messages) */}
+          {tab === 'email-campaigns' && (
+            <div className="bg-white rounded-2xl border border-zinc-200 p-5 sm:p-6 space-y-5 text-xs">
+              <div>
+                <h2 className="text-base font-bold text-zinc-900">Send Branded Emails (Offers, Ads &amp; Messages)</h2>
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  Every recipient receives an individual email with the KalaSetu Logo &amp; Name addressed personally to them.
+                </p>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSendingEmail(true);
+                  setMsg('');
+                  try {
+                    let targets: Array<{ email: string; name: string }> = [];
+                    if (emailMode === 'INDIVIDUAL') {
+                      if (!customRecipient.email.trim()) throw new Error('Recipient email is required.');
+                      targets = [
+                        {
+                          email: customRecipient.email.trim(),
+                          name: customRecipient.name.trim() || customRecipient.email.split('@')[0],
+                        },
+                      ];
+                    } else if (emailMode === 'ALL_BUYERS') {
+                      targets = emailRecipientsList.filter((r) => r.role === 'BUYER');
+                    } else if (emailMode === 'ALL_SELLERS') {
+                      targets = emailRecipientsList.filter((r) => r.role === 'SELLER');
+                    } else {
+                      targets = emailRecipientsList.filter((r) => selectedRecipients.includes(r.email));
+                    }
+                    if (targets.length === 0) throw new Error('No recipients selected.');
+
+                    const res = await fetch('/api/admin-email', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        subject: emailCampaign.subject,
+                        heading: emailCampaign.heading || `${emailCampaign.category}: ${emailCampaign.subject}`,
+                        message: emailCampaign.message,
+                        ctaText: emailCampaign.ctaText || undefined,
+                        ctaHref: emailCampaign.ctaHref || undefined,
+                        recipients: targets,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Failed to send emails');
+                    setMsg(`Sent ${data.sentCount} personalized email(s) successfully!`);
+                    setEmailCampaign((prev) => ({ ...prev, subject: '', heading: '', message: '' }));
+                  } catch (err: any) {
+                    setMsg(err?.message || 'Email send failed');
+                  } finally {
+                    setSendingEmail(false);
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap gap-2 font-semibold">
+                  {[
+                    ['INDIVIDUAL', 'Single Individual'],
+                    ['ALL_BUYERS', `All Buyers (${emailRecipientsList.filter((r) => r.role === 'BUYER').length})`],
+                    ['ALL_SELLERS', `All Sellers (${emailRecipientsList.filter((r) => r.role === 'SELLER').length})`],
+                    ['SELECTED', 'Select Multiple Users'],
+                  ].map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setEmailMode(k as any)}
+                      className={`px-3 py-1.5 rounded-xl border ${
+                        emailMode === k
+                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                          : 'bg-zinc-50 border-zinc-200 text-zinc-700'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+
+                {emailMode === 'INDIVIDUAL' && (
+                  <div className="grid sm:grid-cols-2 gap-3 bg-zinc-50 p-3 rounded-xl border border-zinc-200">
+                    <div>
+                      <label className="font-semibold text-zinc-700">Recipient Name *</label>
+                      <input
+                        value={customRecipient.name}
+                        onChange={(e) => setCustomRecipient({ ...customRecipient, name: e.target.value })}
+                        placeholder="e.g. Ananya Mohanty"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Recipient Email *</label>
+                      <input
+                        type="email"
+                        value={customRecipient.email}
+                        onChange={(e) => setCustomRecipient({ ...customRecipient, email: e.target.value })}
+                        placeholder="buyer@example.com"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {emailMode === 'SELECTED' && (
+                  <div className="bg-zinc-50 p-3 rounded-xl border border-zinc-200 max-h-44 overflow-y-auto space-y-1.5">
+                    <div className="font-semibold text-zinc-700 mb-1">
+                      Select Recipients ({selectedRecipients.length} selected):
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-1.5">
+                      {emailRecipientsList.map((r) => (
+                        <label key={r.email} className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-zinc-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedRecipients.includes(r.email)}
+                            onChange={(e) =>
+                              setSelectedRecipients((prev) =>
+                                e.target.checked ? [...prev, r.email] : prev.filter((em) => em !== r.email),
+                              )
+                            }
+                          />
+                          <span className="truncate">
+                            <strong>{r.name}</strong> ({r.role}) · {r.email}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-semibold text-zinc-700">Email Type</label>
+                    <select
+                      value={emailCampaign.category}
+                      onChange={(e) => setEmailCampaign({ ...emailCampaign, category: e.target.value })}
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                    >
+                      <option value="New Offer">New Offer</option>
+                      <option value="Advertisement">Advertisement</option>
+                      <option value="Platform Update">Announcement / Message</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-zinc-700">Email Subject *</label>
+                    <input
+                      value={emailCampaign.subject}
+                      onChange={(e) => setEmailCampaign({ ...emailCampaign, subject: e.target.value })}
+                      placeholder="e.g. Festive Sambalpuri Handloom Offer — Up to 15% Off"
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-zinc-700">Message Body *</label>
+                  <textarea
+                    rows={4}
+                    value={emailCampaign.message}
+                    onChange={(e) => setEmailCampaign({ ...emailCampaign, message: e.target.value })}
+                    placeholder="Write your offer, advertisement, or announcement..."
+                    className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                    required
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-zinc-700">Button Text (Optional)</label>
+                    <input
+                      value={emailCampaign.ctaText}
+                      onChange={(e) => setEmailCampaign({ ...emailCampaign, ctaText: e.target.value })}
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Button Link (Optional)</label>
+                    <input
+                      value={emailCampaign.ctaHref}
+                      onChange={(e) => setEmailCampaign({ ...emailCampaign, ctaHref: e.target.value })}
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={sendingEmail}
+                  className="px-5 py-2.5 rounded-xl bg-[#9C3D24] text-white font-bold hover:bg-[#7D2E19] disabled:opacity-60"
+                >
+                  {sendingEmail ? 'Sending Individual Emails...' : 'Send Branded Email(s)'}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {!canAccessCurrentTab && (
+            <div className="bg-white rounded-2xl border border-amber-200 p-8 text-center space-y-2">
+              <div className="text-base font-bold text-zinc-900">Access Restricted</div>
+              <p className="text-xs text-zinc-500">
+                Your admin account does not have permission to view this section. Ask the Primary Super Admin to allocate it under Admin Profile.
+              </p>
+            </div>
+          )}
+
+          {/* ADMIN PROFILE & CREATE NEW ADMIN CREDENTIALS */}
+          {tab === 'admin-profile' && canAccessCurrentTab && (
+            <div className="space-y-5 text-xs">
+              <div className="bg-white rounded-2xl border border-zinc-200 p-5 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                    Active Admin Session
+                  </div>
+                  <h2 className="text-lg font-bold text-zinc-900 mt-0.5">{activeAdmin.name}</h2>
+                  <div className="text-zinc-600">{activeAdmin.email}</div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                  {activeAdmin.roleLabel || 'ADMIN'} · HttpOnly Session + 2-Step OTP
+                </span>
+              </div>
+
+              {activeAdmin.isPrimary && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setMsg('');
+                  const res = await fetch('/api/admin-accounts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newAdminForm),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setMsg(data.error || 'Failed to add Admin');
+                    return;
+                  }
+                  setMsg(`New Admin ${data.admin.email} created with ${data.admin.allowedSections?.length || 1} allowed section(s)!`);
+                  setNewAdminForm({
+                    name: '',
+                    email: '',
+                    password: '',
+                    roleLabel: 'Operations Admin',
+                    allowedSections: ['dashboard', 'orders', 'products', 'sellers'],
+                  });
+                  loadAll(true);
+                }}
+                className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4"
+              >
+                <div>
+                  <h3 className="text-base font-bold text-zinc-900">Create New Admin Credential &amp; Allocate Sections</h3>
+                  <p className="text-[11px] text-zinc-500">
+                    Choose exactly which sidebar sections this admin can view and manage. You can edit all details and permissions anytime below.
+                  </p>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-zinc-700">Admin Full Name *</label>
+                    <input
+                      value={newAdminForm.name}
+                      onChange={(e) => setNewAdminForm({ ...newAdminForm, name: e.target.value })}
+                      placeholder="e.g. Satyajit Patnaik"
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Admin Email *</label>
+                    <input
+                      type="email"
+                      value={newAdminForm.email}
+                      onChange={(e) => setNewAdminForm({ ...newAdminForm, email: e.target.value })}
+                      placeholder="admin2@example.com"
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Password (min 6 chars) *</label>
+                    <input
+                      type="password"
+                      minLength={6}
+                      value={newAdminForm.password}
+                      onChange={(e) => setNewAdminForm({ ...newAdminForm, password: e.target.value })}
+                      placeholder="••••••••"
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Role Label</label>
+                    <input
+                      value={newAdminForm.roleLabel}
+                      onChange={(e) => setNewAdminForm({ ...newAdminForm, roleLabel: e.target.value })}
+                      placeholder="Operations Admin / Field Verifier"
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                    />
+                  </div>
+                </div>
+
+                {/* Section Allocation Checkboxes */}
+                <div className="space-y-2 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-zinc-800">
+                      Allowed Sidebar Sections ({newAdminForm.allowedSections.length} selected)
+                    </span>
+                    <div className="flex gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewAdminForm({
+                            ...newAdminForm,
+                            allowedSections: [...ALL_ADMIN_SECTION_KEYS],
+                          })
+                        }
+                        className="underline font-semibold text-zinc-700"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewAdminForm({ ...newAdminForm, allowedSections: ['dashboard'] })
+                        }
+                        className="underline font-semibold text-zinc-500"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                    {ADMIN_SECTION_OPTIONS.map((opt) => {
+                      const checked = newAdminForm.allowedSections.includes(opt.key);
+                      return (
+                        <label
+                          key={opt.key}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer text-[11px] ${
+                            checked
+                              ? 'bg-amber-50 border-amber-400 text-zinc-900 font-semibold'
+                              : 'bg-white border-zinc-200 text-zinc-600'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              setNewAdminForm((prev) => ({
+                                ...prev,
+                                allowedSections: e.target.checked
+                                  ? [...prev.allowedSections, opt.key]
+                                  : prev.allowedSections.filter((s) => s !== opt.key),
+                              }));
+                            }}
+                            className="accent-[#9C3D24]"
+                          />
+                          <span className="truncate">{opt.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-zinc-900 text-white font-bold hover:bg-[#9C3D24]"
+                >
+                  + Create Admin Account
+                </button>
+              </form>
+              )}
+
+              {/* EDIT EXISTING ADMIN MODAL / INLINE CARD */}
+              {editingAdmin && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setMsg('');
+                    const res = await fetch('/api/admin-accounts', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(editingAdmin),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      setMsg(data.error || 'Failed to update admin.');
+                      return;
+                    }
+                    setMsg(`Updated admin ${data.admin.email} & allocated ${data.admin.allowedSections?.length || 1} section(s)!`);
+                    setEditingAdmin(null);
+                    loadAll(true);
+                  }}
+                  className="bg-amber-50/70 rounded-2xl border-2 border-amber-400 p-5 space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-zinc-900">
+                      Edit Admin: {editingAdmin.name}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setEditingAdmin(null)}
+                      className="text-xs underline text-zinc-600"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-semibold text-zinc-700">Full Name *</label>
+                      <input
+                        value={editingAdmin.name}
+                        onChange={(e) => setEditingAdmin({ ...editingAdmin, name: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Email *</label>
+                      <input
+                        type="email"
+                        value={editingAdmin.email}
+                        onChange={(e) => setEditingAdmin({ ...editingAdmin, email: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Role Label</label>
+                      <input
+                        value={editingAdmin.roleLabel}
+                        onChange={(e) => setEditingAdmin({ ...editingAdmin, roleLabel: e.target.value })}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">New Password (leave blank to keep)</label>
+                      <input
+                        type="password"
+                        minLength={6}
+                        value={editingAdmin.password}
+                        onChange={(e) => setEditingAdmin({ ...editingAdmin, password: e.target.value })}
+                        placeholder="Optional new password"
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2 p-3 rounded-xl bg-white border border-amber-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-zinc-800">
+                        Allocated Sections ({editingAdmin.allowedSections.length} selected)
+                      </span>
+                      <div className="flex gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingAdmin({
+                              ...editingAdmin,
+                              allowedSections: [...ALL_ADMIN_SECTION_KEYS],
+                            })
+                          }
+                          className="underline font-semibold text-zinc-700"
+                        >
+                          Select All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingAdmin({ ...editingAdmin, allowedSections: ['dashboard'] })
+                          }
+                          className="underline font-semibold text-zinc-500"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                      {ADMIN_SECTION_OPTIONS.map((opt) => {
+                        const checked = editingAdmin.allowedSections.includes(opt.key);
+                        return (
+                          <label
+                            key={opt.key}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer text-[11px] ${
+                              checked
+                                ? 'bg-amber-50 border-amber-400 text-zinc-900 font-semibold'
+                                : 'bg-zinc-50 border-zinc-200 text-zinc-600'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setEditingAdmin((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        allowedSections: e.target.checked
+                                          ? [...prev.allowedSections, opt.key]
+                                          : prev.allowedSections.filter((s) => s !== opt.key),
+                                      }
+                                    : null,
+                                )
+                              }
+                              className="accent-[#9C3D24]"
+                            />
+                            <span className="truncate">{opt.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setEditingAdmin(null)}
+                      className="px-4 py-2 rounded-xl border border-zinc-300 bg-white font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#9C3D24] text-white font-bold hover:bg-[#7D2E19]"
+                    >
+                      Save Admin Changes
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
+                <h3 className="text-sm font-bold text-zinc-900">Admin Team Accounts ({adminAccounts.length})</h3>
+                <div className="space-y-2">
+                  {adminAccounts.map((adm) => {
+                    const secList: string[] = Array.isArray(adm.allowedSections)
+                      ? adm.allowedSections
+                      : adm.isPrimary
+                        ? ['*']
+                        : ['dashboard'];
+                    return (
+                      <div key={adm.id} className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-zinc-900">{adm.name}</div>
+                            <div className="text-zinc-500">{adm.email} · {adm.roleLabel}</div>
+                          </div>
+                          {!adm.isPrimary && activeAdmin.isPrimary && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingAdmin({
+                                    id: adm.id,
+                                    name: adm.name,
+                                    email: adm.email,
+                                    roleLabel: adm.roleLabel || 'Operations Admin',
+                                    password: '',
+                                    allowedSections: secList.filter((x) => x !== '*'),
+                                  })
+                                }
+                                className="px-3 py-1 rounded-lg bg-zinc-900 text-white hover:bg-[#9C3D24] font-semibold"
+                              >
+                                Edit &amp; Sections
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await fetch(`/api/admin-accounts?id=${encodeURIComponent(adm.id)}`, {
+                                    method: 'DELETE',
+                                  });
+                                  loadAll(true);
+                                }}
+                                className="px-3 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 font-semibold"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {secList.includes('*') ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              ALL SECTIONS (Super Admin)
+                            </span>
+                          ) : (
+                            secList.map((sKey) => (
+                              <span
+                                key={sKey}
+                                className="px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700 text-[10px] font-medium"
+                              >
+                                {ADMIN_SECTION_OPTIONS.find((o) => o.key === sKey)?.label || sKey}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* AI HEALTH, PERFORMANCE & GEMINI EMAIL AGENT (Inside Admin Profile) */}
+          {tab === 'ai-agent' && (
+            <div className="space-y-5 text-xs">
+              {/* Header Banner */}
+              <div className="bg-gradient-to-br from-[#18181B] via-[#27201C] to-[#7A2F1B] text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    <Sparkles className="w-3.5 h-3.5" /> Gemini AI Site Monitor &amp; Alert Agent
+                  </div>
+                  <h2 className="text-lg font-bold">Website Performance, Activity &amp; AI Messages</h2>
+                  <p className="text-[11px] text-zinc-200 max-w-2xl">
+                    Reads live API telemetry, errors, slow halts (&gt;1s), and buyer activity. Generates improvement recommendations and emails alerts directly to your admin inbox.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={aiRunning}
+                    onClick={async () => {
+                      setAiRunning(true);
+                      setMsg('');
+                      try {
+                        const res = await fetch('/api/ai-agent', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'analyze', sendEmail: false }),
+                        });
+                        const data = await res.json();
+                        if (data?.ok) {
+                          setAiAgentData((prev) => ({
+                            ...prev,
+                            metrics: data.metrics || prev.metrics,
+                            reports: data.reports || prev.reports,
+                          }));
+                          setMsg(
+                            `AI Audit complete! Score: ${data.report?.healthScore}/100 (${data.report?.status})${
+                              data.emailSent ? ` · Alert emailed to ${data.report?.emailTo}` : ''
+                            }`,
+                          );
+                        } else {
+                          setMsg(data?.error || 'AI Audit failed.');
+                        }
+                      } finally {
+                        setAiRunning(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold border border-white/20 disabled:opacity-60"
+                  >
+                    <Bot className="w-4 h-4" />
+                    {aiRunning ? 'Analyzing...' : 'Run AI Audit'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiRunning}
+                    onClick={async () => {
+                      setAiRunning(true);
+                      setMsg('');
+                      try {
+                        const res = await fetch('/api/ai-agent', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'analyze',
+                            sendEmail: true,
+                            emailTo: aiAgentData.config.alertEmail,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (data?.ok) {
+                          setAiAgentData((prev) => ({
+                            ...prev,
+                            metrics: data.metrics || prev.metrics,
+                            reports: data.reports || prev.reports,
+                          }));
+                          setMsg(
+                            data.emailSent
+                              ? `AI report emailed directly to ${data.report?.emailTo || aiAgentData.config.alertEmail}!`
+                              : `Audit finished, email failed: ${data.emailError || 'Check SMTP config'}`,
+                          );
+                        } else {
+                          setMsg(data?.error || 'AI Email Audit failed.');
+                        }
+                      } finally {
+                        setAiRunning(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold disabled:opacity-60"
+                  >
+                    <Mail className="w-4 h-4" />
+                    Run Audit &amp; Email Report
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Website Performance & Activity KPIs */}
+              <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+                {[
+                  {
+                    label: 'AI Health Score',
+                    value: aiAgentData.reports[0]?.healthScore
+                      ? `${aiAgentData.reports[0].healthScore}/100`
+                      : aiAgentData.metrics?.totalErrors > 0
+                        ? `${Math.max(20, 100 - aiAgentData.metrics.totalErrors * 8)}/100`
+                        : '100/100',
+                    tone: 'text-emerald-700',
+                  },
+                  { label: 'API Requests', value: aiAgentData.metrics?.totalRequests ?? 0, tone: 'text-zinc-900' },
+                  { label: 'Avg Latency', value: `${aiAgentData.metrics?.avgResponseMs ?? 0}ms`, tone: 'text-zinc-900' },
+                  { label: 'Live Errors', value: aiAgentData.metrics?.totalErrors ?? 0, tone: 'text-red-700' },
+                  { label: 'Slow Halts (>1s)', value: aiAgentData.metrics?.totalHalts ?? 0, tone: 'text-amber-700' },
+                  {
+                    label: 'Catalog / Orders',
+                    value: `${aiAgentData.metrics?.productsCount ?? 0} / ${aiAgentData.metrics?.ordersCount ?? 0}`,
+                    tone: 'text-zinc-900',
+                  },
+                ].map((kpi) => (
+                  <div key={kpi.label} className="bg-white rounded-2xl border border-zinc-200 p-3.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                      {kpi.label}
+                    </div>
+                    <div className={`text-xl font-bold mt-1 ${kpi.tone}`}>{kpi.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid lg:grid-cols-3 gap-4">
+                {/* Auto-Email Alert Configuration */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAiSavingCfg(true);
+                    try {
+                      const res = await fetch('/api/ai-agent', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'save-config',
+                          ...aiAgentData.config,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setAiAgentData((prev) => ({ ...prev, config: data.config }));
+                        setMsg('AI Agent email alert settings saved!');
+                      }
+                    } finally {
+                      setAiSavingCfg(false);
+                    }
+                  }}
+                  className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-zinc-900">Auto-Email Alert Settings</h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        aiAgentData.config.geminiConfigured
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {aiAgentData.config.geminiConfigured ? 'Gemini Key Set' : 'Key Missing'}
+                    </span>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold text-zinc-700">
+                    <input
+                      type="checkbox"
+                      checked={aiAgentData.config.autoEmailEnabled}
+                      onChange={(e) =>
+                        setAiAgentData((prev) => ({
+                          ...prev,
+                          config: { ...prev.config, autoEmailEnabled: e.target.checked },
+                        }))
+                      }
+                    />
+                    Auto-send email alert on errors / halts
+                  </label>
+                  <div>
+                    <label className="font-semibold text-zinc-600">Alert Email Recipient</label>
+                    <input
+                      type="email"
+                      value={aiAgentData.config.alertEmail}
+                      onChange={(e) =>
+                        setAiAgentData((prev) => ({
+                          ...prev,
+                          config: { ...prev.config, alertEmail: e.target.value },
+                        }))
+                      }
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="font-semibold text-zinc-600">Error Threshold</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={aiAgentData.config.errorThreshold}
+                        onChange={(e) =>
+                          setAiAgentData((prev) => ({
+                            ...prev,
+                            config: { ...prev.config, errorThreshold: Number(e.target.value) || 1 },
+                          }))
+                        }
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-600">Halt Threshold</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={aiAgentData.config.haltThreshold}
+                        onChange={(e) =>
+                          setAiAgentData((prev) => ({
+                            ...prev,
+                            config: { ...prev.config, haltThreshold: Number(e.target.value) || 1 },
+                          }))
+                        }
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={aiSavingCfg}
+                    className="w-full py-2 rounded-xl bg-zinc-900 text-white font-bold hover:bg-[#9C3D24]"
+                  >
+                    {aiSavingCfg ? 'Saving...' : 'Save Alert Rules'}
+                  </button>
+
+                  {aiAgentData.metrics?.mostTimeSpent?.length > 0 && (
+                    <div className="pt-2 border-t border-zinc-200 space-y-1.5">
+                      <div className="font-bold text-zinc-700">Top Buyer Engagement</div>
+                      {aiAgentData.metrics.mostTimeSpent.slice(0, 3).map((it: any, idx: number) => (
+                        <div key={idx} className="flex justify-between text-[11px] text-zinc-600">
+                          <span className="truncate pr-2">{it.productName}</span>
+                          <span className="font-semibold shrink-0">{it.totalSeconds}s</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </form>
+
+                {/* AI Agent Messages Feed & Chat */}
+                <div className="lg:col-span-2 bg-white rounded-2xl border border-zinc-200 p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-zinc-900">AI Messages &amp; Improvement Reports</h3>
+                      <p className="text-[11px] text-zinc-500">
+                        Ask Gemini about errors, API latency, or site improvements — or review automated reports below.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={loadAiAgent}
+                      className="px-2.5 py-1 rounded-lg border border-zinc-200 text-[11px] font-semibold hover:bg-zinc-50"
+                    >
+                      {aiLoading ? 'Loading...' : 'Refresh'}
+                    </button>
+                  </div>
+
+                  {/* Ask AI Agent Prompt Bar */}
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!aiPrompt.trim() || aiRunning) return;
+                      setAiRunning(true);
+                      try {
+                        const res = await fetch('/api/ai-agent', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'ask', prompt: aiPrompt.trim() }),
+                        });
+                        const data = await res.json();
+                        if (data?.ok) {
+                          setAiAgentData((prev) => ({
+                            ...prev,
+                            metrics: data.metrics || prev.metrics,
+                            reports: data.reports || prev.reports,
+                          }));
+                          setAiPrompt('');
+                        }
+                      } finally {
+                        setAiRunning(false);
+                      }
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="Ask AI Agent (e.g. Check slow APIs or suggest improvements)..."
+                      className="flex-1 px-3 py-2 rounded-xl border border-zinc-300 bg-zinc-50"
+                    />
+                    <button
+                      type="submit"
+                      disabled={aiRunning || !aiPrompt.trim()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9C3D24] text-white font-bold hover:bg-[#7D2E19] disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Ask
+                    </button>
+                  </form>
+
+                  {/* Reports / Messages Feed */}
+                  <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                    {aiAgentData.reports.length === 0 ? (
+                      <div className="py-10 text-center text-zinc-500 border border-dashed border-zinc-200 rounded-xl">
+                        No AI reports yet. Click <strong>Run AI Audit</strong> or ask a question above.
+                      </div>
+                    ) : (
+                      aiAgentData.reports.map((rep) => (
+                        <div
+                          key={rep.id}
+                          className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  rep.status === 'CRITICAL'
+                                    ? 'bg-red-100 text-red-800'
+                                    : rep.status === 'WARNING'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {rep.status} · {rep.healthScore}/100
+                              </span>
+                              <span className="text-[10px] font-semibold text-zinc-500 uppercase">
+                                {rep.aiSource === 'gemini' ? 'Gemini AI' : 'Diagnostic Engine'}
+                              </span>
+                              {rep.emailSent && (
+                                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
+                                  Emailed → {rep.emailTo}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-zinc-400">
+                              {new Date(rep.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+
+                          {rep.prompt && (
+                            <div className="text-[11px] font-semibold text-[#9C3D24]">
+                              Q: {rep.prompt}
+                            </div>
+                          )}
+
+                          <p className="text-zinc-800 leading-relaxed">{rep.summary}</p>
+
+                          <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+                            <div className="bg-white rounded-lg border border-red-100 p-2.5 space-y-1">
+                              <div className="font-bold text-red-700 text-[11px]">Problems &amp; Errors</div>
+                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
+                                {(rep.problems || []).map((p: string, i: number) => (
+                                  <li key={i}>{p}</li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div className="bg-white rounded-lg border border-emerald-100 p-2.5 space-y-1">
+                              <div className="font-bold text-emerald-700 text-[11px]">Improvements</div>
+                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
+                                {(rep.improvements || []).map((imp: string, i: number) => (
+                                  <li key={i}>{imp}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+
+                          {rep.aiNote && (
+                            <div className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                              Provider note: {rep.aiNote}
+                            </div>
+                          )}
+                          {rep.emailError && (
+                            <div className="text-[10px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                              Email error: {rep.emailError}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

@@ -89,6 +89,7 @@ export async function POST(req: NextRequest) {
       makerName: body.makerName || 'Artisan',
       bio: body.bio ?? (idx >= 0 ? list[idx].bio : ''),
       photoUrl: body.photoUrl ?? (idx >= 0 ? list[idx].photoUrl : ''),
+      coverUrl: body.coverUrl ?? (idx >= 0 ? list[idx].coverUrl : ''),
       village: body.village || (idx >= 0 ? list[idx].village : 'Odisha'),
       district: body.district || (idx >= 0 ? list[idx].district : 'Khordha'),
       state: body.state || (idx >= 0 ? list[idx].state : 'Odisha'),

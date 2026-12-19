@@ -1,12 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { redisGet, redisSet } from '@/lib/redis';
-import { DEFAULT_SITE_SETTINGS, SiteSettingsConfig } from '@/lib/site-settings';
+import { requireAdmin, stripDangerousKeys } from '@/lib/security';
+import {
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_TRUST_ITEMS,
+  SiteSettingsConfig,
+} from '@/lib/site-settings';
 
 export const dynamic = 'force-dynamic';
 
 const KEY = 'kalasetu:site_settings';
 const TTL_30_DAYS = 60 * 60 * 24 * 30;
+const MEM_CACHE_TTL_MS = 1000 * 60 * 5; // 5-minute fast in-memory cache to eliminate >1000ms halts
+
+let memSettingsCache: { data: StoredSiteSettings; expiresAt: number } | null = null;
 
 interface StoredSiteSettings extends SiteSettingsConfig {
   updatedAt?: number;
@@ -35,16 +44,28 @@ function rowToSettings(row: any): StoredSiteSettings {
         : DEFAULT_SITE_SETTINGS.featuredCategories,
     promoTitle: row.promo_title || DEFAULT_SITE_SETTINGS.promoTitle,
     promoSubtitle: row.promo_subtitle || DEFAULT_SITE_SETTINGS.promoSubtitle,
+    trustItems: DEFAULT_TRUST_ITEMS,
+    ads: [],
     updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : 0,
   };
 }
 
-async function readSiteSettings(): Promise<StoredSiteSettings> {
+async function readSiteSettings(forceFresh = false): Promise<StoredSiteSettings> {
+  // 1. Ultra-fast in-memory cache (<1ms)
+  if (!forceFresh && memSettingsCache && Date.now() < memSettingsCache.expiresAt) {
+    return memSettingsCache.data;
+  }
+
+  // 2. Fast Redis cache (<20ms) — avoids hitting Supabase on every page load
   let redisData: StoredSiteSettings | null = null;
   try {
     const raw = await redisGet(KEY);
     if (raw) {
       redisData = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(raw) };
+      if (!forceFresh && redisData) {
+        memSettingsCache = { data: redisData, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
+        return redisData;
+      }
     }
   } catch {
     // ignore
@@ -54,27 +75,55 @@ async function readSiteSettings(): Promise<StoredSiteSettings> {
   const supabase = getSupabase();
   if (supabase) {
     try {
-      const { data } = await supabase
-        .from('site_settings')
-        .select('*')
-        .eq('id', 'default')
-        .maybeSingle();
+      const [{ data }, { data: extras }] = await Promise.all([
+        supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle(),
+        supabase.from('site_settings').select('hero_slides,featured_categories,promo_title,promo_subtitle').eq('id', 'ads_and_trust').maybeSingle(),
+      ]);
       if (data) {
         dbData = rowToSettings(data);
+        if (extras) {
+          if (Array.isArray(extras.hero_slides)) dbData.ads = extras.hero_slides;
+          if (Array.isArray(extras.featured_categories) && extras.featured_categories.length > 0) {
+            dbData.trustItems = extras.featured_categories;
+          }
+          if (extras.promo_title !== undefined && extras.promo_title !== null && extras.promo_title !== '') {
+            const parsedOpacity = Number(extras.promo_title);
+            if (!Number.isNaN(parsedOpacity)) dbData.heroOverlayOpacity = parsedOpacity;
+          }
+          if (extras.promo_subtitle && typeof extras.promo_subtitle === 'string') {
+            try {
+              const parsedFooter = JSON.parse(extras.promo_subtitle);
+              if (parsedFooter && typeof parsedFooter === 'object') {
+                dbData.footer = { ...DEFAULT_FOOTER_CONFIG, ...parsedFooter };
+              }
+            } catch {
+              // ignore non-json
+            }
+          }
+        }
       }
     } catch {
       // ignore
     }
   }
 
-  if (redisData && dbData) {
-    return (redisData.updatedAt || 0) >= (dbData.updatedAt || 0) ? redisData : dbData;
+  const resolved =
+    redisData && dbData
+      ? (redisData.updatedAt || 0) >= (dbData.updatedAt || 0)
+        ? redisData
+        : dbData
+      : dbData || redisData || DEFAULT_SITE_SETTINGS;
+
+  memSettingsCache = { data: resolved, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
+  if (dbData) {
+    redisSet(KEY, JSON.stringify(resolved), TTL_30_DAYS).catch(() => undefined);
   }
-  return dbData || redisData || DEFAULT_SITE_SETTINGS;
+  return resolved;
 }
 
 async function writeSiteSettings(next: StoredSiteSettings): Promise<string | null> {
   const payload = JSON.stringify(next);
+  memSettingsCache = { data: next, expiresAt: Date.now() + MEM_CACHE_TTL_MS };
   await redisSet(KEY, payload, TTL_30_DAYS).catch(() => undefined);
 
   const supabase = getSupabase();
@@ -94,6 +143,21 @@ async function writeSiteSettings(next: StoredSiteSettings): Promise<string | nul
     if (error) {
       return error.message;
     }
+    await supabase
+      .from('site_settings')
+      .upsert(
+        {
+          id: 'ads_and_trust',
+          announcement_text: 'ads_and_trust',
+          promo_title: String(next.heroOverlayOpacity ?? 88),
+          promo_subtitle: JSON.stringify(next.footer || DEFAULT_FOOTER_CONFIG),
+          hero_slides: next.ads || [],
+          featured_categories: next.trustItems || DEFAULT_TRUST_ITEMS,
+          updated_at: new Date(next.updatedAt || Date.now()).toISOString(),
+        },
+        { onConflict: 'id' },
+      )
+      .then(() => undefined);
   }
   return null;
 }
@@ -124,9 +188,21 @@ function findDefaultSubs(slug: string, label: string) {
 
 function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
   return {
-    announcementText: s.announcementText,
+    announcementText: s.announcementText ?? '',
     promoTitle: s.promoTitle,
     promoSubtitle: s.promoSubtitle,
+    heroOverlayOpacity:
+      typeof s.heroOverlayOpacity === 'number' ? s.heroOverlayOpacity : 88,
+    trustItems:
+      Array.isArray(s.trustItems) && s.trustItems.length > 0
+        ? s.trustItems
+        : DEFAULT_TRUST_ITEMS,
+    ads: Array.isArray(s.ads) ? s.ads : [],
+    footer: {
+      ...DEFAULT_FOOTER_CONFIG,
+      ...(s.footer || {}),
+      backgroundImage: sanitizeImageUrl(s.footer?.backgroundImage),
+    },
     heroSlides: (s.heroSlides || []).map((sl) => ({ ...sl, image: sanitizeImageUrl(sl.image) })),
     featuredCategories: (s.featuredCategories || []).map((c) => ({
       ...c,
@@ -139,15 +215,23 @@ function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
   };
 }
 
-export async function GET() {
-  const settings = normalizeSettings(await readSiteSettings());
-  return NextResponse.json(settings);
+export async function GET(req: NextRequest) {
+  const forceFresh = req.nextUrl.searchParams.get('fresh') === '1';
+  const settings = normalizeSettings(await readSiteSettings(forceFresh));
+  return NextResponse.json(settings, {
+    headers: {
+      'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300',
+    },
+  });
 }
 
 export async function POST(req: NextRequest) {
+  const auth = requireAdmin(req, 'site-editor');
+  if (!auth.ok) return auth.response;
+
   try {
-    const body = await req.json();
-    const current = await readSiteSettings();
+    const body = stripDangerousKeys(await req.json());
+    const current = await readSiteSettings(true);
     const next: StoredSiteSettings = {
       announcementText: body.announcementText ?? current.announcementText,
       heroSlides:
@@ -160,6 +244,15 @@ export async function POST(req: NextRequest) {
           : current.featuredCategories,
       promoTitle: body.promoTitle ?? current.promoTitle,
       promoSubtitle: body.promoSubtitle ?? current.promoSubtitle,
+      heroOverlayOpacity:
+        typeof body.heroOverlayOpacity === 'number'
+          ? body.heroOverlayOpacity
+          : current.heroOverlayOpacity,
+      trustItems: Array.isArray(body.trustItems) ? body.trustItems : current.trustItems,
+      ads: Array.isArray(body.ads) ? body.ads : current.ads,
+      footer: body.footer
+        ? { ...DEFAULT_FOOTER_CONFIG, ...(current.footer || {}), ...body.footer }
+        : current.footer || DEFAULT_FOOTER_CONFIG,
       updatedAt: Date.now(),
     };
     const dbWarning = await writeSiteSettings(next);

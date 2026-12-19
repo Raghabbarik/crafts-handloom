@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardList,
   ExternalLink,
+  Image as ImageIcon,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -19,9 +20,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
-import { SkeletonImage } from '@/components/SkeletonImage';
+import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import {
   DistrictSelect,
   PincodeAutoInput,
@@ -34,7 +35,7 @@ import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents
 import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
 
 type OrderTab = 'New' | 'To pack' | 'Shipped' | 'Delivered' | 'Returns';
-type SellerSection = 'dashboard' | 'orders' | 'products' | 'earnings' | 'bank' | 'messages' | 'profile';
+type SellerSection = 'dashboard' | 'orders' | 'products' | 'gallery' | 'earnings' | 'bank' | 'messages' | 'profile';
 
 const INDIAN_BANKS = [
   'State Bank of India (SBI)',
@@ -72,11 +73,23 @@ export default function SellerHubPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddProduct, setShowAddProduct] = useState(false);
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [labelPreview, setLabelPreview] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
   const [msg, setMsg] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [savedProfileFlash, setSavedProfileFlash] = useState(false);
+  // Tab-close Seller OTP verification gate (sessionStorage clears automatically on tab close)
+  const [sellerOtpVerified, setSellerOtpVerified] = useState(false);
+  const [sellerOtpChecked, setSellerOtpChecked] = useState(false);
+  const [sellerOtpSent, setSellerOtpSent] = useState(false);
+  const [sellerOtpCode, setSellerOtpCode] = useState('');
+  const [sellerOtpCountdown, setSellerOtpCountdown] = useState(0);
+  const [sellerOtpLoading, setSellerOtpLoading] = useState(false);
+  const [sellerOtpError, setSellerOtpError] = useState('');
+  const [sellerOtpMsg, setSellerOtpMsg] = useState('');
 
   // Registration form
   const [reg, setReg] = useState({
@@ -113,8 +126,41 @@ export default function SellerHubPage() {
     bankIfsc: '',
     upiId: '',
     passbookUrl: '',
+    photoUrl: '',
+    coverUrl: '',
     bio: '',
   });
+  const [sellerGallery, setSellerGallery] = useState<any[]>([]);
+  const [sellerGalleryLoading, setSellerGalleryLoading] = useState(false);
+  const [sellerGalleryUrlInput, setSellerGalleryUrlInput] = useState('');
+  const [sellerGalleryTitleInput, setSellerGalleryTitleInput] = useState('');
+  const sellerOwnerId = seller?.userId || seller?.id || user?.id || '';
+
+  useEffect(() => {
+    if (viewSection !== 'gallery' || !sellerOwnerId) return;
+    setSellerGalleryLoading(true);
+    fetch(`/api/gallery?scope=seller&ownerId=${encodeURIComponent(sellerOwnerId)}`, {
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setSellerGallery(Array.isArray(d?.items) ? d.items : []))
+      .catch(() => setSellerGallery([]))
+      .finally(() => setSellerGalleryLoading(false));
+  }, [viewSection, sellerOwnerId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targetEmail = (seller?.email || user?.email || '').toLowerCase();
+    const verifiedEmail = (sessionStorage.getItem('kalasetu_seller_otp_verified') || '').toLowerCase();
+    setSellerOtpVerified(Boolean(targetEmail && verifiedEmail && verifiedEmail === targetEmail));
+    setSellerOtpChecked(true);
+  }, [seller?.email, user?.email]);
+
+  useEffect(() => {
+    if (sellerOtpCountdown <= 0) return;
+    const t = setInterval(() => setSellerOtpCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [sellerOtpCountdown]);
   const [bankSelect, setBankSelect] = useState<string>(INDIAN_BANKS[0]);
   const [regBankSelect, setRegBankSelect] = useState<string>(INDIAN_BANKS[0]);
 
@@ -141,9 +187,10 @@ export default function SellerHubPage() {
   });
 
   const loadData = async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (!silent && !hasLoadedRef.current) setLoading(true);
     try {
       const meSeller = await apiFetch('/sellers/me');
+      hasLoadedRef.current = true;
       setSeller(meSeller);
       if (!silent) {
         setProfileForm({
@@ -162,6 +209,8 @@ export default function SellerHubPage() {
           bankIfsc: meSeller.bankIfsc || '',
           upiId: meSeller.upiId || '',
           passbookUrl: meSeller.passbookUrl || '',
+          photoUrl: meSeller.photoUrl || '',
+          coverUrl: meSeller.coverUrl || '',
           bio: meSeller.bio || '',
         });
         if (meSeller.bankAccountName) {
@@ -204,7 +253,7 @@ export default function SellerHubPage() {
       setLoading(false);
       return;
     }
-    loadData(false);
+    loadData(hasLoadedRef.current);
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') loadData(true);
     }, 6000);
@@ -216,7 +265,7 @@ export default function SellerHubPage() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
-  }, [user]);
+  }, [user?.id, user?.email]);
 
   const registerSeller = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,10 +289,34 @@ export default function SellerHubPage() {
         method: 'PATCH',
         body: JSON.stringify(profileForm),
       });
-      await loadData();
+      if (typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('kalasetu_verified_seller');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            localStorage.setItem(
+              'kalasetu_verified_seller',
+              JSON.stringify({
+                ...parsed,
+                photoUrl: profileForm.photoUrl,
+                coverUrl: profileForm.coverUrl,
+                shopName: profileForm.shopName || parsed.shopName,
+                makerName: profileForm.makerName || parsed.makerName,
+              }),
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+      await loadData(true);
+      await refreshMe();
       setSavedProfileFlash(true);
-      setMsg('Seller profile & shop details saved!');
-      setTimeout(() => setSavedProfileFlash(false), 1400);
+      setMsg('Seller profile, photos & shop details saved!');
+      setTimeout(() => {
+        setSavedProfileFlash(false);
+        setViewSection('dashboard');
+      }, 900);
     } catch (err: any) {
       setMsg(err.message);
     } finally {
@@ -254,6 +327,8 @@ export default function SellerHubPage() {
   const addProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg('');
+    setModalError('');
+    setAddingProduct(true);
     try {
       await apiFetch('/seller/products', {
         method: 'POST',
@@ -268,9 +343,29 @@ export default function SellerHubPage() {
       });
       setMsg('Product and Making Story submitted for Admin approval.');
       setShowAddProduct(false);
-      loadData();
+      setProd({
+        name: '',
+        category: categoriesList[0]?.slug || 'handloom-sarees',
+        subcategory: '',
+        district: 'Bargarh',
+        priceInr: 1500,
+        stock: 5,
+        description: '',
+        imageUrl: '',
+        makerName: '',
+        village: '',
+        daysTaken: 7,
+        material: '',
+        meaning: '',
+        processSummary: '',
+        makerConsent: true,
+      });
+      await loadData(true);
     } catch (err: any) {
+      setModalError(err.message || 'Failed to add product.');
       setMsg(err.message);
+    } finally {
+      setAddingProduct(false);
     }
   };
 
@@ -283,7 +378,10 @@ export default function SellerHubPage() {
     loadData();
   };
 
-  const orderAction = async (sellerOrderId: string, action: 'ACCEPT' | 'PACK' | 'CANCEL') => {
+  const orderAction = async (
+    sellerOrderId: string,
+    action: 'ACCEPT' | 'PACK' | 'DISPATCH' | 'REJECT' | 'CANCEL',
+  ) => {
     await apiFetch(`/seller/orders/${sellerOrderId}`, {
       method: 'PATCH',
       body: JSON.stringify({ action }),
@@ -483,6 +581,7 @@ export default function SellerHubPage() {
               <div className="sm:col-span-3">
                 <ImageUploader
                   folder="seller"
+                  ownerId={sellerOwnerId}
                   label="Upload Bank Passbook Image (or Paste URL)"
                   value={reg.passbookUrl}
                   onChange={(url) => setReg({ ...reg, passbookUrl: url })}
@@ -540,6 +639,150 @@ export default function SellerHubPage() {
     );
   }
 
+  // Tab-close OTP Verification Gate for Seller Dashboard
+  // Closing the tab clears sessionStorage, so reopening /seller in a new tab requires fresh OTP verification.
+  if (sellerOtpChecked && !sellerOtpVerified && seller.status === 'VERIFIED') {
+    const targetEmail = (seller.email || user?.email || '').trim().toLowerCase();
+    const handleSendSellerGateOtp = async () => {
+      setSellerOtpError('');
+      setSellerOtpMsg('');
+      setSellerOtpLoading(true);
+      try {
+        const res = await fetch('/api/seller-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send', email: targetEmail }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not send OTP email.');
+        setSellerOtpSent(true);
+        setSellerOtpCountdown(data.expiresInSeconds || 180);
+        setSellerOtpMsg(`6-digit OTP sent to ${targetEmail} (valid for 3 minutes).`);
+      } catch (err: any) {
+        setSellerOtpError(err?.message || 'Failed to send OTP.');
+      } finally {
+        setSellerOtpLoading(false);
+      }
+    };
+
+    const handleVerifySellerGateOtp = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setSellerOtpError('');
+      setSellerOtpLoading(true);
+      try {
+        const res = await fetch('/api/seller-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'verify', email: targetEmail, otp: sellerOtpCode }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Invalid or expired OTP.');
+        sessionStorage.setItem('kalasetu_seller_otp_verified', targetEmail);
+        setSellerOtpVerified(true);
+      } catch (err: any) {
+        setSellerOtpError(err?.message || 'OTP verification failed.');
+      } finally {
+        setSellerOtpLoading(false);
+      }
+    };
+
+    return (
+      <div className="min-h-screen bg-[#121214] text-white flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#9C3D24]/30 border border-[#9C3D24] flex items-center justify-center">
+              <Store className="w-5 h-5 text-amber-400" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold">Seller OTP Verification</h1>
+              <p className="text-[11px] text-zinc-400">
+                Required every time you open a new tab for {seller.shopName}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-xs bg-[#121214] border border-[#2E2E34] rounded-xl p-3">
+            <div className="text-zinc-400">Verified Seller Email</div>
+            <div className="font-bold text-amber-300 mt-0.5">{targetEmail}</div>
+          </div>
+
+          {!sellerOtpSent ? (
+            <button
+              type="button"
+              disabled={sellerOtpLoading || !targetEmail}
+              onClick={handleSendSellerGateOtp}
+              className="w-full py-3 rounded-xl bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-sm font-bold disabled:opacity-60"
+            >
+              {sellerOtpLoading ? 'Sending OTP...' : 'Send 6-Digit Email OTP'}
+            </button>
+          ) : (
+            <form onSubmit={handleVerifySellerGateOtp} className="space-y-3">
+              <div>
+                <label className="text-xs text-zinc-400">Enter 6-Digit OTP</label>
+                <input
+                  value={sellerOtpCode}
+                  onChange={(e) => setSellerOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  maxLength={6}
+                  className="mt-1 w-full px-4 py-3 rounded-xl bg-[#121214] border border-[#2E2E34] text-center tracking-[0.5em] text-lg font-bold text-white"
+                  required
+                />
+              </div>
+              {sellerOtpCountdown > 0 && (
+                <div className="text-[11px] text-amber-300 text-center">
+                  OTP expires in {Math.floor(sellerOtpCountdown / 60)}:
+                  {String(sellerOtpCountdown % 60).padStart(2, '0')}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={sellerOtpLoading || sellerOtpCode.length !== 6}
+                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-bold disabled:opacity-60"
+              >
+                {sellerOtpLoading ? 'Verifying...' : 'Verify OTP & Open Dashboard'}
+              </button>
+              <button
+                type="button"
+                disabled={sellerOtpLoading}
+                onClick={handleSendSellerGateOtp}
+                className="w-full text-xs text-zinc-400 hover:text-white underline"
+              >
+                Resend OTP
+              </button>
+            </form>
+          )}
+
+          {sellerOtpMsg && (
+            <div className="text-xs text-emerald-300 bg-emerald-950/60 border border-emerald-800/60 p-2.5 rounded-xl">
+              {sellerOtpMsg}
+            </div>
+          )}
+          {sellerOtpError && (
+            <div className="text-xs text-red-300 bg-red-950/60 border border-red-800/60 p-2.5 rounded-xl">
+              {sellerOtpError}
+            </div>
+          )}
+
+          <div className="flex justify-between pt-2 border-t border-zinc-800 text-xs">
+            <Link href="/" className="text-zinc-400 hover:text-white">
+              ← Back to Store
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.removeItem('kalasetu_seller_otp_verified');
+                logout();
+              }}
+              className="text-amber-400 hover:underline"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const filteredOrders = orders.filter((o) => {
     if (orderTab === 'New') return o.status === 'PLACED_AND_PAID';
     if (orderTab === 'To pack') return o.status === 'ACCEPTED' || o.status === 'PACKED';
@@ -553,6 +796,7 @@ export default function SellerHubPage() {
     { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { key: 'orders', label: `Orders (${orders.filter((o) => o.status === 'PLACED_AND_PAID').length})`, icon: Package },
     { key: 'products', label: 'Products & Stories', icon: PlusCircle },
+    { key: 'gallery', label: 'My Gallery', icon: ImageIcon },
     { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet },
     { key: 'bank', label: 'Bank Details', icon: Landmark },
     { key: 'messages', label: `Admin Messages (${adminMessages.length})`, icon: MessageSquare },
@@ -565,6 +809,7 @@ export default function SellerHubPage() {
     dashboard: `${seller.shopName} · Your shop performance, new orders, and earnings`,
     orders: 'Confirm forwarded orders, mark packed, and print shipping labels',
     products: 'Upload new crafts with Making Stories and manage stock levels',
+    gallery: 'Your private image gallery — only your uploaded photos (separate from Admin)',
     earnings: 'Track gross sales, 15% commission, 0.5% TCS, and bank payouts',
     bank: 'Add or update your bank account & UPI details for payout settlements',
     messages: 'Direct verification updates and instructions from KalaSetu Admin',
@@ -669,7 +914,10 @@ export default function SellerHubPage() {
             {sidebarOpen && <span>Storefront</span>}
           </Link>
           <button
-            onClick={logout}
+            onClick={() => {
+              sessionStorage.removeItem('kalasetu_seller_otp_verified');
+              logout();
+            }}
             title="Sign Out"
             className={`w-full flex items-center ${
               sidebarOpen ? 'gap-2 px-3' : 'justify-center px-2'
@@ -913,13 +1161,13 @@ export default function SellerHubPage() {
                               onClick={() => orderAction(so.id, 'ACCEPT')}
                               className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold"
                             >
-                              Confirm Order
+                              Accept Order
                             </button>
                             <button
-                              onClick={() => orderAction(so.id, 'CANCEL')}
-                              className="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 text-xs"
+                              onClick={() => orderAction(so.id, 'REJECT')}
+                              className="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 text-xs font-semibold"
                             >
-                              Cannot Supply
+                              Reject Order
                             </button>
                           </>
                         )}
@@ -929,6 +1177,14 @@ export default function SellerHubPage() {
                             className="px-3.5 py-2 rounded-xl bg-[#1E3557] text-white text-xs font-semibold"
                           >
                             Mark Packed
+                          </button>
+                        )}
+                        {so.status === 'PACKED' && (
+                          <button
+                            onClick={() => orderAction(so.id, 'DISPATCH')}
+                            className="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold"
+                          >
+                            Dispatch / Out from Seller
                           </button>
                         )}
                         <button
@@ -1042,6 +1298,11 @@ export default function SellerHubPage() {
                         Close
                       </button>
                     </div>
+                    {modalError && (
+                      <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                        {modalError}
+                      </div>
+                    )}
                     <div>
                       <label className="text-[11px] font-semibold text-zinc-600">Product Name *</label>
                       <input
@@ -1114,7 +1375,8 @@ export default function SellerHubPage() {
                     </div>
                     <ImageUploader
                       folder="seller"
-                      label="Product Photo (Upload or paste URL)"
+                      ownerId={sellerOwnerId}
+                      label="Product Photo (Upload, My Gallery, or Paste URL)"
                       value={prod.imageUrl}
                       onChange={(url) => setProd({ ...prod, imageUrl: url })}
                     />
@@ -1208,9 +1470,10 @@ export default function SellerHubPage() {
                     <div className="flex gap-2 pt-1">
                       <button
                         type="submit"
-                        className="flex-1 py-3 rounded-xl bg-[#9C3D24] text-white font-semibold hover:bg-[#7D2E19]"
+                        disabled={addingProduct}
+                        className="flex-1 py-3 rounded-xl bg-[#9C3D24] text-white font-semibold hover:bg-[#7D2E19] disabled:opacity-60"
                       >
-                        Save &amp; Submit for Approval
+                        {addingProduct ? 'Saving...' : 'Save & Submit for Approval'}
                       </button>
                       <button
                         type="button"
@@ -1294,6 +1557,164 @@ export default function SellerHubPage() {
             </div>
           )}
 
+          {/* PRIVATE SELLER GALLERY SECTION (Isolated from Admin Gallery) */}
+          {viewSection === 'gallery' && (
+            <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-zinc-900">My Private Seller Gallery</h3>
+                  <p className="text-[11px] text-zinc-500">
+                    Upload your own product, workshop, and cover photos here. Admin images are strictly separated and cannot be used here.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!sellerOwnerId) return;
+                      setSellerGalleryLoading(true);
+                      try {
+                        const r = await fetch(`/api/gallery?scope=seller&ownerId=${encodeURIComponent(sellerOwnerId)}`, { cache: 'no-store' });
+                        const d = await r.json();
+                        setSellerGallery(Array.isArray(d?.items) ? d.items : []);
+                      } catch {
+                        setSellerGallery([]);
+                      } finally {
+                        setSellerGalleryLoading(false);
+                      }
+                    }}
+                    className="px-3 py-2 rounded-xl border border-zinc-300 font-semibold hover:bg-zinc-50"
+                  >
+                    Refresh
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9C3D24] text-white font-semibold cursor-pointer hover:bg-[#7D2E19]">
+                    <span>+ Upload My Image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file || !sellerOwnerId) return;
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        fd.append('folder', 'seller');
+                        fd.append('scope', 'seller');
+                        fd.append('ownerId', sellerOwnerId);
+                        const res = await fetch('/api/gallery', { method: 'POST', body: fd });
+                        const data = await res.json();
+                        if (res.ok && data?.ok) {
+                          setMsg('Uploaded to your private Seller Gallery!');
+                          setSellerGallery((prev) => [data.item, ...prev.filter((i) => i.url !== data.item.url)]);
+                        } else {
+                          setMsg(data?.error || 'Upload failed');
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 items-center bg-zinc-50 border border-zinc-200 rounded-xl p-3">
+                <input
+                  value={sellerGalleryTitleInput}
+                  onChange={(e) => setSellerGalleryTitleInput(e.target.value)}
+                  placeholder="Photo label (optional)"
+                  className="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs sm:w-48"
+                />
+                <input
+                  value={sellerGalleryUrlInput}
+                  onChange={(e) => setSellerGalleryUrlInput(e.target.value)}
+                  placeholder="Or paste your image URL (https://...)"
+                  className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!sellerGalleryUrlInput.trim() || !sellerOwnerId) return;
+                    const res = await fetch('/api/gallery', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        url: sellerGalleryUrlInput.trim(),
+                        name: sellerGalleryTitleInput.trim() || 'Shop Photo',
+                        scope: 'seller',
+                        folder: 'seller',
+                        ownerId: sellerOwnerId,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data?.ok) {
+                      setSellerGallery((prev) => [data.item, ...prev.filter((i) => i.url !== data.item.url)]);
+                      setSellerGalleryUrlInput('');
+                      setSellerGalleryTitleInput('');
+                      setMsg('Image URL saved to your private Seller Gallery!');
+                    } else {
+                      setMsg(data?.error || 'Could not save URL');
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-zinc-900 text-white font-semibold"
+                >
+                  Add URL
+                </button>
+              </div>
+
+              {sellerGalleryLoading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="h-28 rounded-xl bg-zinc-100 animate-pulse" />
+                  ))}
+                </div>
+              ) : sellerGallery.length === 0 ? (
+                <div className="py-10 text-center text-xs text-zinc-500 border border-dashed border-zinc-300 rounded-xl">
+                  No images in your private gallery yet. Click <strong>+ Upload My Image</strong> or paste a URL above.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+                  {sellerGallery.map((item) => (
+                    <div
+                      key={item.path || item.url}
+                      className="rounded-xl border border-zinc-200 bg-zinc-50 p-2 flex flex-col gap-1.5"
+                    >
+                      <div className="h-24 rounded-lg overflow-hidden bg-white border border-zinc-200">
+                        <SkeletonImage src={item.url} alt={item.name} />
+                      </div>
+                      <div className="truncate font-medium text-[11px] text-zinc-700" title={item.name}>
+                        {item.name}
+                      </div>
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(item.url);
+                            setMsg('Image URL copied!');
+                          }}
+                          className="flex-1 py-1 rounded-lg bg-zinc-900 text-white text-[10px] font-semibold"
+                        >
+                          Copy URL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(
+                              `/api/gallery?scope=seller&ownerId=${encodeURIComponent(sellerOwnerId)}&path=${encodeURIComponent(item.path || '')}&url=${encodeURIComponent(item.url)}`,
+                              { method: 'DELETE' },
+                            );
+                            setSellerGallery((prev) => prev.filter((x) => x.url !== item.url));
+                          }}
+                          className="px-2 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[10px]"
+                        >
+                          Del
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 6. SEPARATE SELLER PROFILE SECTION */}
           {viewSection === 'profile' && (
             <form onSubmit={saveSellerProfile} className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-4 text-xs max-w-3xl">
@@ -1305,6 +1726,45 @@ export default function SellerHubPage() {
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
                   {seller.status}
                 </span>
+              </div>
+
+              {/* Cover Thumbnail + Profile Photo Preview */}
+              <div className="rounded-2xl border border-zinc-200 overflow-hidden bg-zinc-50">
+                <div className="relative h-32 sm:h-40 bg-gradient-to-br from-[#241610] via-[#5C2515] to-[#9C3D24]">
+                  {isValidLiveImageUrl(profileForm.coverUrl) && (
+                    <SkeletonImage src={profileForm.coverUrl} alt="Shop Thumbnail" className="w-full h-full object-cover" />
+                  )}
+                </div>
+                <div className="px-4 pb-3 -mt-8 flex items-end gap-3 relative">
+                  <div className="w-16 h-16 rounded-full border-4 border-white bg-[#9C3D24] text-white shadow overflow-hidden flex items-center justify-center font-bold text-lg shrink-0">
+                    {isValidLiveImageUrl(profileForm.photoUrl) ? (
+                      <SkeletonImage src={profileForm.photoUrl} alt="Seller Photo" className="w-full h-full object-cover" />
+                    ) : (
+                      (profileForm.makerName || seller.makerName || 'A').slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <div className="pt-8">
+                    <div className="font-bold text-zinc-900">{profileForm.shopName || seller.shopName}</div>
+                    <div className="text-[11px] text-zinc-500">{profileForm.makerName || seller.makerName}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3 p-3 rounded-xl bg-zinc-50 border border-zinc-200">
+                <ImageUploader
+                  folder="seller"
+                  ownerId={sellerOwnerId}
+                  label="Seller Profile Photo (Upload, My Gallery, or URL)"
+                  value={profileForm.photoUrl}
+                  onChange={(url) => setProfileForm((prev) => ({ ...prev, photoUrl: url }))}
+                />
+                <ImageUploader
+                  folder="seller"
+                  ownerId={sellerOwnerId}
+                  label="Shop Cover / Thumbnail (Upload, My Gallery, or URL)"
+                  value={profileForm.coverUrl}
+                  onChange={(url) => setProfileForm((prev) => ({ ...prev, coverUrl: url }))}
+                />
               </div>
 
               <UseCurrentLocationButton
@@ -1540,7 +2000,8 @@ export default function SellerHubPage() {
                 <div className="sm:col-span-2">
                   <ImageUploader
                     folder="seller"
-                    label="Upload Bank Passbook Image (or Paste URL)"
+                    ownerId={sellerOwnerId}
+                    label="Upload Bank Passbook Image (Upload, My Gallery, or URL)"
                     value={profileForm.passbookUrl}
                     onChange={(url) => setProfileForm({ ...profileForm, passbookUrl: url })}
                   />
