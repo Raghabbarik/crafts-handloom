@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck } from 'lucide-react';
+import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
@@ -172,9 +172,26 @@ export default function BuyerOrdersPage() {
 
       {/* Order View More Details Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-[#DFD1BE] max-w-2xl w-full p-5 sm:p-6 space-y-4 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2E8D9] pb-3">
+        <div
+          onClick={() => setSelectedOrder(null)}
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative bg-white rounded-3xl border border-[#DFD1BE] max-w-2xl w-full p-4 sm:p-6 space-y-4 shadow-2xl my-auto max-h-[90vh] overflow-y-auto"
+          >
+            {/* Top-Right Cross (X) Close Icon */}
+            <button
+              type="button"
+              onClick={() => setSelectedOrder(null)}
+              aria-label="Close order details"
+              title="Close"
+              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-[#FAF5EC] hover:bg-red-50 border border-[#DFD1BE] hover:border-red-300 text-[#241610] hover:text-red-600 flex items-center justify-center transition z-10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#F2E8D9] pb-3 pr-10">
               <div>
                 <span className="font-bold text-lg">Order {selectedOrder.orderNumber}</span>
                 <div className="text-xs text-[#6B5B50]">
@@ -190,13 +207,6 @@ export default function BuyerOrdersPage() {
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#241610] text-white text-xs font-semibold hover:bg-[#9C3D24]"
                 >
                   <FileText className="w-3.5 h-3.5" /> Invoice (Logo)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOrder(null)}
-                  className="px-3 py-1.5 rounded-xl border border-[#DFD1BE] text-xs font-semibold"
-                >
-                  Close
                 </button>
               </div>
             </div>

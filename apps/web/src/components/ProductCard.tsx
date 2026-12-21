@@ -1,13 +1,15 @@
 'use client';
 
-import { Heart, ShoppingBag, Star } from 'lucide-react';
+import { Heart, ShoppingBag, Star, Zap } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 
 export function ProductCard({ product, compact = false }: { product: any; compact?: boolean }) {
   const { addToCart, t, isLiked, toggleWishlist } = useApp();
+  const router = useRouter();
   const [added, setAdded] = useState(false);
   const liked = isLiked(product.id);
 
@@ -66,26 +68,47 @@ export function ProductCard({ product, compact = false }: { product: any; compac
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            addToCart({
-              productId: product.id,
-              name: product.name,
-              priceInr: product.priceInr,
-              image,
-              sellerId: seller?.id || product.sellerId,
-              shopName: seller?.shopName || 'KalaSetu Artisan',
-              district: product.district,
-            });
-            setAdded(true);
-            setTimeout(() => setAdded(false), 1500);
-          }}
-          className="w-full py-2 rounded-lg border border-[#D9CBB6] bg-[#FDFBF2] hover:bg-[#9C3D24] hover:text-white hover:border-[#9C3D24] text-xs font-semibold uppercase tracking-wide flex items-center justify-center gap-1.5 transition"
-        >
-          <ShoppingBag className="w-3.5 h-3.5" />
-          {added ? t('added') : t('addToCart')}
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              addToCart({
+                productId: product.id,
+                name: product.name,
+                priceInr: product.priceInr,
+                image,
+                sellerId: seller?.id || product.sellerId,
+                shopName: seller?.shopName || 'KalaSetu Artisan',
+                district: product.district,
+              });
+              setAdded(true);
+              setTimeout(() => setAdded(false), 1500);
+            }}
+            className="w-full py-2 px-1.5 rounded-lg border border-[#D9CBB6] bg-[#FDFBF2] hover:bg-[#F5EDE1] text-[#2C1E16] text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide flex items-center justify-center gap-1 transition whitespace-nowrap"
+          >
+            <ShoppingBag className="w-3 h-3 shrink-0" />
+            <span>{added ? t('added') : 'Add'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              addToCart({
+                productId: product.id,
+                name: product.name,
+                priceInr: product.priceInr,
+                image,
+                sellerId: seller?.id || product.sellerId,
+                shopName: seller?.shopName || 'KalaSetu Artisan',
+                district: product.district,
+              });
+              router.push('/cart');
+            }}
+            className="w-full py-2 px-1.5 rounded-lg bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide flex items-center justify-center gap-1 transition whitespace-nowrap"
+          >
+            <Zap className="w-3 h-3 shrink-0" />
+            <span>Buy Now</span>
+          </button>
+        </div>
       </div>
     </div>
   );
