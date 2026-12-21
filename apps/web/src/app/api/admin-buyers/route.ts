@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       id: b.id || `buyer-${email}`,
       name: b.name || email.split('@')[0],
       email,
-      mobile: '',
+      mobile: b.mobile || '',
       role: 'BUYER',
       city: '',
       district: '',

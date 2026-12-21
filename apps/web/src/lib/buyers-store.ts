@@ -15,6 +15,7 @@ export interface BuyerAuthRecord {
   id: string;
   email: string;
   name: string;
+  mobile?: string;
   passwordHash: string;
   updatedAt: string;
 }
@@ -89,7 +90,12 @@ export async function writeBuyers(
   return { redis: redisSaved, database: dbSaved };
 }
 
-export async function upsertBuyerPassword(email: string, password: string, name?: string) {
+export async function upsertBuyerPassword(
+  email: string,
+  password: string,
+  name?: string,
+  mobile?: string,
+) {
   const cleanEmail = email.trim().toLowerCase();
   const list = await readBuyers();
   const idx = list.findIndex((b) => b.email.toLowerCase() === cleanEmail);
@@ -98,6 +104,7 @@ export async function upsertBuyerPassword(email: string, password: string, name?
     id: idx >= 0 ? list[idx].id : `buyer-${Date.now()}`,
     email: cleanEmail,
     name: name || (idx >= 0 ? list[idx].name : cleanEmail.split('@')[0]),
+    mobile: mobile !== undefined ? mobile.trim() : idx >= 0 ? list[idx].mobile || '' : '',
     passwordHash,
     updatedAt: new Date().toISOString(),
   };
@@ -118,5 +125,6 @@ export async function verifyBuyerLogin(email: string, password: string) {
     id: found.id,
     email: found.email,
     name: found.name,
+    mobile: found.mobile || '',
   };
 }

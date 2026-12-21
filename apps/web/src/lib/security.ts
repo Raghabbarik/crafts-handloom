@@ -234,7 +234,7 @@ export function verifyBuyerSessionToken(token?: string | null): boolean {
  * Never exposes the plaintext OTP (stores only an HMAC-SHA256 hash).
  */
 export function signOtpChallenge(params: {
-  purpose: 'admin' | 'seller' | 'reset';
+  purpose: 'admin' | 'seller' | 'reset' | 'buyer_signup';
   email: string;
   otp: string;
   ttlSeconds: number;
@@ -262,7 +262,7 @@ export function signOtpChallenge(params: {
 
 export function verifyOtpChallenge(params: {
   token?: string | null;
-  purpose: 'admin' | 'seller' | 'reset';
+  purpose: 'admin' | 'seller' | 'reset' | 'buyer_signup';
   email: string;
   otp: string;
 }): 'valid' | 'expired' | 'invalid' | 'missing' {

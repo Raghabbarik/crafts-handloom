@@ -72,6 +72,11 @@ export default function LoginPage() {
   const [sellerOtp, setSellerOtp] = useState('');
   const [sellerOtpCountdown, setSellerOtpCountdown] = useState(0);
 
+  // Buyer email sign-up OTP state
+  const [buyerSignupOtpStep, setBuyerSignupOtpStep] = useState(false);
+  const [buyerSignupOtp, setBuyerSignupOtp] = useState('');
+  const [buyerSignupCountdown, setBuyerSignupCountdown] = useState(0);
+
   // Forgot password state (Buyer & Seller)
   const [forgotStep, setForgotStep] = useState<null | 'email' | 'otp' | 'reset'>(null);
   const [forgotEmail, setForgotEmail] = useState('');
@@ -104,6 +109,29 @@ export default function LoginPage() {
     const timer = setInterval(() => setSellerOtpCountdown((c) => Math.max(0, c - 1)), 1000);
     return () => clearInterval(timer);
   }, [sellerOtpCountdown]);
+
+  useEffect(() => {
+    if (buyerSignupCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setBuyerSignupCountdown((c) => {
+        if (c <= 1) {
+          if (email) {
+            fetch('/api/auth/buyer-signup-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'expire', email }),
+            }).catch(() => undefined);
+          }
+          setBuyerSignupOtp('');
+          setMessage('');
+          setError('OTP expired and deleted after 3 minutes. Click Resend OTP to get a new code.');
+          return 0;
+        }
+        return c - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [buyerSignupCountdown, email]);
 
   useEffect(() => {
     if (forgotCountdown <= 0) return;
@@ -213,6 +241,59 @@ export default function LoginPage() {
         catLabels.join(', ') + (subLabels.length > 0 ? ` (${subLabels.join(', ')})` : '');
 
       if (isSignUp) {
+        // BUYER EMAIL SIGN-UP WITH MANDATORY 6-DIGIT EMAIL OTP VERIFICATION
+        if (role === 'BUYER') {
+          if (!buyerSignupOtpStep) {
+            if (!name.trim() || name.trim().length < 2) {
+              throw new Error('Please enter your full name.');
+            }
+            if (phone.replace(/\D/g, '').length < 10) {
+              throw new Error('Please enter a valid 10-digit phone number.');
+            }
+            if (password.length < 6) {
+              throw new Error('Password must be at least 6 characters.');
+            }
+            const sendRes = await fetch('/api/auth/buyer-signup-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'send', name, phone, email, password }),
+            });
+            const sendJson = await sendRes.json();
+            if (!sendRes.ok) throw new Error(sendJson.error || 'Could not send verification OTP.');
+            setBuyerSignupOtp('');
+            setBuyerSignupOtpStep(true);
+            setBuyerSignupCountdown(sendJson.expiresInSeconds || 180);
+            setMessage(sendJson.message || `6-digit verification OTP sent to ${email}.`);
+            return;
+          }
+
+          const verifyRes = await fetch('/api/auth/buyer-signup-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'verify',
+              name,
+              phone,
+              email,
+              password,
+              otp: buyerSignupOtp,
+            }),
+          });
+          const verifyJson = await verifyRes.json();
+          if (!verifyRes.ok) throw new Error(verifyJson.error || 'OTP verification failed.');
+
+          if (verifyJson.buyer) {
+            localStorage.setItem('kalasetu_verified_buyer', JSON.stringify(verifyJson.buyer));
+          }
+          setBuyerSignupOtp('');
+          setBuyerSignupOtpStep(false);
+          setBuyerSignupCountdown(0);
+          setMessage('Account created and email verified successfully! Redirecting...');
+          await refreshMe();
+          router.push(getSafeNext('/profile'));
+          return;
+        }
+
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email,
           password,
@@ -240,13 +321,6 @@ export default function LoginPage() {
         if (signUpErr) throw signUpErr;
 
         if (data.user) {
-          if (role === 'BUYER') {
-            await fetch('/api/auth/buyer-login', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'register', email, password, name }),
-            }).catch(() => undefined);
-          }
           await supabase
             .from('profiles')
             .upsert({
@@ -519,6 +593,12 @@ export default function LoginPage() {
                 onClick={() => {
                   setRole('BUYER');
                   setSellerStep(1);
+                  setBuyerSignupOtpStep(false);
+                  setBuyerSignupOtp('');
+                  setBuyerSignupCountdown(0);
+                  setSellerOtpStep(false);
+                  setError('');
+                  setMessage('');
                 }}
                 className={`py-2 rounded-xl border flex items-center justify-center gap-1.5 ${
                   role === 'BUYER'
@@ -533,6 +613,12 @@ export default function LoginPage() {
                 onClick={() => {
                   setRole('SELLER');
                   setSellerStep(1);
+                  setBuyerSignupOtpStep(false);
+                  setBuyerSignupOtp('');
+                  setBuyerSignupCountdown(0);
+                  setSellerOtpStep(false);
+                  setError('');
+                  setMessage('');
                 }}
                 className={`py-2 rounded-xl border flex items-center justify-center gap-1.5 ${
                   role === 'SELLER'
@@ -766,17 +852,37 @@ export default function LoginPage() {
             ) : (
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
               {/* BUYER SIGN IN / SIGN UP OR SELLER SIGN IN OR SELLER STEP 1 */}
-              {(!isSellerWizard || sellerStep === 1) && !(role === 'SELLER' && !isSignUp && sellerOtpStep) && (
+              {(!isSellerWizard || sellerStep === 1) &&
+                !(role === 'SELLER' && !isSignUp && sellerOtpStep) &&
+                !(role === 'BUYER' && isSignUp && buyerSignupOtpStep) && (
                 <>
                   {isSignUp && (
                     <div>
-                      <label className="font-medium text-[#6F5E53]">Full name</label>
+                      <label className="font-medium text-[#6F5E53]">Full name *</label>
                       <div className="relative mt-1">
                         <User className="w-4 h-4 text-[#6F5E53] absolute left-3 top-2.5" />
                         <input
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="Enter your full name"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-[#E7DCCB] text-sm focus:outline-none focus:border-[#8F3518]"
+                          required
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {isSignUp && role === 'BUYER' && (
+                    <div>
+                      <label className="font-medium text-[#6F5E53]">Phone number *</label>
+                      <div className="relative mt-1">
+                        <Phone className="w-4 h-4 text-[#6F5E53] absolute left-3 top-2.5" />
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="10-digit mobile number"
                           className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-[#E7DCCB] text-sm focus:outline-none focus:border-[#8F3518]"
                           required
                         />
@@ -1072,7 +1178,79 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {isSignUp && (!isSellerWizard || sellerStep === 3) && (
+              {/* BUYER SIGN-UP EMAIL OTP VERIFICATION STEP */}
+              {isSignUp && role === 'BUYER' && buyerSignupOtpStep && (
+                <div className="space-y-3 bg-white rounded-2xl border border-[#E7DCCB] p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#2C1E16]">Verify Email OTP</span>
+                    <span
+                      className={`font-mono font-semibold ${
+                        buyerSignupCountdown > 0 ? 'text-[#8F3518]' : 'text-red-600'
+                      }`}
+                    >
+                      {buyerSignupCountdown > 0
+                        ? `${Math.floor(buyerSignupCountdown / 60)}:${String(buyerSignupCountdown % 60).padStart(2, '0')}`
+                        : 'Expired'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6F5E53]">
+                    Enter the 6-digit OTP sent to <strong>{email}</strong> to complete creating your buyer account.
+                  </p>
+                  <input
+                    value={buyerSignupOtp}
+                    onChange={(e) => setBuyerSignupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                    maxLength={6}
+                    inputMode="numeric"
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] text-center text-base font-bold tracking-[0.3em]"
+                    required
+                  />
+                  <div className="flex items-center justify-between text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBuyerSignupOtpStep(false);
+                        setBuyerSignupOtp('');
+                        setBuyerSignupCountdown(0);
+                        setMessage('');
+                        setError('');
+                      }}
+                      className="text-[#6F5E53] underline"
+                    >
+                      ← Edit Details
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={async () => {
+                        setError('');
+                        setLoading(true);
+                        try {
+                          const sendRes = await fetch('/api/auth/buyer-signup-otp', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'send', name, phone, email, password }),
+                          });
+                          const sendJson = await sendRes.json();
+                          if (!sendRes.ok) throw new Error(sendJson.error || 'Failed to resend OTP');
+                          setBuyerSignupOtp('');
+                          setBuyerSignupCountdown(sendJson.expiresInSeconds || 180);
+                          setMessage(sendJson.message || 'New OTP sent!');
+                        } catch (e: any) {
+                          setError(e.message);
+                        } finally {
+                          setLoading(false);
+                        }
+                      }}
+                      className="font-semibold text-[#8F3518] underline"
+                    >
+                      Resend OTP
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isSignUp && (!isSellerWizard || sellerStep === 3) && !(role === 'BUYER' && buyerSignupOtpStep) && (
                 <label className="flex items-center gap-2 text-[11px] text-[#6F5E53]">
                   <input
                     type="checkbox"
@@ -1211,18 +1389,22 @@ export default function LoginPage() {
               ) : (
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="w-full py-3 rounded-xl bg-[#8F3518] text-white text-sm font-semibold hover:bg-[#6F260E] transition"
+                  disabled={loading || (isSignUp && role === 'BUYER' && buyerSignupOtpStep && buyerSignupCountdown === 0)}
+                  className="w-full py-3 rounded-xl bg-[#8F3518] text-white text-sm font-semibold hover:bg-[#6F260E] transition disabled:opacity-50"
                 >
                   {loading
                     ? 'Please wait...'
-                    : isSignUp
-                      ? 'Sign up'
-                      : role === 'SELLER' && sellerOtpStep
-                        ? 'Verify OTP & Sign In'
-                        : role === 'SELLER'
-                          ? 'Continue & Send OTP'
-                          : 'Log in'}
+                    : isSignUp && role === 'BUYER' && buyerSignupOtpStep
+                      ? 'Verify OTP & Create Account'
+                      : isSignUp && role === 'BUYER'
+                        ? 'Create Account & Send OTP'
+                        : isSignUp
+                          ? 'Sign up'
+                          : role === 'SELLER' && sellerOtpStep
+                            ? 'Verify OTP & Sign In'
+                            : role === 'SELLER'
+                              ? 'Continue & Send OTP'
+                              : 'Log in'}
                 </button>
               )}
             </form>
@@ -1271,6 +1453,10 @@ export default function LoginPage() {
                 onClick={() => {
                   setIsSignUp(!isSignUp);
                   setSellerStep(1);
+                  setBuyerSignupOtpStep(false);
+                  setBuyerSignupOtp('');
+                  setBuyerSignupCountdown(0);
+                  setSellerOtpStep(false);
                   setError('');
                   setMessage('');
                 }}
