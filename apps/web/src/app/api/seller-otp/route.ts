@@ -1,11 +1,18 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { sendBrandedEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
-import { safeEqual, sanitizeEmail } from '@/lib/security';
+import {
+  isSecureRequest,
+  safeEqual,
+  sanitizeEmail,
+  signOtpChallenge,
+  verifyOtpChallenge,
+} from '@/lib/security';
 import { readSellers, sanitizeSeller, verifySellerPassword } from '@/lib/sellers-store';
 
 export const dynamic = 'force-dynamic';
 
+const OTP_COOKIE = 'ks_seller_otp';
 const OTP_TTL_SECONDS = 180; // 3 minutes
 
 async function sendOtpEmail(email: string, otp: string, recipientName = 'KalaSetu Seller') {
@@ -26,7 +33,7 @@ async function sendOtpEmail(email: string, otp: string, recipientName = 'KalaSet
   });
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const email = sanitizeEmail(body.email);
@@ -86,46 +93,79 @@ export async function POST(request: Request) {
         );
       }
 
-      return NextResponse.json({
+      const challengeToken = signOtpChallenge({
+        purpose: 'seller',
+        email,
+        otp,
+        ttlSeconds: OTP_TTL_SECONDS,
+      });
+
+      const res = NextResponse.json({
         sent: true,
         expiresInSeconds: OTP_TTL_SECONDS,
         message: `6-digit OTP sent to ${email}. Valid for 3 minutes.`,
       });
+      res.cookies.set(OTP_COOKIE, challengeToken, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isSecureRequest(request),
+        path: '/',
+        maxAge: OTP_TTL_SECONDS,
+      });
+      return res;
     }
 
     if (body.action === 'verify') {
       const otp = String(body.otp || '').replace(/\D/g, '').slice(0, 6);
       const stored = await redisGet(otpKey);
-      if (!stored) {
-        return NextResponse.json(
-          { error: 'OTP expired or not found. Please request a new OTP.' },
-          { status: 400 },
-        );
-      }
-      if (!safeEqual(stored, otp)) {
-        const attempts = Number((await redisGet(attemptsKey)) || '0') + 1;
-        if (attempts >= 5) {
-          await redisDel(otpKey);
-          await redisDel(attemptsKey);
+      if (stored) {
+        if (!safeEqual(stored, otp)) {
+          const attempts = Number((await redisGet(attemptsKey)) || '0') + 1;
+          if (attempts >= 5) {
+            await redisDel(otpKey);
+            await redisDel(attemptsKey);
+            const failRes = NextResponse.json(
+              { error: 'Too many wrong OTP attempts. OTP invalidated — request a new one.' },
+              { status: 429 },
+            );
+            failRes.cookies.set(OTP_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
+            return failRes;
+          }
+          await redisSet(attemptsKey, String(attempts), OTP_TTL_SECONDS);
           return NextResponse.json(
-            { error: 'Too many wrong OTP attempts. OTP invalidated — request a new one.' },
-            { status: 429 },
+            { error: `Invalid OTP code (${5 - attempts} attempts remaining).` },
+            { status: 401 },
           );
         }
-        await redisSet(attemptsKey, String(attempts), OTP_TTL_SECONDS);
-        return NextResponse.json(
-          { error: `Invalid OTP code (${5 - attempts} attempts remaining).` },
-          { status: 401 },
-        );
+      } else {
+        const check = verifyOtpChallenge({
+          token: request.cookies.get(OTP_COOKIE)?.value,
+          purpose: 'seller',
+          email,
+          otp,
+        });
+        if (check !== 'valid') {
+          return NextResponse.json(
+            {
+              error:
+                check === 'invalid'
+                  ? 'Invalid OTP code. Please check your email and try again.'
+                  : 'OTP expired or not found. Please request a new OTP.',
+            },
+            { status: check === 'invalid' ? 401 : 400 },
+          );
+        }
       }
       await redisDel(otpKey);
       await redisDel(attemptsKey);
       const list = await readSellers();
       const seller = list.find((s) => s.email?.toLowerCase() === email);
-      return NextResponse.json({
+      const res = NextResponse.json({
         verified: true,
         seller: seller ? sanitizeSeller(seller) : null,
       });
+      res.cookies.set(OTP_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
+      return res;
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });

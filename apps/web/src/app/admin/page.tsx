@@ -153,8 +153,8 @@ export default function AdminConsolePage() {
   const [paySettings, setPaySettings] = useState({
     onlineEnabled: true,
     codEnabled: true,
-    razorpayKeyId: 'rzp_test_TxJ87ji7k95ncJ',
-    razorpayKeySecret: 'sDn86f6zHqhRx7Fjg4TA1DD5',
+    razorpayKeyId: '',
+    razorpayKeySecret: '',
     mode: 'TEST' as 'TEST' | 'LIVE',
   });
   const [savingPaySettings, setSavingPaySettings] = useState(false);
@@ -230,7 +230,7 @@ export default function AdminConsolePage() {
     name: '',
     email: '',
     password: '',
-    roleLabel: 'Operations Admin',
+    roleLabel: 'Sub-Admin',
     allowedSections: ['dashboard', 'orders', 'products', 'sellers'] as string[],
   });
   const [editingAdmin, setEditingAdmin] = useState<{
@@ -376,9 +376,27 @@ export default function AdminConsolePage() {
 
   useEffect(() => {
     if (otpCountdown <= 0) return;
-    const t = setInterval(() => setOtpCountdown((c) => Math.max(0, c - 1)), 1000);
+    const t = setInterval(() => {
+      setOtpCountdown((c) => {
+        if (c <= 1) {
+          // Immediately delete expired OTP from Redis, memory store, and httpOnly cookie
+          if (adminEmail) {
+            fetch('/api/admin-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'expire', email: adminEmail }),
+            }).catch(() => undefined);
+          }
+          setAdminOtp('');
+          setAuthMsg('');
+          setAuthError('OTP expired and deleted after 3 minutes. Click New OTP to generate a fresh code.');
+          return 0;
+        }
+        return c - 1;
+      });
+    }, 1000);
     return () => clearInterval(t);
-  }, [otpCountdown]);
+  }, [otpCountdown, adminEmail]);
 
   // Strictly require sessionStorage OTP verification so closing the tab & reopening /admin requires fresh OTP
   const activeAdmin = adminSessionUser;
@@ -554,6 +572,13 @@ export default function AdminConsolePage() {
     if (e) e.preventDefault();
     setAuthError('');
     setAuthMsg('');
+    if (!adminEmail.trim() || !adminPassword) {
+      setOtpStep(false);
+      setOtpCountdown(0);
+      setAdminOtp('');
+      setAuthError('Please enter your email and password to generate a new OTP.');
+      return;
+    }
     setAuthLoading(true);
     try {
       const res = await fetch('/api/admin-otp', {
@@ -563,6 +588,7 @@ export default function AdminConsolePage() {
       });
       const data = await parseSafeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to send OTP.');
+      setAdminOtp('');
       setOtpStep(true);
       setOtpCountdown(data.expiresInSeconds || 180);
       setAuthMsg(data.message || `OTP sent to ${adminEmail}`);
@@ -587,6 +613,12 @@ export default function AdminConsolePage() {
       if (!res.ok) throw new Error(data.error || 'OTP verification failed.');
 
       sessionStorage.setItem('kalasetu_admin_session', JSON.stringify(data.admin));
+      setAdminOtp('');
+      setOtpStep(false);
+      setOtpCountdown(0);
+      setAuthMsg('');
+      setAuthError('');
+      setAdminPassword('');
       setAdminSessionUser(data.admin);
     } catch (err: any) {
       setAuthError(err.message);
@@ -883,7 +915,9 @@ export default function AdminConsolePage() {
                 />
                 <div className="truncate">
                   <div className="font-bold text-white text-sm leading-none">KalaSetu</div>
-                  <div className="text-[10px] text-amber-400 mt-0.5">Admin Console</div>
+                  <div className="text-[10px] text-amber-400 mt-0.5">
+                    {activeAdmin.isPrimary ? 'Admin Console' : 'Sub-Admin Console'}
+                  </div>
                 </div>
               </div>
               <button
@@ -1054,6 +1088,12 @@ export default function AdminConsolePage() {
               await fetch('/api/admin-otp', { method: 'DELETE' }).catch(() => undefined);
               sessionStorage.removeItem('kalasetu_admin_session');
               setAdminSessionUser(null);
+              setOtpStep(false);
+              setAdminOtp('');
+              setOtpCountdown(0);
+              setAdminPassword('');
+              setAuthMsg('');
+              setAuthError('');
               logout();
             }}
             title="Sign Out"
@@ -1106,8 +1146,11 @@ export default function AdminConsolePage() {
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh
             </button>
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
-              {activeAdmin.name}
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
+              <span>{activeAdmin.name}</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 text-[9px] font-bold uppercase">
+                {activeAdmin.isPrimary ? 'Admin' : 'Sub-Admin'}
+              </span>
             </span>
           </div>
         </header>
@@ -4412,13 +4455,13 @@ export default function AdminConsolePage() {
               <div className="bg-white rounded-2xl border border-zinc-200 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                    Active Admin Session
+                    {activeAdmin.isPrimary ? 'Active Super Admin Session' : 'Active Sub-Admin Session'}
                   </div>
                   <h2 className="text-lg font-bold text-zinc-900 mt-0.5">{activeAdmin.name}</h2>
                   <div className="text-zinc-600">{activeAdmin.email}</div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                  {activeAdmin.roleLabel || 'ADMIN'} · HttpOnly Session + 2-Step OTP
+                  {activeAdmin.isPrimary ? 'SUPER ADMIN' : `SUB-ADMIN · ${activeAdmin.roleLabel || 'Limited'}`} · HttpOnly Session + 2-Step OTP
                 </span>
               </div>
 
@@ -4429,7 +4472,7 @@ export default function AdminConsolePage() {
                     onClick={() => setShowAddAdminForm(true)}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 text-white font-bold hover:bg-[#9C3D24] shadow-xs"
                   >
-                    <UserPlus className="w-4 h-4" /> + Add New Admin Account
+                    <UserPlus className="w-4 h-4" /> + Add New Sub-Admin
                   </button>
                 </div>
               )}
@@ -4446,19 +4489,19 @@ export default function AdminConsolePage() {
                   });
                   const data = await res.json();
                   if (!res.ok) {
-                    setMsg(data.error || 'Failed to add Admin');
+                    setMsg(data.error || 'Failed to add Sub-Admin');
                     return;
                   }
                   setMsg(
                     data.warning
-                      ? `Admin ${data.admin.email} created — WARNING: ${data.warning}`
-                      : `New Admin ${data.admin.email} created with ${data.admin.allowedSections?.length || 1} allowed section(s)!`,
+                      ? `Sub-Admin ${data.admin.email} created — WARNING: ${data.warning}`
+                      : `New Sub-Admin ${data.admin.email} created with ${data.admin.allowedSections?.length || 1} allowed section(s)!`,
                   );
                   setNewAdminForm({
                     name: '',
                     email: '',
                     password: '',
-                    roleLabel: 'Operations Admin',
+                    roleLabel: 'Sub-Admin',
                     allowedSections: ['dashboard', 'orders', 'products', 'sellers'],
                   });
                   setShowAddAdminForm(false);
@@ -4468,9 +4511,9 @@ export default function AdminConsolePage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-bold text-zinc-900">Create New Admin Credential &amp; Allocate Sections</h3>
+                    <h3 className="text-base font-bold text-zinc-900">Create New Sub-Admin Credential &amp; Allocate Sections</h3>
                     <p className="text-[11px] text-zinc-500">
-                      Choose exactly which sidebar sections this admin can view and manage. You can edit all details and permissions anytime below.
+                      Sub-Admins only get access to the sections you allocate below and cannot create or remove other accounts.
                     </p>
                   </div>
                   <button
@@ -4483,7 +4526,7 @@ export default function AdminConsolePage() {
                 </div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="font-semibold text-zinc-700">Admin Full Name *</label>
+                    <label className="font-semibold text-zinc-700">Sub-Admin Full Name *</label>
                     <input
                       value={newAdminForm.name}
                       onChange={(e) => setNewAdminForm({ ...newAdminForm, name: e.target.value })}
@@ -4493,12 +4536,12 @@ export default function AdminConsolePage() {
                     />
                   </div>
                   <div>
-                    <label className="font-semibold text-zinc-700">Admin Email *</label>
+                    <label className="font-semibold text-zinc-700">Sub-Admin Email *</label>
                     <input
                       type="email"
                       value={newAdminForm.email}
                       onChange={(e) => setNewAdminForm({ ...newAdminForm, email: e.target.value })}
-                      placeholder="admin2@example.com"
+                      placeholder="subadmin@example.com"
                       className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
                       required
                     />
@@ -4516,11 +4559,11 @@ export default function AdminConsolePage() {
                     />
                   </div>
                   <div>
-                    <label className="font-semibold text-zinc-700">Role Label</label>
+                    <label className="font-semibold text-zinc-700">Sub-Admin Label</label>
                     <input
                       value={newAdminForm.roleLabel}
                       onChange={(e) => setNewAdminForm({ ...newAdminForm, roleLabel: e.target.value })}
-                      placeholder="Operations Admin / Field Verifier"
+                      placeholder="Sub-Admin / Field Verifier"
                       className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
                     />
                   </div>
@@ -4592,12 +4635,12 @@ export default function AdminConsolePage() {
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-zinc-900 text-white font-bold hover:bg-[#9C3D24]"
                 >
-                  + Create Admin Account
+                  + Create Sub-Admin Account
                 </button>
               </form>
               )}
 
-              {/* EDIT EXISTING ADMIN MODAL / INLINE CARD */}
+              {/* EDIT EXISTING SUB-ADMIN MODAL / INLINE CARD */}
               {editingAdmin && (
                 <form
                   onSubmit={async (e) => {
@@ -4610,10 +4653,10 @@ export default function AdminConsolePage() {
                     });
                     const data = await res.json();
                     if (!res.ok) {
-                      setMsg(data.error || 'Failed to update admin.');
+                      setMsg(data.error || 'Failed to update Sub-Admin.');
                       return;
                     }
-                    setMsg(`Updated admin ${data.admin.email} & allocated ${data.admin.allowedSections?.length || 1} section(s)!`);
+                    setMsg(`Updated Sub-Admin ${data.admin.email} & allocated ${data.admin.allowedSections?.length || 1} section(s)!`);
                     setEditingAdmin(null);
                     loadAll(true);
                   }}
@@ -4621,7 +4664,7 @@ export default function AdminConsolePage() {
                 >
                   <div className="flex items-center justify-between">
                     <h3 className="text-base font-bold text-zinc-900">
-                      Edit Admin: {editingAdmin.name}
+                      Edit Sub-Admin: {editingAdmin.name}
                     </h3>
                     <button
                       type="button"
@@ -4754,7 +4797,7 @@ export default function AdminConsolePage() {
               )}
 
               <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-zinc-900">Admin Team Accounts ({adminAccounts.length})</h3>
+                <h3 className="text-sm font-bold text-zinc-900">Admin &amp; Sub-Admin Accounts ({adminAccounts.length})</h3>
                 <div className="space-y-2">
                   {adminAccounts.map((adm) => {
                     const secList: string[] = Array.isArray(adm.allowedSections)
@@ -4766,8 +4809,19 @@ export default function AdminConsolePage() {
                       <div key={adm.id} className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <div className="font-bold text-zinc-900">{adm.name}</div>
-                            <div className="text-zinc-500">{adm.email} · {adm.roleLabel}</div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-zinc-900">{adm.name}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                                  adm.isPrimary
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-sky-100 text-sky-800'
+                                }`}
+                              >
+                                {adm.isPrimary ? 'Super Admin' : 'Sub-Admin'}
+                              </span>
+                            </div>
+                            <div className="text-zinc-500">{adm.email} · {adm.isPrimary ? 'Super Admin' : adm.roleLabel || 'Sub-Admin'}</div>
                           </div>
                           {!adm.isPrimary && activeAdmin.isPrimary && (
                             <div className="flex items-center gap-2">
@@ -4778,7 +4832,7 @@ export default function AdminConsolePage() {
                                     id: adm.id,
                                     name: adm.name,
                                     email: adm.email,
-                                    roleLabel: adm.roleLabel || 'Operations Admin',
+                                    roleLabel: adm.roleLabel || 'Sub-Admin',
                                     password: '',
                                     allowedSections: secList.filter((x) => x !== '*'),
                                   })
@@ -5330,10 +5384,9 @@ export default function AdminConsolePage() {
                   <input
                     type="password"
                     value={paySettings.razorpayKeySecret}
+                    placeholder="Saved on server — enter only to replace"
                     onChange={(e) => setPaySettings({ ...paySettings, razorpayKeySecret: e.target.value })}
-                    placeholder="Secret key"
                     className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 font-mono"
-                    required
                   />
                 </div>
               </div>

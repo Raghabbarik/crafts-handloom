@@ -56,6 +56,18 @@ function loadInlineLogoAttachment(): { filename: string; content: Buffer; cid: s
   return null;
 }
 
+export function getPublicAppUrl(): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/$/, '');
+  const vercelProd = (process.env.VERCEL_PROJECT_PRODUCTION_URL || '').trim();
+  const vercelUrl = (process.env.VERCEL_URL || '').trim();
+  if (configured && !(process.env.VERCEL === '1' && /localhost|127\.0\.0\.1/i.test(configured))) {
+    return configured;
+  }
+  if (vercelProd) return `https://${vercelProd.replace(/^https?:\/\//, '')}`;
+  if (vercelUrl) return `https://${vercelUrl.replace(/^https?:\/\//, '')}`;
+  return configured || 'https://odishacraftshandloom.vercel.app';
+}
+
 function escapeHtml(text: string): string {
   return String(text || '')
     .replace(/&/g, '&amp;')
@@ -81,7 +93,7 @@ export async function sendBrandedEmail(params: {
   const logoAttachment = loadInlineLogoAttachment();
   const domain = smtpUser.split('@')[1] || 'gmail.com';
   const msgId = `<${crypto.randomUUID()}@${domain}>`;
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://kalasetu.vercel.app').replace(/\/$/, '');
+  const appUrl = getPublicAppUrl();
   const logoSrc = logoAttachment ? 'cid:kalasetu-brand-logo' : `${appUrl}/icons/icon-192.svg`;
   const isTransactional = params.isTransactional !== false;
 

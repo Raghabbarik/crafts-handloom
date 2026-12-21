@@ -30,10 +30,14 @@ export async function GET(req: NextRequest) {
       roleLabel: 'Super Admin',
       allowedSections: ['*'],
       isPrimary: true,
+      role: 'ADMIN',
       createdAt: '2026-01-01T00:00:00.000Z',
     },
     ...extra.map(({ passwordHash: _ph, ...safe }) => ({
       ...safe,
+      isPrimary: false,
+      role: 'SUB_ADMIN',
+      roleLabel: safe.roleLabel && safe.roleLabel !== 'Admin' ? safe.roleLabel : 'Sub-Admin',
       allowedSections:
         Array.isArray(safe.allowedSections) && safe.allowedSections.length > 0
           ? safe.allowedSections
@@ -48,7 +52,7 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.response;
   if (!auth.session.isPrimary) {
     return NextResponse.json(
-      { error: 'Only Primary Super Admin can create new admin accounts.' },
+      { error: 'Only Primary Super Admin can create new Sub-Admin accounts.' },
       { status: 403 },
     );
   }
@@ -58,7 +62,11 @@ export async function POST(req: NextRequest) {
     const name = String(body.name || '').trim().slice(0, 120);
     const email = sanitizeEmail(body.email);
     const password = String(body.password || '');
-    const roleLabel = String(body.roleLabel || 'Operations Admin').trim().slice(0, 80);
+    const rawRoleLabel = String(body.roleLabel || '').trim().slice(0, 80);
+    const roleLabel =
+      rawRoleLabel && rawRoleLabel.toLowerCase() !== 'admin' && rawRoleLabel.toLowerCase() !== 'super admin'
+        ? rawRoleLabel
+        : 'Sub-Admin';
     const allowedSections = sanitizeSections(body.allowedSections);
 
     if (!name || !email || password.length < 6) {
@@ -72,17 +80,18 @@ export async function POST(req: NextRequest) {
     const list = await readAdminAccounts();
     if (email === primaryEmail || list.some((a) => a.email.toLowerCase() === email)) {
       return NextResponse.json(
-        { error: 'An Admin account with this email already exists.' },
+        { error: 'An Admin or Sub-Admin account with this email already exists.' },
         { status: 409 },
       );
     }
 
     const record = {
-      id: `admin-${Date.now()}`,
+      id: `subadmin-${Date.now()}`,
       name,
       email,
       passwordHash: hashAdminPassword(password),
       roleLabel,
+      isPrimary: false,
       allowedSections,
       createdAt: new Date().toISOString(),
     };
@@ -90,12 +99,12 @@ export async function POST(req: NextRequest) {
     const { passwordHash: _ph, ...safe } = record;
     return NextResponse.json({
       ok: true,
-      admin: safe,
+      admin: { ...safe, role: 'SUB_ADMIN' },
       persistence: saved,
       ...(!saved.redis && !saved.database
         ? {
             warning:
-              'Admin saved temporarily in memory only. Configure REDIS_URL and/or SUPABASE_SERVICE_ROLE_KEY on Vercel so added admins persist across serverless instances.',
+              'Sub-Admin saved temporarily in memory only. Configure REDIS_URL and/or SUPABASE_SERVICE_ROLE_KEY on Vercel so added Sub-Admins persist across serverless instances.',
           }
         : {}),
     });
@@ -109,7 +118,7 @@ export async function PATCH(req: NextRequest) {
   if (!auth.ok) return auth.response;
   if (!auth.session.isPrimary) {
     return NextResponse.json(
-      { error: 'Only Primary Super Admin can edit admin accounts & permissions.' },
+      { error: 'Only Primary Super Admin can edit Sub-Admin accounts & permissions.' },
       { status: 403 },
     );
   }
@@ -191,7 +200,7 @@ export async function DELETE(req: NextRequest) {
   if (!auth.ok) return auth.response;
   if (!auth.session.isPrimary) {
     return NextResponse.json(
-      { error: 'Only Primary Super Admin can remove admin accounts.' },
+      { error: 'Only Primary Super Admin can remove Sub-Admin accounts.' },
       { status: 403 },
     );
   }

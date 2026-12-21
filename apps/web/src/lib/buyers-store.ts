@@ -1,11 +1,13 @@
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import path from 'path';
 import { getDataDir } from '@/lib/data-dir';
+import { readEncryptedStore, writeEncryptedStore } from '@/lib/encrypted-store';
 import { redisGet, redisSet } from '@/lib/redis';
 import { hashSellerPassword, verifySellerPassword } from '@/lib/sellers-store';
 
 const KEY = 'kalasetu:buyers_auth';
-const TTL_30_DAYS = 60 * 60 * 24 * 30;
+const SUPABASE_ROW_ID = 'buyers_auth_enc';
+const TTL_1_YEAR = 60 * 60 * 24 * 365;
 const DATA_DIR = getDataDir();
 const DATA_FILE = path.join(DATA_DIR, 'buyers.json');
 
@@ -17,35 +19,74 @@ export interface BuyerAuthRecord {
   updatedAt: string;
 }
 
+function parseBuyerStore(raw: string): { list: BuyerAuthRecord[]; updatedAt: number } | null {
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return { list: parsed, updatedAt: 0 };
+    if (parsed && Array.isArray(parsed.list)) {
+      return { list: parsed.list, updatedAt: Number(parsed.updatedAt || 0) };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export async function readBuyers(): Promise<BuyerAuthRecord[]> {
+  let redisEntry: { list: BuyerAuthRecord[]; updatedAt: number } | null = null;
   try {
     const raw = await redisGet(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
+    if (raw) redisEntry = parseBuyerStore(raw);
   } catch {
     // fall through
   }
+
+  const dbRaw = await readEncryptedStore<BuyerAuthRecord[]>(SUPABASE_ROW_ID);
+  const dbEntry =
+    dbRaw && Array.isArray(dbRaw.data) ? { list: dbRaw.data, updatedAt: dbRaw.updatedAt } : null;
+
+  let best: { list: BuyerAuthRecord[]; updatedAt: number } | null = null;
+  if (redisEntry && dbEntry) {
+    best = redisEntry.updatedAt >= dbEntry.updatedAt ? redisEntry : dbEntry;
+  } else {
+    best = dbEntry || redisEntry;
+  }
+
+  if (best && best.list.length > 0) {
+    if (!redisEntry || (dbEntry && dbEntry.updatedAt > redisEntry.updatedAt)) {
+      redisSet(KEY, JSON.stringify({ updatedAt: best.updatedAt, list: best.list }), TTL_1_YEAR).catch(
+        () => undefined,
+      );
+    }
+    return best.list;
+  }
+
   try {
     const fileRaw = await readFile(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(fileRaw);
-    if (Array.isArray(parsed)) return parsed;
+    const fileEntry = parseBuyerStore(fileRaw);
+    if (fileEntry) return fileEntry.list;
   } catch {
     // file does not exist yet
   }
   return [];
 }
 
-export async function writeBuyers(list: BuyerAuthRecord[]): Promise<void> {
-  const payload = JSON.stringify(list, null, 2);
-  await redisSet(KEY, payload, TTL_30_DAYS).catch(() => undefined);
+export async function writeBuyers(
+  list: BuyerAuthRecord[],
+): Promise<{ redis: boolean; database: boolean }> {
+  const updatedAt = Date.now();
+  const payload = JSON.stringify({ updatedAt, list }, null, 2);
+  const [redisSaved, dbSaved] = await Promise.all([
+    redisSet(KEY, payload, TTL_1_YEAR).catch(() => false),
+    writeEncryptedStore(SUPABASE_ROW_ID, list, updatedAt).catch(() => false),
+  ]);
   try {
     await mkdir(DATA_DIR, { recursive: true });
     await writeFile(DATA_FILE, payload, 'utf8');
   } catch {
     // ignore read-only fs errors
   }
+  return { redis: redisSaved, database: dbSaved };
 }
 
 export async function upsertBuyerPassword(email: string, password: string, name?: string) {

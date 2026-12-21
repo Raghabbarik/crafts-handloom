@@ -296,7 +296,10 @@ export async function findAdminByCredentials(
       id: matched.id,
       name: matched.name,
       email: matched.email,
-      roleLabel: matched.roleLabel || 'Admin',
+      roleLabel:
+        matched.roleLabel && matched.roleLabel !== 'Admin'
+          ? matched.roleLabel
+          : 'Sub-Admin',
       isPrimary: false,
       allowedSections: normalizeSections(matched.allowedSections),
     };
@@ -325,7 +328,10 @@ export async function findAdminByEmail(email: string): Promise<SafeAdminAccount 
     id: matched.id,
     name: matched.name,
     email: matched.email,
-    roleLabel: matched.roleLabel || 'Admin',
+    roleLabel:
+      matched.roleLabel && matched.roleLabel !== 'Admin'
+        ? matched.roleLabel
+        : 'Sub-Admin',
     isPrimary: false,
     allowedSections: normalizeSections(matched.allowedSections),
   };

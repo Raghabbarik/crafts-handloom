@@ -20,8 +20,8 @@ export async function getPaymentSettings(): Promise<PaymentSettings> {
   const defaults: PaymentSettings = {
     onlineEnabled: true,
     codEnabled: true,
-    razorpayKeyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_TxJ87ji7k95ncJ',
-    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || 'sDn86f6zHqhRx7Fjg4TA1DD5',
+    razorpayKeyId: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
+    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
     mode: 'TEST',
   };
   try {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sendBrandedEmail } from '@/lib/email';
+import { getPublicAppUrl, sendBrandedEmail } from '@/lib/email';
 import {
   hashSellerPassword,
   readSellers,
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 async function sendActivationEmail(email: string, shopName: string, makerName: string) {
   if (!email) return;
   try {
-    const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3200'}/login`;
+    const loginUrl = `${getPublicAppUrl()}/login`;
     await sendBrandedEmail({
       to: email,
       recipientName: makerName || shopName || 'Artisan',

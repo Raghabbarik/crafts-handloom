@@ -217,6 +217,10 @@ export default function LoginPage() {
           email,
           password,
           options: {
+            emailRedirectTo:
+              typeof window !== 'undefined'
+                ? `${window.location.origin}/auth/callback`
+                : undefined,
             data: {
               name: name || email.split('@')[0],
               role,

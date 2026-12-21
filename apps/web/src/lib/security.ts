@@ -128,13 +128,29 @@ export function getAdminSession(req: NextRequest): AdminSessionPayload | null {
   return verifyAdminSessionToken(cookieVal);
 }
 
-export function attachAdminSessionCookie(res: NextResponse, token: string): NextResponse {
+export function isSecureRequest(req?: Request): boolean {
+  if (process.env.VERCEL === '1') return true;
+  if (req) {
+    const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    if (proto === 'https') return true;
+    if (req.url.startsWith('https://')) return true;
+  }
+  return Boolean(
+    process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_APP_URL?.startsWith('https://'),
+  );
+}
+
+export function attachAdminSessionCookie(
+  res: NextResponse,
+  token: string,
+  req?: Request,
+): NextResponse {
   // No maxAge/expires -> true browser session cookie (cleared when browser closes),
   // HttpOnly prevents JS/XSS theft, SameSite=Lax prevents CSRF.
   res.cookies.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_APP_URL?.startsWith('https://'),
+    secure: isSecureRequest(req),
     path: '/',
   });
   return res;
@@ -207,6 +223,103 @@ export function verifyBuyerSessionToken(token?: string | null): boolean {
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     return Boolean(parsed?.id && typeof parsed.exp === 'number' && Date.now() < parsed.exp);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stateless HMAC-signed OTP challenge token so Admin, Seller, and Password-Reset OTPs
+ * verify reliably across Vercel serverless lambdas even when Redis is unavailable.
+ * Never exposes the plaintext OTP (stores only an HMAC-SHA256 hash).
+ */
+export function signOtpChallenge(params: {
+  purpose: 'admin' | 'seller' | 'reset';
+  email: string;
+  otp: string;
+  ttlSeconds: number;
+}): string {
+  const cleanEmail = params.email.trim().toLowerCase();
+  const otpHash = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`otpval:${params.purpose}:${cleanEmail}:${params.otp}`)
+    .digest('hex');
+  const payload = Buffer.from(
+    JSON.stringify({
+      purpose: params.purpose,
+      email: cleanEmail,
+      h: otpHash,
+      exp: Date.now() + params.ttlSeconds * 1000,
+    }),
+    'utf8',
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`otpsig:${payload}`)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyOtpChallenge(params: {
+  token?: string | null;
+  purpose: 'admin' | 'seller' | 'reset';
+  email: string;
+  otp: string;
+}): 'valid' | 'expired' | 'invalid' | 'missing' {
+  const token = params.token;
+  if (!token || !token.includes('.')) return 'missing';
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return 'invalid';
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`otpsig:${payload}`)
+    .digest('base64url');
+  if (!safeEqual(sig, expectedSig)) return 'invalid';
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (typeof parsed?.exp !== 'number' || Date.now() >= parsed.exp) return 'expired';
+    const cleanEmail = params.email.trim().toLowerCase();
+    if (parsed.purpose !== params.purpose || parsed.email !== cleanEmail) return 'invalid';
+    const expectedHash = crypto
+      .createHmac('sha256', getSessionSecret())
+      .update(`otpval:${params.purpose}:${cleanEmail}:${params.otp}`)
+      .digest('hex');
+    return safeEqual(String(parsed.h || ''), expectedHash) ? 'valid' : 'invalid';
+  } catch {
+    return 'invalid';
+  }
+}
+
+export function signResetGrant(email: string, ttlSeconds = 300): string {
+  const cleanEmail = email.trim().toLowerCase();
+  const nonce = crypto.randomBytes(12).toString('hex');
+  const payload = Buffer.from(
+    JSON.stringify({ email: cleanEmail, n: nonce, exp: Date.now() + ttlSeconds * 1000 }),
+    'utf8',
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`rstgrant:${payload}`)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyResetGrant(token: string | undefined | null, email: string): boolean {
+  if (!token || !token.includes('.')) return false;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return false;
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`rstgrant:${payload}`)
+    .digest('base64url');
+  if (!safeEqual(sig, expectedSig)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Boolean(
+      parsed?.email === email.trim().toLowerCase() &&
+        typeof parsed.exp === 'number' &&
+        Date.now() < parsed.exp,
+    );
   } catch {
     return false;
   }
