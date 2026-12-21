@@ -4,6 +4,7 @@ export const ADMIN_SECTION_OPTIONS = [
   { key: 'certifications', label: 'Certifications' },
   { key: 'gallery', label: 'Media & Public Gallery' },
   { key: 'gift-cards', label: 'Gift Cards & Wallets' },
+  { key: 'buyers', label: 'Registered Buyers' },
   { key: 'sellers', label: 'Verify Sellers' },
   { key: 'messages', label: 'Message Sellers' },
   { key: 'products', label: 'Approve Stories' },

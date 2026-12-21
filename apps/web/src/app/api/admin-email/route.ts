@@ -18,8 +18,20 @@ function getSupabase() {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = requireAdmin(req, 'email-campaigns');
+  const auth = requireAdmin(req);
   if (!auth.ok) return auth.response;
+  const allowed = auth.session.allowedSections || [];
+  if (
+    !auth.session.isPrimary &&
+    !allowed.includes('*') &&
+    !allowed.includes('email-campaigns') &&
+    !allowed.includes('buyers')
+  ) {
+    return NextResponse.json(
+      { error: 'Forbidden: Your account does not have email campaign access.' },
+      { status: 403 },
+    );
+  }
 
   const byEmail = new Map<string, { email: string; name: string; role: string }>();
 
@@ -87,8 +99,20 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requireAdmin(req, 'email-campaigns');
+  const auth = requireAdmin(req);
   if (!auth.ok) return auth.response;
+  const allowed = auth.session.allowedSections || [];
+  if (
+    !auth.session.isPrimary &&
+    !allowed.includes('*') &&
+    !allowed.includes('email-campaigns') &&
+    !allowed.includes('buyers')
+  ) {
+    return NextResponse.json(
+      { error: 'Forbidden: Your account does not have permission to send emails.' },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = await req.json();

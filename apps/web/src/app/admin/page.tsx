@@ -43,6 +43,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AdminBuyersSection } from '@/components/AdminBuyersSection';
 import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
@@ -70,6 +71,7 @@ type AdminTab =
   | 'certifications'
   | 'gallery'
   | 'gift-cards'
+  | 'buyers'
   | 'sellers'
   | 'messages'
   | 'products'
@@ -810,6 +812,7 @@ export default function AdminConsolePage() {
       { key: 'ads', label: 'Ads & Offers', icon: Megaphone },
       { key: 'gallery', label: 'Media Gallery', icon: ImageIcon },
       { key: 'gift-cards', label: 'Gift Cards', icon: Gift },
+      { key: 'buyers', label: 'Registered Buyers', icon: Users },
       { key: 'sellers', label: 'Verify Sellers', icon: ShieldCheck },
       { key: 'messages', label: 'Message Sellers', icon: MessageSquare },
       { key: 'products', label: 'Approve Stories', icon: ClipboardCheck },
@@ -871,6 +874,7 @@ export default function AdminConsolePage() {
     certifications: 'Add platform verification certificates, names, badges & authenticity descriptions',
     gallery: 'Manage admin-only media and dedicated Public Gallery (/gallery) photos',
     'gift-cards': 'Issue and track KalaSetu buyer gift cards',
+    buyers: 'View all registered buyers with filters & send offer/advertisement emails directly',
     sellers: 'Review artisan applications, bank/GST details, and verify sellers',
     messages: 'Send direct announcements and verification notes to sellers',
     products: 'Inspect submitted crafts and Making Stories before publishing',
@@ -2808,6 +2812,14 @@ export default function AdminConsolePage() {
                 ))}
               </div>
             </div>
+          )}
+
+          {/* REGISTERED BUYERS & DIRECT OFFER/AD MAILER */}
+          {tab === 'buyers' && canAccessCurrentTab && (
+            <AdminBuyersSection
+              ads={siteSettings.ads || []}
+              onMessage={(text) => setMsg(text)}
+            />
           )}
 
           {/* VERIFY SELLERS (with Status + District + Search Filter Toolbar) */}
