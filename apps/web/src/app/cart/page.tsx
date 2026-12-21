@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { SkeletonImage } from '@/components/SkeletonImage';
 import {
   DistrictSelect,
   PincodeAutoInput,
@@ -284,14 +285,14 @@ export default function CartAndCheckoutPage() {
   }
 
   return (
-    <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-6 grid lg:grid-cols-5 gap-6">
-      <div className="lg:col-span-3 space-y-4">
-        <h1 className="text-2xl font-bold">{t('cart')} ({cart.length})</h1>
+    <div className="max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6 overflow-x-hidden">
+      <div className="lg:col-span-3 space-y-4 min-w-0 w-full">
+        <h1 className="text-xl sm:text-2xl font-bold">{t('cart')} ({cart.length})</h1>
 
         {sellerGroups.length > 1 && (
-          <div className="p-3.5 rounded-2xl bg-[#1E3557]/10 border border-[#1E3557]/20 text-xs text-[#1E3557] flex items-center gap-2">
-            <Truck className="w-4 h-4 shrink-0" />
-            <span>
+          <div className="p-3.5 rounded-2xl bg-[#1E3557]/10 border border-[#1E3557]/20 text-xs text-[#1E3557] flex items-start sm:items-center gap-2">
+            <Truck className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span className="break-words min-w-0">
               Your cart has items from <strong>{sellerGroups.length} different makers</strong>. Each maker
               ships a separate parcel directly to you (₹{DELIVERY_PER_SELLER} delivery per parcel).
             </span>
@@ -299,29 +300,34 @@ export default function CartAndCheckoutPage() {
         )}
 
         {sellerGroups.map((group, idx) => (
-          <div key={group.sellerId} className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs border-b border-[#F5EFE0] pb-2">
-              <span className="font-bold text-[#9C3D24]">
+          <div key={group.sellerId} className="bg-white rounded-2xl border border-[#E7DCCB] p-3.5 sm:p-4 space-y-3 min-w-0 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-[#F5EFE0] pb-2">
+              <span className="font-bold text-[#9C3D24] truncate min-w-0">
                 Parcel {idx + 1}: {group.shopName}
               </span>
-              <span className="text-[#6F5E53]">Delivery: ₹{DELIVERY_PER_SELLER}</span>
+              <span className="text-[#6F5E53] shrink-0">Delivery: ₹{DELIVERY_PER_SELLER}</span>
             </div>
 
             {group.items.map((item) => (
-              <div key={item.productId} className="flex gap-3 items-center">
-                <img
+              <div key={item.productId} className="flex flex-wrap sm:flex-nowrap gap-3 items-center min-w-0">
+                <SkeletonImage
                   src={item.image}
                   alt={item.name}
-                  className="w-16 h-16 rounded-xl object-cover border border-[#E7DCCB]"
+                  containerClassName="relative w-16 h-16 rounded-xl border border-[#E7DCCB] overflow-hidden shrink-0"
+                  className="w-full h-full object-cover"
+                  fallbackLabel={(item.name || 'KS').replace('[SAMPLE] ', '').slice(0, 2).toUpperCase()}
                 />
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-sm truncate">{item.name}</div>
-                  <div className="text-xs text-[#9C3D24] font-bold">
+                <div className="flex-1 min-w-[140px]">
+                  <div className="font-semibold text-xs sm:text-sm line-clamp-2 break-words">
+                    {item.name}
+                  </div>
+                  <div className="text-xs text-[#9C3D24] font-bold mt-0.5">
                     ₹{item.priceInr.toLocaleString('en-IN')}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 ml-auto shrink-0">
                   <button
+                    type="button"
                     onClick={() => updateCartQty(item.productId, item.quantity - 1)}
                     className="p-1.5 rounded-lg bg-[#FDFBF2] border border-[#E7DCCB]"
                   >
@@ -329,18 +335,20 @@ export default function CartAndCheckoutPage() {
                   </button>
                   <span className="text-sm font-medium w-6 text-center">{item.quantity}</span>
                   <button
+                    type="button"
                     onClick={() => updateCartQty(item.productId, item.quantity + 1)}
                     className="p-1.5 rounded-lg bg-[#FDFBF2] border border-[#E7DCCB]"
                   >
                     <Plus className="w-3 h-3" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => removeFromCart(item.productId)}
+                    className="p-1.5 text-[#6F5E53] hover:text-red-700"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => removeFromCart(item.productId)}
-                  className="p-1.5 text-[#6F5E53] hover:text-red-700"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
               </div>
             ))}
           </div>
@@ -350,10 +358,11 @@ export default function CartAndCheckoutPage() {
       {/* Checkout & Required Delivery Address Gate */}
       <form
         onSubmit={handleCheckout}
-        className="lg:col-span-2 bg-white rounded-3xl border border-[#E7DCCB] p-5 space-y-4 h-fit"
+        className="lg:col-span-2 bg-white rounded-3xl border border-[#E7DCCB] p-4 sm:p-5 space-y-4 h-fit min-w-0 w-full overflow-hidden"
       >
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-[#9C3D24]" /> Delivery Address &amp; {t('checkout')}
+        <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+          <MapPin className="w-4 h-4 text-[#9C3D24] shrink-0" />
+          <span className="truncate">Delivery Address &amp; {t('checkout')}</span>
         </h2>
 
         {!user ? (
@@ -414,7 +423,7 @@ export default function CartAndCheckoutPage() {
                   <span>{addr.label} · {addr.recipient_name}</span>
                   {selectedAddrId === addr.id && <CheckCircle2 className="w-4 h-4 text-[#9C3D24]" />}
                 </div>
-                <div className="text-[#6F5E53] mt-0.5">
+                <div className="text-[#6F5E53] mt-0.5 break-words">
                   {addr.address_line}, {addr.city}, {addr.state} - {addr.pincode} ({addr.recipient_mobile})
                 </div>
               </button>
@@ -475,7 +484,7 @@ export default function CartAndCheckoutPage() {
               className="w-full px-3 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB]"
               required
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <PincodeAutoInput
                 value={pincode}
                 onChange={setPincode}
@@ -489,11 +498,11 @@ export default function CartAndCheckoutPage() {
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="City *"
-                className="px-3 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] h-fit"
+                className="w-full px-3 py-2 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] h-fit"
                 required
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <StateSelect
                 value={state}
                 onChange={(st) => {
@@ -525,7 +534,7 @@ export default function CartAndCheckoutPage() {
             All payment methods are currently disabled by Admin. Please try again later.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             {paymentConfig.onlineEnabled && (
               <button
                 type="button"

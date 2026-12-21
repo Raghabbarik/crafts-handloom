@@ -351,10 +351,10 @@ export default function ProfilePage() {
   const handleSlug = `@${(user.email || user.name || 'buyer').split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '')}`;
 
   return (
-    <div className="max-w-[1320px] mx-auto px-3 sm:px-8 py-4 sm:py-6 overflow-x-hidden">
-      <div className="grid lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-        {/* LEFT SIDEBAR */}
-        <aside className="lg:col-span-3 space-y-4 min-w-0">
+    <div className="max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-x-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        {/* LEFT SIDEBAR (moves BELOW profile cover & avatar on phone/tablet) */}
+        <aside className="order-2 lg:order-1 lg:col-span-3 space-y-4 min-w-0 w-full">
           <div className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F5EFE0]">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -471,11 +471,11 @@ export default function ProfilePage() {
           </div>
         </aside>
 
-        {/* RIGHT MAIN CONTENT */}
-        <div className="lg:col-span-9 space-y-6">
+        {/* RIGHT MAIN CONTENT (shown FIRST at the TOP on phone/tablet) */}
+        <div className="order-1 lg:order-2 lg:col-span-9 space-y-5 sm:space-y-6 min-w-0 w-full">
           {/* Cover + Avatar Header */}
           <div className="bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-xs">
-            <div className="relative h-36 sm:h-44 bg-gradient-to-br from-[#241610] via-[#5C2515] to-[#9C3D24]">
+            <div className="relative h-32 sm:h-44 bg-gradient-to-br from-[#241610] via-[#5C2515] to-[#9C3D24]">
               {isValidLiveImageUrl(coverUrl || user.coverUrl) && (
                 <SkeletonImage
                   src={(coverUrl || user.coverUrl) as string}
@@ -499,9 +499,9 @@ export default function ProfilePage() {
               </label>
             </div>
 
-            <div className="px-6 pb-5 flex flex-wrap items-end justify-between gap-4 -mt-10 relative">
-              <div className="flex items-end gap-4">
-                <div className="relative w-20 h-20 rounded-full bg-[#9C3D24] text-white border-4 border-white shadow-md flex items-center justify-center text-2xl font-bold overflow-visible">
+            <div className="px-4 sm:px-6 pb-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-3 sm:gap-4 -mt-10 relative">
+              <div className="flex items-end gap-3 sm:gap-4 min-w-0">
+                <div className="relative w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#9C3D24] text-white border-4 border-white shadow-md flex items-center justify-center text-xl sm:text-2xl font-bold overflow-visible shrink-0">
                   <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
                     {isValidLiveImageUrl(avatarUrl || user.avatarUrl) ? (
                       <SkeletonImage

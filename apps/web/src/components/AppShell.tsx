@@ -447,25 +447,71 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E7DCCB] grid grid-cols-5 py-1.5 px-1 text-[10px] sm:text-[11px] max-w-full overflow-hidden">
-        <Link href="/" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
-          <Home className="w-4 h-4 text-[#9C3D24] shrink-0" />
+      {/* Mobile Bottom Navigation (role-aware: Buyers see Cart, Sellers see Seller Dashboard) */}
+      <nav
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E7DCCB] grid grid-cols-5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] px-1 text-[10px] sm:text-[11px] max-w-full overflow-hidden"
+      >
+        <Link
+          href="/"
+          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+            pathname === '/' ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+          }`}
+        >
+          <Home className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-full">{t('home')}</span>
         </Link>
-        <Link href="/explore" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+        <Link
+          href="/explore"
+          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+            pathname.startsWith('/explore') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+          }`}
+        >
           <Compass className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-full">{t('explore')}</span>
         </Link>
-        <Link href="/orders" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+        <Link
+          href="/orders"
+          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+            pathname.startsWith('/orders') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+          }`}
+        >
           <Package className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-full">{t('orders')}</span>
         </Link>
-        <Link href="/seller" className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
-          <Store className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-full">Seller</span>
-        </Link>
-        <Link href={user ? '/profile' : '/login'} className="flex flex-col items-center gap-0.5 px-1 py-1 min-w-0">
+        {user?.role === 'SELLER' ? (
+          <Link
+            href="/seller"
+            className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+              pathname.startsWith('/seller') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+            }`}
+          >
+            <Store className="w-4 h-4 shrink-0" />
+            <span className="truncate max-w-full">Seller</span>
+          </Link>
+        ) : (
+          <Link
+            href="/cart"
+            className={`relative flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+              pathname.startsWith('/cart') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4 shrink-0" />
+            {cartCount > 0 && (
+              <span className="absolute top-0 right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#9C3D24] text-white text-[9px] font-bold flex items-center justify-center">
+                {cartCount}
+              </span>
+            )}
+            <span className="truncate max-w-full">{t('cart')}</span>
+          </Link>
+        )}
+        <Link
+          href={user ? '/profile' : '/login'}
+          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+            pathname.startsWith('/profile') || pathname.startsWith('/login')
+              ? 'text-[#9C3D24] font-semibold'
+              : 'text-[#6F5E53]'
+          }`}
+        >
           <User className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-full">{user ? t('profile') : t('login')}</span>
         </Link>
