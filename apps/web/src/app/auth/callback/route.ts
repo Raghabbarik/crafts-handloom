@@ -41,6 +41,11 @@ export async function GET(request: Request) {
           )
         : null;
 
+      if (next.startsWith('/profile')) {
+        await supabase.auth.updateUser({ data: { role: 'BUYER' } }).catch(() => undefined);
+        return makeRedirect(next);
+      }
+
       if (next.startsWith('/seller') || matchedSeller || user?.user_metadata?.role === 'SELLER') {
         await supabase.auth.updateUser({ data: { role: 'SELLER' } }).catch(() => undefined);
         return makeRedirect('/seller');

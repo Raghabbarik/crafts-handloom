@@ -426,6 +426,13 @@ export default function LoginPage() {
             throw signInErr;
           }
           await supabase.auth.updateUser({ data: { role: 'SELLER' } });
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('kalasetu_verified_buyer');
+            sessionStorage.setItem(
+              'kalasetu_seller_otp_verified',
+              String(email || '').toLowerCase(),
+            );
+          }
           await refreshMe();
           router.push('/seller');
           return;
@@ -454,6 +461,8 @@ export default function LoginPage() {
           });
           const buyerJson = await buyerRes.json();
           if (buyerRes.ok && buyerJson.buyer) {
+            localStorage.removeItem('kalasetu_verified_seller');
+            sessionStorage.removeItem('kalasetu_seller_otp_verified');
             localStorage.setItem('kalasetu_verified_buyer', JSON.stringify(buyerJson.buyer));
             await refreshMe();
             router.push(getSafeNext('/profile'));
@@ -521,6 +530,10 @@ export default function LoginPage() {
             setSellerOtpCountdown(otpJson.expiresInSeconds || 180);
             setMessage(otpJson.message || `6-digit OTP sent to ${email}.`);
             return;
+          }
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('kalasetu_verified_seller');
+            sessionStorage.removeItem('kalasetu_seller_otp_verified');
           }
           await supabase.auth.updateUser({ data: { role } });
         }

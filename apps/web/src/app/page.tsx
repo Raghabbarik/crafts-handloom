@@ -319,15 +319,15 @@ export default function HomePage() {
         </section>
       </ScrollSection>
 
-      {/* FULL-BLEED DEEP FOREST HANDLOOM GREEN BAND (Top cloud wave -> Flat bottom line) */}
+      {/* FULL-BLEED LIGHT GREEN BAND (Top cloud wave -> Flat bottom line) */}
       <div className="space-y-0">
-        <OrangeCloudWave topBg="#FDFBF2" fillColor="#143F31" highlightColor="#1F5E49" />
+        <OrangeCloudWave topBg="#FDFBF2" fillColor="#D1FAE5" highlightColor="#A7F3D0" />
         <div
-          className="relative overflow-hidden text-white pt-6 pb-12 sm:pt-10 sm:pb-16 -mt-px border-b-2 border-[#241610]"
+          className="relative overflow-hidden text-[#064E3B] pt-6 pb-12 sm:pt-10 sm:pb-16 -mt-px border-b-2 border-[#241610]"
           style={{
-            backgroundColor: '#143F31',
+            backgroundColor: '#D1FAE5',
             backgroundImage:
-              'radial-gradient(circle at 12% 28%, rgba(43,184,150,0.22) 0, rgba(43,184,150,0.22) 90px, transparent 92px), radial-gradient(circle at 88% 22%, rgba(252,211,58,0.12) 0, rgba(252,211,58,0.12) 120px, transparent 122px)',
+              'radial-gradient(circle at 12% 28%, rgba(52,211,153,0.28) 0, rgba(52,211,153,0.28) 90px, transparent 92px), radial-gradient(circle at 88% 22%, rgba(252,211,58,0.22) 0, rgba(252,211,58,0.22) 120px, transparent 122px)',
           }}
         >
           {/* Subtle decorative curving handloom highlight swirl */}
@@ -335,7 +335,7 @@ export default function HomePage() {
             aria-hidden="true"
             viewBox="0 0 1440 240"
             preserveAspectRatio="none"
-            className="pointer-events-none select-none absolute inset-x-0 top-6 w-full h-44 opacity-20"
+            className="pointer-events-none select-none absolute inset-x-0 top-6 w-full h-44 opacity-45"
           >
             <path
               d="M-40,120 C160,20 260,210 490,110 C720,10 920,210 1160,90 C1300,20 1400,120 1490,100"
@@ -347,21 +347,21 @@ export default function HomePage() {
           </svg>
 
           <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8 space-y-8 sm:space-y-10">
-            {/* Welcome Copy inside the Deep Forest Green Band */}
+            {/* Welcome Copy inside the Light Green Band */}
             <div className="text-center max-w-2xl mx-auto space-y-3">
               <span className="inline-block px-3.5 py-1 rounded-full bg-[#FCD33A] border border-[#241610] text-[10px] font-extrabold uppercase tracking-widest text-[#18181B]">
                 Transparent Artisan Journey
               </span>
-              <h2 className="font-serif-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-white drop-shadow-xs">
+              <h2 className="font-serif-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#064E3B] drop-shadow-xs">
                 Welcome to KalaSetu!
               </h2>
-              <p className="text-xs sm:text-sm text-[#EAF7F2] leading-relaxed max-w-lg mx-auto">
+              <p className="text-xs sm:text-sm text-[#14532D] font-medium leading-relaxed max-w-lg mx-auto">
                 Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.
               </p>
               <div className="pt-1">
                 <Link
                   href="/explore"
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#FCD33A] hover:bg-white text-[#18181B] border-2 border-[#241610] text-xs sm:text-sm font-extrabold tracking-wide shadow-[0_4px_0_#0A1F18] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#FCD33A] hover:bg-white text-[#18181B] border-2 border-[#241610] text-xs sm:text-sm font-extrabold tracking-wide shadow-[0_4px_0_#064E3B] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                 >
                   Explore Crafts <ArrowRight className="w-4 h-4" />
                 </Link>
