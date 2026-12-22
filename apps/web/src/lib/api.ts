@@ -609,19 +609,95 @@ export async function apiFetch<T = any>(
   // ORDERS (BUYER)
   if (cleanPath === '/orders' && method === 'POST') {
     if (!user) throw new Error('Sign in required');
-    const productIds = body.items.map((i: any) => i.productId);
-    const { data: products, error: pErr } = await supabase
-      .from('products')
-      .select('*, sellers(*)')
-      .in('id', productIds);
-    checkErr(pErr);
+    const isUuid = (val: any) =>
+      typeof val === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
+    const productIds: string[] = body.items.map((i: any) => String(i.productId || ''));
+    const uuidProductIds = productIds.filter(isUuid);
+
+    let dbProducts: any[] = [];
+    if (uuidProductIds.length > 0) {
+      const { data: products, error: pErr } = await supabase
+        .from('products')
+        .select('*, sellers(*)')
+        .in('id', uuidProductIds);
+      checkErr(pErr);
+      dbProducts = products || [];
+    }
+
+    let storeProducts: any[] = [];
+    if (typeof window !== 'undefined' && uuidProductIds.length < productIds.length) {
+      try {
+        const sr = await fetch('/api/products-store', { cache: 'no-store' });
+        if (sr.ok) {
+          const sj = await sr.json();
+          if (Array.isArray(sj?.products)) storeProducts = sj.products;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const resolvedEntries: Array<{ product: any; quantity: number; isDb: boolean }> = [];
+    for (const item of body.items) {
+      const dbP = dbProducts.find((x: any) => x.id === item.productId);
+      if (dbP) {
+        resolvedEntries.push({ product: dbP, quantity: item.quantity, isDb: true });
+        continue;
+      }
+      const stP = storeProducts.find((x: any) => x.id === item.productId);
+      if (stP) {
+        resolvedEntries.push({
+          product: {
+            ...stP,
+            price_inr: Number(stP.priceInr ?? stP.price_inr ?? 0),
+            seller_id: stP.sellerId || stP.seller?.id || 'seller-default',
+          },
+          quantity: item.quantity,
+          isDb: false,
+        });
+        continue;
+      }
+      throw new Error('Product unavailable');
+    }
+
+    const canUseSupabaseTables =
+      isUuid(user.id) &&
+      resolvedEntries.every((e) => e.isDb && isUuid(e.product.seller_id));
+
+    if (!canUseSupabaseTables) {
+      if (typeof window === 'undefined') {
+        throw new Error('Order placement requires browser context for store products.');
+      }
+      const storeRes = await fetch('/api/orders-store', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buyerId: user.id,
+          buyerEmail: user.email || '',
+          recipientName: body.recipientName,
+          recipientMobile: body.recipientMobile,
+          addressLine: body.addressLine,
+          city: body.city,
+          state: body.state,
+          pincode: body.pincode,
+          paymentMethod: body.paymentMethod,
+          entries: resolvedEntries.map((e) => ({ product: e.product, quantity: e.quantity })),
+        }),
+      });
+      const storeJson = await storeRes.json();
+      if (!storeRes.ok) {
+        throw new Error(storeJson?.error || 'Could not place order.');
+      }
+      return { id: storeJson.id, totalInr: storeJson.totalInr } as T;
+    }
 
     const groups = new Map<string, any[]>();
-    for (const item of body.items) {
-      const p = products!.find((x: any) => x.id === item.productId);
-      if (!p) throw new Error('Product unavailable');
+    for (const entry of resolvedEntries) {
+      const p = entry.product;
       const arr = groups.get(p.seller_id) || [];
-      arr.push({ product: p, quantity: item.quantity });
+      arr.push({ product: p, quantity: entry.quantity });
       groups.set(p.seller_id, arr);
     }
 
@@ -711,6 +787,23 @@ export async function apiFetch<T = any>(
 
   if (cleanPath === '/payments/webhook' && method === 'POST') {
     if (!user) throw new Error('Sign in required to place an order.');
+    const isOrderUuid =
+      typeof body.orderId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.orderId);
+    if (!isOrderUuid) {
+      if (typeof window !== 'undefined') {
+        await fetch('/api/orders-store', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: body.orderId,
+            paymentStatus: body.status,
+            gatewayReference: body.gatewayReference,
+          }),
+        }).catch(() => undefined);
+      }
+      return { payment: { orderId: body.orderId, status: body.status } } as T;
+    }
     const { data, error } = await supabase
       .from('payments')
       .upsert(
@@ -732,13 +825,30 @@ export async function apiFetch<T = any>(
 
   if (cleanPath === '/orders' && method === 'GET') {
     if (!user) return [] as T;
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*, seller_orders(*, sellers(*), order_items(*, products(id, name, images), returns(*)), shipments(*))')
-      .eq('buyer_id', user.id)
-      .order('created_at', { ascending: false });
-    checkErr(error);
-    return (data || []).map((o: any) => ({
+    let storeOrders: any[] = [];
+    if (typeof window !== 'undefined') {
+      try {
+        const sr = await fetch(
+          `/api/orders-store?buyerId=${encodeURIComponent(user.id)}&buyerEmail=${encodeURIComponent(user.email || '')}`,
+          { cache: 'no-store' },
+        );
+        if (sr.ok) {
+          const sj = await sr.json();
+          if (Array.isArray(sj?.orders)) storeOrders = sj.orders;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    let dbOrders: any[] = [];
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id)) {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*, seller_orders(*, sellers(*), order_items(*, products(id, name, images), returns(*)), shipments(*))')
+        .eq('buyer_id', user.id)
+        .order('created_at', { ascending: false });
+      if (!error && data) {
+        dbOrders = data.map((o: any) => ({
       id: o.id,
       orderNumber: o.order_number,
       totalInr: o.total_inr,
@@ -774,7 +884,16 @@ export async function apiFetch<T = any>(
             }
           : null,
       })),
-    })) as T;
+        }));
+      }
+    }
+    const combinedOrders = [...storeOrders, ...dbOrders];
+    const seenOrd = new Set<string>();
+    return combinedOrders.filter((o: any) => {
+      if (!o?.id || seenOrd.has(o.id)) return false;
+      seenOrd.add(o.id);
+      return true;
+    }) as T;
   }
 
   // TEST COURIER SIMULATOR
@@ -1113,35 +1232,62 @@ export async function apiFetch<T = any>(
 
   if (cleanPath === '/seller/orders' && method === 'GET') {
     if (!user) return [] as T;
-    const { data: seller } = await supabase.from('sellers').select('id').eq('user_id', user.id).maybeSingle();
-    if (!seller) return [] as T;
-    const { data, error } = await supabase
-      .from('seller_orders')
-      .select('*, orders(*), order_items(*, returns(*)), shipments(*)')
-      .eq('seller_id', seller.id)
-      .order('created_at', { ascending: false });
-    checkErr(error);
-    return (data || []).map((so: any) => ({
-      id: so.id,
-      subOrderNumber: so.sub_order_number,
-      amountInr: so.amount_inr,
-      status: so.status,
-      order: so.orders
-        ? {
-            recipientName: so.orders.recipient_name,
-            city: so.orders.city,
-            pincode: so.orders.pincode,
-          }
-        : null,
-      items: (so.order_items || []).map((it: any) => ({
-        id: it.id,
-        productName: it.product_name,
-        quantity: it.quantity,
-        priceInr: it.price_inr,
-        returns: it.returns || [],
-      })),
-      shipment: so.shipments?.[0] || so.shipments,
-    })) as T;
+    let storeSellerOrders: any[] = [];
+    if (typeof window !== 'undefined') {
+      try {
+        const sr = await fetch(
+          `/api/orders-store?sellerId=${encodeURIComponent(user.id)}&sellerEmail=${encodeURIComponent(user.email || '')}`,
+          { cache: 'no-store' },
+        );
+        if (sr.ok) {
+          const sj = await sr.json();
+          if (Array.isArray(sj?.sellerOrders)) storeSellerOrders = sj.sellerOrders;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    let dbSellerOrders: any[] = [];
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id)) {
+      const { data: seller } = await supabase.from('sellers').select('id').eq('user_id', user.id).maybeSingle();
+      if (seller) {
+        const { data, error } = await supabase
+          .from('seller_orders')
+          .select('*, orders(*), order_items(*, returns(*)), shipments(*)')
+          .eq('seller_id', seller.id)
+          .order('created_at', { ascending: false });
+        if (!error && data) {
+          dbSellerOrders = data.map((so: any) => ({
+            id: so.id,
+            subOrderNumber: so.sub_order_number,
+            amountInr: so.amount_inr,
+            status: so.status,
+            order: so.orders
+              ? {
+                  recipientName: so.orders.recipient_name,
+                  city: so.orders.city,
+                  pincode: so.orders.pincode,
+                }
+              : null,
+            items: (so.order_items || []).map((it: any) => ({
+              id: it.id,
+              productName: it.product_name,
+              quantity: it.quantity,
+              priceInr: it.price_inr,
+              returns: it.returns || [],
+            })),
+            shipment: so.shipments?.[0] || so.shipments,
+          }));
+        }
+      }
+    }
+    const combined = [...storeSellerOrders, ...dbSellerOrders];
+    const seen = new Set<string>();
+    return combined.filter((so: any) => {
+      if (!so?.id || seen.has(so.id)) return false;
+      seen.add(so.id);
+      return true;
+    }) as T;
   }
 
   if (cleanPath.startsWith('/seller/orders/') && method === 'PATCH') {
@@ -1163,6 +1309,16 @@ export async function apiFetch<T = any>(
       patch.delivered_at = now;
     } else {
       patch.status = 'CANCELLED';
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      if (typeof window !== 'undefined') {
+        await fetch('/api/orders-store', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sellerOrderId: id, status: patch.status }),
+        });
+      }
+      return { ok: true } as T;
     }
     const { error } = await supabase.from('seller_orders').update(patch).eq('id', id);
     checkErr(error);
@@ -1687,55 +1843,77 @@ export async function apiFetch<T = any>(
   }
 
   if (cleanPath === '/admin/orders' && method === 'GET') {
+    let storeAdminOrders: any[] = [];
+    if (typeof window !== 'undefined') {
+      try {
+        const sr = await fetch('/api/orders-store', { cache: 'no-store' });
+        if (sr.ok) {
+          const sj = await sr.json();
+          if (Array.isArray(sj?.sellerOrders)) storeAdminOrders = sj.sellerOrders;
+        }
+      } catch {
+        // ignore
+      }
+    }
     const { data, error } = await supabase
       .from('seller_orders')
       .select('*, sellers(*), orders(*, payments(*)), order_items(*), shipments(*)')
       .order('created_at', { ascending: false });
-    if (!error && data && data.length > 0) {
-      return data.map((so: any) => {
-        const pay = Array.isArray(so.orders?.payments) ? so.orders.payments[0] : so.orders?.payments;
-        const ship = Array.isArray(so.shipments) ? so.shipments[0] : so.shipments;
-        return {
-          id: so.id,
-          orderId: so.order_id,
-          subOrderNumber: so.sub_order_number,
-          amountInr: so.amount_inr,
-          status: so.status,
-          createdAt: so.created_at,
-          acceptedAt: so.accepted_at,
-          packedAt: so.packed_at,
-          deliveredAt: so.delivered_at,
-          seller: mapSeller(so.sellers),
-          items: (so.order_items || []).map((it: any) => ({
-            id: it.id,
-            productName: it.product_name,
-            quantity: it.quantity,
-            priceInr: it.price_inr,
-          })),
-          order: so.orders
-            ? {
-                id: so.orders.id,
-                orderNumber: so.orders.order_number,
-                paymentStatus: so.orders.payment_status,
-                paymentMethod: pay?.method || (so.orders.payment_status === 'COD_PENDING' ? 'CASH_ON_DELIVERY' : 'ONLINE'),
-                gatewayReference: pay?.gateway_reference || null,
-                buyer: { name: so.orders.recipient_name, mobile: so.orders.recipient_mobile },
-                deliveryAddress: {
-                  addressLine: so.orders.address_line,
-                  city: so.orders.city,
-                  state: so.orders.state,
-                  pincode: so.orders.pincode,
-                },
-              }
-            : null,
-          shipment: ship
-            ? {
-                trackingNumber: ship.tracking_number,
-                status: ship.status,
-                timeline: ship.timeline || [],
-              }
-            : null,
-        };
+    const dbAdminOrders =
+      !error && data && data.length > 0
+        ? data.map((so: any) => {
+            const pay = Array.isArray(so.orders?.payments) ? so.orders.payments[0] : so.orders?.payments;
+            const ship = Array.isArray(so.shipments) ? so.shipments[0] : so.shipments;
+            return {
+              id: so.id,
+              orderId: so.order_id,
+              subOrderNumber: so.sub_order_number,
+              amountInr: so.amount_inr,
+              status: so.status,
+              createdAt: so.created_at,
+              acceptedAt: so.accepted_at,
+              packedAt: so.packed_at,
+              deliveredAt: so.delivered_at,
+              seller: mapSeller(so.sellers),
+              items: (so.order_items || []).map((it: any) => ({
+                id: it.id,
+                productName: it.product_name,
+                quantity: it.quantity,
+                priceInr: it.price_inr,
+              })),
+              order: so.orders
+                ? {
+                    id: so.orders.id,
+                    orderNumber: so.orders.order_number,
+                    paymentStatus: so.orders.payment_status,
+                    paymentMethod: pay?.method || (so.orders.payment_status === 'COD_PENDING' ? 'CASH_ON_DELIVERY' : 'ONLINE'),
+                    gatewayReference: pay?.gateway_reference || null,
+                    buyer: { name: so.orders.recipient_name, mobile: so.orders.recipient_mobile },
+                    deliveryAddress: {
+                      addressLine: so.orders.address_line,
+                      city: so.orders.city,
+                      state: so.orders.state,
+                      pincode: so.orders.pincode,
+                    },
+                  }
+                : null,
+              shipment: ship
+                ? {
+                    trackingNumber: ship.tracking_number,
+                    status: ship.status,
+                    timeline: ship.timeline || [],
+                  }
+                : null,
+            };
+          })
+        : [];
+    const combinedAdmin = [...storeAdminOrders, ...dbAdminOrders];
+    if (combinedAdmin.length > 0) {
+      const seenAdmin = new Set<string>();
+      return combinedAdmin.filter((so: any) => {
+        if (!so?.id || seenAdmin.has(so.id)) return false;
+        seenAdmin.add(so.id);
+        return true;
       }) as T;
     }
     return [
@@ -1783,6 +1961,20 @@ export async function apiFetch<T = any>(
 
   if (cleanPath.startsWith('/admin/orders/') && cleanPath.endsWith('/verify') && method === 'PATCH') {
     const id = cleanPath.split('/')[3];
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      if (typeof window !== 'undefined') {
+        await fetch('/api/orders-store', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sellerOrderId: id,
+            status: 'PLACED_AND_PAID',
+            confirmPayment: Boolean(body.confirmPayment),
+          }),
+        });
+      }
+      return { ok: true } as T;
+    }
     const { data: so, error } = await supabase
       .from('seller_orders')
       .update({ status: 'PLACED_AND_PAID' })
@@ -1800,6 +1992,21 @@ export async function apiFetch<T = any>(
   if (cleanPath.startsWith('/admin/orders/') && cleanPath.endsWith('/status') && method === 'PATCH') {
     const id = cleanPath.split('/')[3];
     const nextStatus = String(body.status || 'OUT_FOR_DELIVERY');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      if (typeof window !== 'undefined') {
+        await fetch('/api/orders-store', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sellerOrderId: id,
+            status: nextStatus,
+            expectedDate: body.expectedDate,
+            expectedDeliveryDate: body.expectedDate,
+          }),
+        });
+      }
+      return { ok: true } as T;
+    }
     const patch: Record<string, any> = { status: nextStatus };
     if (nextStatus === 'DELIVERED') {
       patch.delivered_at = new Date().toISOString();

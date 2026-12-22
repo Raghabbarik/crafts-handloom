@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendBrandedEmail } from '@/lib/email';
+import { readAiAgentMemory, recordAiCheckAndDecision } from '@/lib/ai-agent-memory';
 import { redisGet, redisSet } from '@/lib/redis';
 import { requireAdmin } from '@/lib/security';
 
@@ -365,7 +366,7 @@ async function callGemini(promptText: string): Promise<{ text: string | null; no
         body: JSON.stringify({
           contents: [{ parts: [{ text: promptText }] }],
           generationConfig: {
-            temperature: 0.3,
+            temperature: 0.15,
             maxOutputTokens: 900,
           },
         }),
@@ -410,10 +411,11 @@ export async function GET(req: NextRequest) {
   const auth = requireAdmin(req, 'ai-agent');
   if (!auth.ok) return auth.response;
 
-  const [config, metrics, reports] = await Promise.all([
+  const [config, metrics, reports, memory] = await Promise.all([
     readConfig(),
     gatherLiveMetrics(),
     readReports(),
+    readAiAgentMemory(),
   ]);
 
   return NextResponse.json(
@@ -424,6 +426,7 @@ export async function GET(req: NextRequest) {
       },
       metrics,
       reports,
+      memory,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );
@@ -458,24 +461,37 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const [config, metrics] = await Promise.all([readConfig(), gatherLiveMetrics()]);
+    const [config, metrics, memory] = await Promise.all([
+      readConfig(),
+      gatherLiveMetrics(),
+      readAiAgentMemory(),
+    ]);
     const customPrompt = action === 'ask' ? String(body.prompt || '').trim() : undefined;
+
+    const memoryContext = {
+      baseline: memory.baseline,
+      recentSnapshots: memory.recentSnapshots.slice(0, 5),
+      recentDecisions: memory.decisions.slice(0, 5),
+      contextNotes: memory.contextNotes.slice(0, 6),
+    };
 
     const systemPrompt =
       action === 'ask'
-        ? `You are KalaSetu's helpful AI Admin Assistant & Site Health Agent for an Odisha handloom & handicrafts marketplace.
-Answer the admin's EXACT question directly, naturally, and concisely.
+        ? `You are KalaSetu's factual AI Admin Assistant & Site Health Agent for an Odisha handloom & handicrafts marketplace.
+Answer the admin's EXACT question directly using ONLY verified live metrics and stored context memory below. Never invent numbers, and never flip between "good" and "bad" unless the live metrics actually changed.
 - ONLY populate "problems" and "improvements" if the admin's question actually asks about website health, errors, bugs, slowness, APIs, performance, or improvements.
 - For casual questions, greetings, counts, marketing/offer copy, or general questions, answer them directly in "summary" and return EMPTY arrays: "problems": [], "improvements": [].
-- Never list random errors unrelated to the question.
 Respond in strict JSON ONLY (no markdown fences):
-{"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"clear direct answer to the admin's exact question","problems":[],"improvements":[]}
+{"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"clear direct answer grounded in real metrics & stored context","problems":[],"improvements":[]}
 Admin question: "${customPrompt}"
-Live metrics (reference only when relevant): ${JSON.stringify(metrics)}`
+Stored Context Memory: ${JSON.stringify(memoryContext)}
+Live metrics: ${JSON.stringify(metrics)}`
         : `You are KalaSetu's autonomous AI Site Health & Performance Agent monitoring an Odisha handloom & handicrafts e-commerce marketplace.
-Review the live API telemetry, errors, slow halts (>1000ms), and buyer activity JSON below.
+Review the live API telemetry, errors, slow halts (>1000ms), buyer activity, AND your Stored Context Memory (past snapshots & decisions) below.
+Be strictly factual and consistent with your prior baseline unless metrics actually changed.
 Respond in strict JSON ONLY (no markdown fences):
-{"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"2-sentence executive summary","problems":["specific error or problem 1","..."],"improvements":["concrete improvement 1","..."]}
+{"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"2-sentence factual summary comparing with previous checks if available","problems":["specific error or problem 1","..."],"improvements":["concrete improvement 1","..."]}
+Stored Context Memory: ${JSON.stringify(memoryContext)}
 Live metrics: ${JSON.stringify(metrics)}`;
 
     const aiRes = await callGemini(systemPrompt);
@@ -574,12 +590,54 @@ Live metrics: ${JSON.stringify(metrics)}`;
       ...(emailError ? { emailError } : {}),
     };
 
+    const slowestEndpoint = metrics.slowestApis[0]?.endpoint || 'system';
+    const decisionToStore =
+      status !== 'HEALTHY'
+        ? {
+            action: metrics.totalErrors > 0 ? 'FLAG_ERROR_SPIKE' : 'OPTIMIZE_SLOW_ROUTE',
+            target: metrics.recentErrors[0]?.source || slowestEndpoint,
+            reason: `${status} (${healthScore}/100): ${metrics.totalErrors} error(s), ${metrics.totalHalts} halt(s)`,
+            outcome: 'ACTION_REQUIRED' as const,
+          }
+        : memory.baseline.lastStatus !== 'HEALTHY'
+          ? {
+              action: 'MARK_RECOVERED',
+              target: 'platform-health',
+              reason: `Recovered from ${memory.baseline.lastStatus} to HEALTHY (${healthScore}/100)`,
+              outcome: 'RESOLVED' as const,
+            }
+          : !isAsk
+            ? {
+                action: 'BASELINE_VERIFIED',
+                target: 'platform-health',
+                reason: `Stable HEALTHY (${healthScore}/100) across ${metrics.totalRequests} requests`,
+                outcome: 'MONITORING' as const,
+              }
+            : null;
+
+    const updatedMemory = await recordAiCheckAndDecision({
+      snapshot: {
+        at: new Date().toISOString(),
+        healthScore,
+        status,
+        totalRequests: metrics.totalRequests,
+        totalErrors: metrics.totalErrors,
+        totalHalts: metrics.totalHalts,
+        avgResponseMs: metrics.avgResponseMs,
+      },
+      decision: decisionToStore,
+      contextNote: isAsk
+        ? `Q: "${(customPrompt || '').slice(0, 60)}" -> ${status} (${healthScore}/100)`
+        : `Audit -> ${status} (${healthScore}/100), ${metrics.totalErrors} errors, ${metrics.totalHalts} halts`,
+    });
+
     const reports = await pushReport(report);
     return NextResponse.json({
       ok: true,
       report,
       reports,
       metrics,
+      memory: updatedMemory,
       emailSent,
       emailError,
     });

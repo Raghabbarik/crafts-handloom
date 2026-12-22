@@ -229,6 +229,7 @@ export default function HomePage() {
       </section>
 
       {/* SHOP BY CATEGORY (Skeleton while loading, Clean Square Images when loaded) */}
+      {settings.homeSections?.showCategories !== false && (
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
         <div className="bg-white rounded-3xl border border-[#E7DCCB] shadow-md px-5 sm:px-8 py-6">
           {loading ? (
@@ -278,6 +279,7 @@ export default function HomePage() {
           )}
         </div>
       </section>
+      )}
 
       {/* CURVED LOOPING YELLOW HERITAGE RIBBON (between Categories & New Arrivals) */}
       <CurvedYellowRibbon
@@ -290,6 +292,7 @@ export default function HomePage() {
       />
 
       {/* NEW ARRIVALS (Lazy-loaded on scroll, reveals products in batches) */}
+      {settings.homeSections?.showNewArrivals !== false && (
       <ScrollSection skeletonHeight="h-72" onEnterView={loadProducts}>
         <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-6">
           <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-center tracking-wide uppercase text-[#241610]">
@@ -318,8 +321,10 @@ export default function HomePage() {
           )}
         </section>
       </ScrollSection>
+      )}
 
       {/* FULL-BLEED LIGHT GREEN BAND (Top cloud wave -> Flat bottom line) */}
+      {settings.homeSections?.showArtisanJourney !== false && (
       <div className="space-y-0">
         <OrangeCloudWave topBg="#FDFBF2" fillColor="#D1FAE5" highlightColor="#A7F3D0" />
         <div
@@ -353,10 +358,11 @@ export default function HomePage() {
                 Transparent Artisan Journey
               </span>
               <h2 className="font-serif-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#064E3B] drop-shadow-xs">
-                Welcome to KalaSetu!
+                {settings.homeSections?.journeyTitle || 'Welcome to KalaSetu!'}
               </h2>
               <p className="text-xs sm:text-sm text-[#14532D] font-medium leading-relaxed max-w-lg mx-auto">
-                Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.
+                {settings.homeSections?.journeySubtitle ||
+                  'Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.'}
               </p>
               <div className="pt-1">
                 <Link
@@ -427,8 +433,10 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* HOW KALASETU WORKS (Clean Ivory Section — outside the colored band) */}
+      {settings.homeSections?.showHowItWorks !== false && (
       <ScrollSection skeletonHeight="h-[270px]">
         <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-5">
           <div className="text-center space-y-1">
@@ -550,6 +558,7 @@ export default function HomePage() {
         </div>
         </section>
       </ScrollSection>
+      )}
 
       {/* SMALL ABOUT PREVIEW ON HOME (links to /about) */}
       <ScrollSection skeletonHeight="h-56">
@@ -624,6 +633,7 @@ export default function HomePage() {
       />
 
       {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (Pop-Art Dotted Cards UI, same flow) */}
+      {settings.homeSections?.showReviews !== false && (
       <ScrollSection skeletonHeight="h-64" onEnterView={loadReviews}>
       {reviewsLoading && !reviewsLoaded ? (
         <div className="max-w-[1320px] mx-auto px-4 sm:px-8">
@@ -636,7 +646,7 @@ export default function HomePage() {
               Testimonials
             </span>
             <h2 className="font-serif-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
-              What Our Customers Say
+              {settings.homeSections?.reviewsTitle || 'What Our Customers Say'}
             </h2>
           </div>
 
@@ -766,10 +776,13 @@ export default function HomePage() {
         </section>
       ) : null}
       </ScrollSection>
+      )}
 
+      {settings.homeSections?.showCertifications !== false && (
       <ScrollSection skeletonHeight="h-28">
         <CertificationsStrip certifications={settings.certifications || []} />
       </ScrollSection>
+      )}
 
       <QrScannerModal open={qrScannerOpen} onClose={() => setQrScannerOpen(false)} />
     </div>

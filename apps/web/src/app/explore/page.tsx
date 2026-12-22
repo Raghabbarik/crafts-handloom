@@ -5,9 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ProductCard } from '@/components/ProductCard';
 import { LoadMoreSentinel } from '@/components/ScrollSection';
+import { PublicPageDisabledNotice } from '@/components/PublicPageDisabledNotice';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
-import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
+import { DEFAULT_PUBLIC_PAGES, DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
 
 const ODISHA_DISTRICTS = ['Bargarh', 'Puri', 'Dhenkanal', 'Koraput', 'Sonepur', 'Cuttack', 'Khordha'];
 
@@ -28,12 +29,16 @@ function ExploreInner() {
   const [visibleCount, setVisibleCount] = useState(8);
   const [loading, setLoading] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [exploreCfg, setExploreCfg] = useState(DEFAULT_PUBLIC_PAGES.explore);
 
   useEffect(() => {
     apiFetch('/site-settings')
       .then((s) => {
         if (Array.isArray(s?.featuredCategories) && s.featuredCategories.length > 0) {
           setVisualCats(s.featuredCategories);
+        }
+        if (s?.pages?.explore) {
+          setExploreCfg({ ...DEFAULT_PUBLIC_PAGES.explore, ...s.pages.explore });
         }
       })
       .catch(() => undefined);
@@ -100,6 +105,10 @@ function ExploreInner() {
       )
     : products;
 
+  if (exploreCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="Explore Crafts" />;
+  }
+
   return (
     <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-5 space-y-5">
       <div className="bg-white rounded-2xl border border-[#E7DCCB] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -118,10 +127,10 @@ function ExploreInner() {
           )}
           <div>
             <h1 className="font-serif-display text-lg sm:text-xl font-bold text-[#241610]">
-              {category !== 'all' ? activeCategoryObj?.label || category : 'Explore Odisha Crafts'}
+              {category !== 'all' ? activeCategoryObj?.label || category : exploreCfg.title || 'Explore Odisha Crafts'}
             </h1>
             <p className="text-[11px] text-[#6F5E53]">
-              {displayedProducts.length} handcrafted items found
+              {displayedProducts.length} handcrafted items found · {exploreCfg.subtitle}
             </p>
           </div>
         </div>

@@ -4,7 +4,9 @@ import { ArrowUpRight, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { LoadMoreSentinel } from '@/components/ScrollSection';
+import { PublicPageDisabledNotice } from '@/components/PublicPageDisabledNotice';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
+import { DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 
 interface GalleryPhoto {
   id: string;
@@ -17,9 +19,17 @@ export default function PublicGalleryPage() {
   const [visibleCount, setVisibleCount] = useState(10);
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState<GalleryPhoto | null>(null);
+  const [galleryCfg, setGalleryCfg] = useState(DEFAULT_PUBLIC_PAGES.gallery);
   const colRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
+    fetch('/api/site-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (s?.pages?.gallery) setGalleryCfg({ ...DEFAULT_PUBLIC_PAGES.gallery, ...s.pages.gallery });
+      })
+      .catch(() => undefined);
+
     fetch('/api/gallery?folder=public-gallery', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .catch(() => ({ items: [] }))
@@ -71,6 +81,10 @@ export default function PublicGalleryPage() {
 
   const colOffsets = ['md:mt-48', 'md:mt-24', 'md:mt-8', 'md:mt-28', 'md:mt-0'];
 
+  if (galleryCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="Craft Gallery" />;
+  }
+
   return (
     <div className="min-h-screen bg-[#FDFBF2] text-[#241610] overflow-x-clip pb-20">
       <div className="max-w-[1380px] mx-auto px-4 sm:px-8 pt-10 sm:pt-14">
@@ -78,12 +92,10 @@ export default function PublicGalleryPage() {
         <div className="grid md:grid-cols-12 gap-6 items-end mb-6">
           <div className="md:col-span-6 space-y-4">
             <h1 className="font-serif-display text-4xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-[#18181B]">
-              Beyond Craft.
-              <br />
-              Pure Heritage.
+              {galleryCfg.title || 'Beyond Craft. Pure Heritage.'}
             </h1>
             <p className="text-xs sm:text-sm text-[#6F5E53] max-w-sm leading-relaxed">
-              Timeless Odisha handloom &amp; craft frames from master artisans that speak without words.
+              {galleryCfg.subtitle || 'Timeless Odisha handloom & craft frames from master artisans that speak without words.'}
             </p>
             <div>
               <Link

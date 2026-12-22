@@ -215,10 +215,10 @@ export default function ProductDetailPage() {
               </Link>
             </div>
             {story.checkedBy && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-300 text-[11px] text-emerald-900 shadow-xs">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                 <span>
-                  {t('checkedBy')}: <strong>{story.checkedBy}</strong>
+                  Verified by <strong>KalaSetu</strong>
                   {story.checkedOn && (
                     <>
                       {' '}

@@ -4,35 +4,48 @@ import { ArrowRight, CheckCircle2, MapPin, QrCode, ShieldCheck, Truck } from 'lu
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CertificationsStrip } from '@/components/CertificationsStrip';
+import { PublicPageDisabledNotice } from '@/components/PublicPageDisabledNotice';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
-import { CertificationConfig } from '@/lib/site-settings';
+import { CertificationConfig, DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 
 export default function AboutPage() {
   const { t } = useApp();
   const [certifications, setCertifications] = useState<CertificationConfig[]>([]);
+  const [aboutCfg, setAboutCfg] = useState(DEFAULT_PUBLIC_PAGES.about);
 
   useEffect(() => {
     apiFetch('/site-settings')
       .then((s) => {
         if (Array.isArray(s?.certifications)) setCertifications(s.certifications);
+        if (s?.pages?.about) setAboutCfg({ ...DEFAULT_PUBLIC_PAGES.about, ...s.pages.about });
       })
       .catch(() => undefined);
   }, []);
+
+  if (aboutCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="About KalaSetu" />;
+  }
+
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-8 space-y-10">
       {/* Hero Intro */}
       <section className="bg-white rounded-3xl border border-[#E7DCCB] p-6 sm:p-10 grid md:grid-cols-12 gap-8 items-center shadow-xs">
         <div className="md:col-span-7 space-y-4">
           <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#F5EFE0] text-[#9C3D24]">
-            {t('aboutEyebrow')}
+            {aboutCfg.eyebrow || t('aboutEyebrow')}
           </span>
           <h1 className="font-serif-display text-3xl sm:text-4xl font-bold text-[#241610]">
-            {t('aboutPageTitle')}
+            {aboutCfg.title || t('aboutPageTitle')}
           </h1>
           <p className="text-sm sm:text-base text-[#6F5E53] leading-relaxed">
-            {t('aboutPageDesc')}
+            {aboutCfg.subtitle || t('aboutPageDesc')}
           </p>
+          {aboutCfg.storyBody && (
+            <p className="text-xs sm:text-sm text-[#4B3D34] leading-relaxed">
+              {aboutCfg.storyBody}
+            </p>
+          )}
           <div className="flex flex-wrap gap-3 pt-1">
             <Link
               href="/explore"

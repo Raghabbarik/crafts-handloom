@@ -86,10 +86,10 @@ export default function PublicStoryCardPage() {
         </div>
 
         {story.checkedBy && (
-          <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-white border border-emerald-300 text-xs text-emerald-900 shadow-xs">
             <CheckCircle2 className="w-4 h-4 text-emerald-700" />
             <span>
-              Checked by <strong>{story.checkedBy}</strong> on{' '}
+              Verified by <strong>KalaSetu</strong> on{' '}
               {story.checkedOn ? new Date(story.checkedOn).toLocaleDateString('en-IN') : 'verified'}
             </span>
           </div>

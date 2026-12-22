@@ -55,6 +55,23 @@ export interface CertificationConfig {
   certificateCode?: string;
 }
 
+export interface InvoiceConfig {
+  companyName: string;
+  tagline: string;
+  gstin: string;
+  pan: string;
+  registeredAddress: string;
+  stateName: string;
+  stateCode: string;
+  supportEmail: string;
+  supportPhone: string;
+  invoicePrefix: string;
+  defaultHsn: string;
+  gstPercent: number;
+  signatoryName: string;
+  footerNote: string;
+}
+
 export interface FooterConfig {
   backgroundImage: string;
   brandName: string;
@@ -63,6 +80,62 @@ export interface FooterConfig {
   email: string;
   copyrightText: string;
   overlayOpacity: number;
+}
+
+export interface PublicPagesConfig {
+  explore: {
+    enabled: boolean;
+    title: string;
+    subtitle: string;
+  };
+  gallery: {
+    enabled: boolean;
+    title: string;
+    subtitle: string;
+  };
+  about: {
+    enabled: boolean;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    storyBody: string;
+  };
+  support: {
+    enabled: boolean;
+    title: string;
+    subtitle: string;
+    phone: string;
+    whatsapp: string;
+    telegram: string;
+    instagram: string;
+  };
+  orders: {
+    enabled: boolean;
+    title: string;
+    subtitle: string;
+  };
+  cart: {
+    enabled: boolean;
+    title: string;
+    subtitle: string;
+  };
+}
+
+export interface HomeSectionsConfig {
+  showCategories: boolean;
+  showNewArrivals: boolean;
+  showArtisanJourney: boolean;
+  journeyBadge: string;
+  journeyTitle: string;
+  journeySubtitle: string;
+  showHowItWorks: boolean;
+  howItWorksTitle: string;
+  howItWorksSubtitle: string;
+  showReviews: boolean;
+  reviewsTitle: string;
+  reviewsSubtitle: string;
+  showCertifications: boolean;
+  showFooter: boolean;
 }
 
 export interface SiteSettingsConfig {
@@ -77,12 +150,33 @@ export interface SiteSettingsConfig {
   adRotation?: AdRotationConfig;
   certifications?: CertificationConfig[];
   footer?: FooterConfig;
+  invoice?: InvoiceConfig;
+  pages?: PublicPagesConfig;
+  homeSections?: HomeSectionsConfig;
 }
 
 export const DEFAULT_AD_ROTATION: AdRotationConfig = {
   enabled: true,
   intervalMinutes: 30,
   defaultDisplaySeconds: 15,
+};
+
+export const DEFAULT_INVOICE_CONFIG: InvoiceConfig = {
+  companyName: 'KalaSetu',
+  tagline: 'Know the hands behind it. · Odisha Handloom & Handicrafts',
+  gstin: 'Pending GSTIN',
+  pan: '',
+  registeredAddress: 'Bhubaneswar — 751001, Odisha, India',
+  stateName: 'Odisha',
+  stateCode: '21',
+  supportEmail: 'artisanhand2026@gmail.com',
+  supportPhone: '+91 90000 00000',
+  invoicePrefix: 'KS-INV',
+  defaultHsn: '5007 / 6204',
+  gstPercent: 5,
+  signatoryName: 'Authorized Signatory — KalaSetu',
+  footerNote:
+    'Thank you for supporting Odisha’s master weavers & artisans · Every parcel includes a QR Making Story Card.',
 };
 
 export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
@@ -102,6 +196,66 @@ export const DEFAULT_TRUST_ITEMS = [
   'DIRECT VILLAGE DELIVERY',
 ];
 
+export const DEFAULT_PUBLIC_PAGES: PublicPagesConfig = {
+  explore: {
+    enabled: true,
+    title: 'Explore Authentic Odisha Crafts',
+    subtitle: 'Handloom sarees, Pattachitra scrolls, Dokra brassware & natural-dyed textiles.',
+  },
+  gallery: {
+    enabled: true,
+    title: 'KalaSetu Craft Gallery',
+    subtitle: 'A curated visual showcase of Odisha village workshops, looms, and artisan craft.',
+  },
+  about: {
+    enabled: true,
+    eyebrow: 'About KalaSetu · Know the hands behind it.',
+    title: 'Bringing Verified Odisha Craft Stories to Every Home.',
+    subtitle:
+      'Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.',
+    storyBody:
+      'KalaSetu connects rural weavers, painters, and brass artisans directly with buyers across India. Every listed craft includes maker attribution, village origin, materials used, and a printed QR Making Story card inside each parcel.',
+  },
+  support: {
+    enabled: true,
+    title: 'KalaSetu Customer Support',
+    subtitle: 'Reach us directly or submit a complaint / suggestion to the KalaSetu Admin Desk.',
+    phone: '+91 90000 00000',
+    whatsapp: 'https://wa.me/919000000000',
+    telegram: 'https://t.me/kalasetu_support',
+    instagram: 'https://instagram.com/kalasetu',
+  },
+  orders: {
+    enabled: true,
+    title: 'My Purchases & Order Tracking',
+    subtitle: 'Track your artisan orders, download invoices, and scan parcel QR Making Story cards.',
+  },
+  cart: {
+    enabled: true,
+    title: 'Your Craft Cart',
+    subtitle: 'Review your selected handcrafted pieces before checkout.',
+  },
+};
+
+export const DEFAULT_HOME_SECTIONS: HomeSectionsConfig = {
+  showCategories: true,
+  showNewArrivals: true,
+  showArtisanJourney: true,
+  journeyBadge: 'Transparent Artisan Journey',
+  journeyTitle: 'Welcome to KalaSetu!',
+  journeySubtitle:
+    'Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.',
+  showHowItWorks: true,
+  howItWorksTitle: 'How KalaSetu Works',
+  howItWorksSubtitle:
+    'Click any step to expand — from artisan verification to packed parcel & delivery',
+  showReviews: true,
+  reviewsTitle: 'What Our Customers Say',
+  reviewsSubtitle: 'Verified reviews from buyers across India',
+  showCertifications: true,
+  showFooter: true,
+};
+
 export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
   announcementText: '',
   heroOverlayOpacity: 88,
@@ -110,6 +264,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
   adRotation: DEFAULT_AD_ROTATION,
   certifications: [],
   footer: DEFAULT_FOOTER_CONFIG,
+  invoice: DEFAULT_INVOICE_CONFIG,
+  pages: DEFAULT_PUBLIC_PAGES,
+  homeSections: DEFAULT_HOME_SECTIONS,
   heroSlides: [
     {
       eyebrow: 'Handcrafted',

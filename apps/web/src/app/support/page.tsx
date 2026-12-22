@@ -15,7 +15,9 @@ import {
   Youtube,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PublicPageDisabledNotice } from '@/components/PublicPageDisabledNotice';
 import { useApp } from '@/context/AppContext';
+import { DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 
 interface SupportChannels {
   phone: string;
@@ -59,8 +61,16 @@ export default function SupportPage() {
   const [trackQuery, setTrackQuery] = useState('');
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackedTickets, setTrackedTickets] = useState<any[] | null>(null);
+  const [supportCfg, setSupportCfg] = useState(DEFAULT_PUBLIC_PAGES.support);
 
   useEffect(() => {
+    fetch('/api/site-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (s?.pages?.support) setSupportCfg({ ...DEFAULT_PUBLIC_PAGES.support, ...s.pages.support });
+      })
+      .catch(() => undefined);
+
     fetch('/api/support?mode=channels', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -192,6 +202,10 @@ export default function SupportPage() {
     return 'bg-red-50 text-red-700 border-red-200';
   };
 
+  if (supportCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="Customer Support" />;
+  }
+
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-8 py-10 space-y-10 text-[#241610]">
       {/* Hero Header */}
@@ -217,7 +231,11 @@ export default function SupportPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
           {socialPlatforms.map((plat) => {
             const Icon = plat.icon;
-            return (
+            if (supportCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="Customer Support" />;
+  }
+
+  return (
               <a
                 key={plat.name}
                 href={plat.href}

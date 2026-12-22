@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { PublicPageDisabledNotice } from '@/components/PublicPageDisabledNotice';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import {
   DistrictSelect,
@@ -23,6 +24,7 @@ import {
   UseCurrentLocationButton,
 } from '@/components/LocationAddressBar';
 import { apiFetch } from '@/lib/api';
+import { DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 
 const DELIVERY_PER_SELLER = 80;
 
@@ -52,8 +54,16 @@ export default function CartAndCheckoutPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [cartCfg, setCartCfg] = useState(DEFAULT_PUBLIC_PAGES.cart);
 
   useEffect(() => {
+    fetch('/api/site-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (s?.pages?.cart) setCartCfg({ ...DEFAULT_PUBLIC_PAGES.cart, ...s.pages.cart });
+      })
+      .catch(() => undefined);
+
     fetch('/api/payment-settings')
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
@@ -268,6 +278,10 @@ export default function CartAndCheckoutPage() {
       setSubmitting(false);
     }
   };
+
+  if (cartCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="Cart & Checkout" />;
+  }
 
   if (cart.length === 0) {
     return (

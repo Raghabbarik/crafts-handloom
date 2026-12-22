@@ -60,6 +60,9 @@ import {
   AdvertisementConfig,
   DEFAULT_AD_ROTATION,
   DEFAULT_FOOTER_CONFIG,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_INVOICE_CONFIG,
+  DEFAULT_PUBLIC_PAGES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TRUST_ITEMS,
   SiteSettingsConfig,
@@ -123,6 +126,7 @@ export default function AdminConsolePage() {
     };
     metrics: any;
     reports: any[];
+    memory?: any;
   }>({
     config: {
       autoEmailEnabled: true,
@@ -133,6 +137,7 @@ export default function AdminConsolePage() {
     },
     metrics: null,
     reports: [],
+    memory: null,
   });
   const [aiLoading, setAiLoading] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
@@ -787,7 +792,7 @@ export default function AdminConsolePage() {
       method: 'PATCH',
       body: JSON.stringify({
         status,
-        checkedBy: activeAdmin.name,
+        checkedBy: 'KalaSetu',
         ...(priceInr && priceInr > 0 ? { priceInr } : {}),
       }),
     });
@@ -926,15 +931,15 @@ export default function AdminConsolePage() {
       )}
       {/* COLLAPSIBLE DUTY-DOCK PILL SIDEBAR (slides fully off-screen on phone when closed) */}
       <aside
-        className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#FFFDF9] border-r-2 border-[#241610] text-[#241610] flex flex-col justify-between transition-all duration-300 ${
+        className={`fixed top-0 left-0 h-screen z-30 overflow-hidden bg-[#FFFDF9] border-r-2 border-[#241610] text-[#241610] flex flex-col transition-all duration-300 ${
           sidebarOpen
             ? 'w-60 translate-x-0'
             : 'w-60 -translate-x-full md:w-[76px] md:translate-x-0'
         }`}
       >
-        <div>
+        <div className="flex-1 min-h-0 flex flex-col">
           {sidebarOpen ? (
-            <div className="h-16 px-4 flex items-center justify-between border-b-2 border-[#241610]">
+            <div className="h-16 shrink-0 px-4 flex items-center justify-between border-b-2 border-[#241610] bg-[#FFFDF9]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src="/icons/icon-192.svg"
@@ -959,7 +964,7 @@ export default function AdminConsolePage() {
               </button>
             </div>
           ) : (
-            <div className="h-16 flex items-center justify-center border-b-2 border-[#241610]">
+            <div className="h-16 shrink-0 flex items-center justify-center border-b-2 border-[#241610] bg-[#FFFDF9]">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
@@ -976,7 +981,7 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          <nav className="p-3 space-y-1.5">
+          <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.key;
@@ -2144,6 +2149,288 @@ export default function AdminConsolePage() {
                         setSiteSettings({
                           ...siteSettings,
                           footer: { ...DEFAULT_FOOTER_CONFIG, ...(siteSettings.footer || {}), copyrightText: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* ALL PUBLIC PAGES & HOME SECTIONS CONTROL */}
+              <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-4 space-y-4">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wide text-zinc-700">
+                    All Public Pages &amp; Sections Control
+                  </div>
+                  <p className="text-[11px] text-zinc-500">
+                    Show/hide any public page or homepage section and edit its live heading, subtitle, or story from Admin.
+                  </p>
+                </div>
+
+                {/* Homepage Section Toggles */}
+                <div className="bg-white rounded-xl border border-zinc-200 p-3 space-y-2.5">
+                  <div className="text-[11px] font-bold text-zinc-700">Homepage Sections</div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                    {[
+                      { key: 'showCategories', label: 'Categories Grid' },
+                      { key: 'showNewArrivals', label: 'New Arrivals' },
+                      { key: 'showArtisanJourney', label: 'Artisan Journey Banner' },
+                      { key: 'showHowItWorks', label: 'How KalaSetu Works' },
+                      { key: 'showReviews', label: 'Buyer Reviews' },
+                      { key: 'showCertifications', label: 'Certifications' },
+                      { key: 'showFooter', label: 'Website Footer' },
+                    ].map((sec) => {
+                      const hs = { ...DEFAULT_HOME_SECTIONS, ...(siteSettings.homeSections || {}) };
+                      const checked = Boolean((hs as any)[sec.key]);
+                      return (
+                        <label
+                          key={sec.key}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 cursor-pointer font-semibold text-zinc-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) =>
+                              setSiteSettings({
+                                ...siteSettings,
+                                homeSections: { ...hs, [sec.key]: e.target.checked },
+                              })
+                            }
+                          />
+                          {sec.label}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs pt-1">
+                    <div>
+                      <label className="font-semibold text-zinc-600">Artisan Journey Title</label>
+                      <input
+                        value={siteSettings.homeSections?.journeyTitle ?? DEFAULT_HOME_SECTIONS.journeyTitle}
+                        onChange={(e) =>
+                          setSiteSettings({
+                            ...siteSettings,
+                            homeSections: {
+                              ...DEFAULT_HOME_SECTIONS,
+                              ...(siteSettings.homeSections || {}),
+                              journeyTitle: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-600">Reviews Section Title</label>
+                      <input
+                        value={siteSettings.homeSections?.reviewsTitle ?? DEFAULT_HOME_SECTIONS.reviewsTitle}
+                        onChange={(e) =>
+                          setSiteSettings({
+                            ...siteSettings,
+                            homeSections: {
+                              ...DEFAULT_HOME_SECTIONS,
+                              ...(siteSettings.homeSections || {}),
+                              reviewsTitle: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Individual Public Pages Control */}
+                <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                  {(
+                    [
+                      { key: 'explore', label: 'Explore Page (/explore)' },
+                      { key: 'gallery', label: 'Gallery Page (/gallery)' },
+                      { key: 'about', label: 'About Page (/about)' },
+                      { key: 'support', label: 'Support Page (/support)' },
+                      { key: 'orders', label: 'Orders Page (/orders)' },
+                      { key: 'cart', label: 'Cart Page (/cart)' },
+                    ] as const
+                  ).map(({ key, label }) => {
+                    const pagesState = { ...DEFAULT_PUBLIC_PAGES, ...(siteSettings.pages || {}) };
+                    const pg = pagesState[key] as any;
+                    return (
+                      <div key={key} className="bg-white rounded-xl border border-zinc-200 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-zinc-800">{label}</span>
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={pg.enabled !== false}
+                              onChange={(e) =>
+                                setSiteSettings({
+                                  ...siteSettings,
+                                  pages: {
+                                    ...pagesState,
+                                    [key]: { ...pg, enabled: e.target.checked },
+                                  },
+                                })
+                              }
+                            />
+                            {pg.enabled !== false ? 'Visible' : 'Paused'}
+                          </label>
+                        </div>
+                        <input
+                          value={pg.title || ''}
+                          onChange={(e) =>
+                            setSiteSettings({
+                              ...siteSettings,
+                              pages: { ...pagesState, [key]: { ...pg, title: e.target.value } },
+                            })
+                          }
+                          placeholder="Page heading"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                        />
+                        <input
+                          value={pg.subtitle || ''}
+                          onChange={(e) =>
+                            setSiteSettings({
+                              ...siteSettings,
+                              pages: { ...pagesState, [key]: { ...pg, subtitle: e.target.value } },
+                            })
+                          }
+                          placeholder="Page subtitle"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                        />
+                        {key === 'about' && (
+                          <textarea
+                            rows={2}
+                            value={pg.storyBody || ''}
+                            onChange={(e) =>
+                              setSiteSettings({
+                                ...siteSettings,
+                                pages: { ...pagesState, [key]: { ...pg, storyBody: e.target.value } },
+                              })
+                            }
+                            placeholder="About page story paragraph"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* WEBSITE INVOICE DETAILS */}
+              <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-4 space-y-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wide text-zinc-700">
+                    Website Invoice Details (Tax / Order Invoice)
+                  </div>
+                  <p className="text-[11px] text-zinc-500">
+                    Used on every downloadable/printable customer order invoice across KalaSetu.
+                  </p>
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <label className="font-semibold text-zinc-700">Legal / Company Name</label>
+                    <input
+                      value={siteSettings.invoice?.companyName ?? DEFAULT_INVOICE_CONFIG.companyName}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), companyName: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">GSTIN</label>
+                    <input
+                      value={siteSettings.invoice?.gstin ?? DEFAULT_INVOICE_CONFIG.gstin}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), gstin: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">PAN (Optional)</label>
+                    <input
+                      value={siteSettings.invoice?.pan ?? DEFAULT_INVOICE_CONFIG.pan}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), pan: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-zinc-700">Registered Office Address</label>
+                    <input
+                      value={siteSettings.invoice?.registeredAddress ?? DEFAULT_INVOICE_CONFIG.registeredAddress}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), registeredAddress: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Invoice Prefix</label>
+                    <input
+                      value={siteSettings.invoice?.invoicePrefix ?? DEFAULT_INVOICE_CONFIG.invoicePrefix}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), invoicePrefix: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Default HSN Code</label>
+                    <input
+                      value={siteSettings.invoice?.defaultHsn ?? DEFAULT_INVOICE_CONFIG.defaultHsn}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), defaultHsn: e.target.value },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">GST % (0 if exempt)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={28}
+                      value={siteSettings.invoice?.gstPercent ?? DEFAULT_INVOICE_CONFIG.gstPercent}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), gstPercent: Number(e.target.value || 0) },
+                        })
+                      }
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-zinc-700">Authorized Signatory</label>
+                    <input
+                      value={siteSettings.invoice?.signatoryName ?? DEFAULT_INVOICE_CONFIG.signatoryName}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          invoice: { ...DEFAULT_INVOICE_CONFIG, ...(siteSettings.invoice || {}), signatoryName: e.target.value },
                         })
                       }
                       className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs"
@@ -4019,7 +4306,7 @@ export default function AdminConsolePage() {
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() => openOrderInvoicePrint(so)}
+                            onClick={() => openOrderInvoicePrint(so, siteSettings.invoice)}
                             className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-zinc-300 bg-zinc-50 text-zinc-800 font-semibold hover:bg-zinc-100"
                           >
                             <Printer className="w-3.5 h-3.5" /> Invoice
@@ -4055,6 +4342,63 @@ export default function AdminConsolePage() {
                           >
                             View Full Order
                           </button>
+                          {!isPendingVerify && !so.trackingNumber && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const res = await fetch('/api/shipping/shiprocket', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      sellerOrderId: so.id,
+                                      orderNumber: so.subOrderNumber || so.id,
+                                      orderDateIso: so.createdAt,
+                                      buyerName: so.order?.buyer?.name || 'KalaSetu Buyer',
+                                      buyerPhone: so.order?.buyer?.mobile || '9000000000',
+                                      buyerEmail: so.order?.buyer?.email,
+                                      addressLine: addr?.addressLine || 'Odisha',
+                                      city: addr?.city || 'Bhubaneswar',
+                                      state: addr?.state || 'Odisha',
+                                      pincode: addr?.pincode || '751001',
+                                      paymentMethod: so.order?.paymentMethod,
+                                      subTotalInr: so.subtotalInr || so.order?.totalInr || 500,
+                                      items: (so.items || []).map((it: any) => ({
+                                        name: it.productName,
+                                        sku: it.productId || so.subOrderNumber,
+                                        units: it.quantity || 1,
+                                        sellingPriceInr: it.unitPriceInr || 500,
+                                      })),
+                                    }),
+                                  });
+                                  const data = await res.json();
+                                  if (!res.ok) {
+                                    setMsg(data?.error || 'Could not book Shiprocket shipment.');
+                                    return;
+                                  }
+                                  setMsg(
+                                    `Shiprocket booked! AWB: ${data.shipment?.awbCode || 'Generated'} (${data.shipment?.courierName || 'Courier'})`,
+                                  );
+                                  await loadAll();
+                                } catch (err: any) {
+                                  setMsg(err?.message || 'Shiprocket booking error.');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-semibold shadow-xs"
+                            >
+                              Book Shiprocket
+                            </button>
+                          )}
+                          {so.trackingNumber && (
+                            <a
+                              href={`https://shiprocket.co/tracking/${encodeURIComponent(so.trackingNumber)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-sky-300 bg-sky-50 text-sky-900 font-semibold hover:bg-sky-100"
+                            >
+                              Track AWB: {so.trackingNumber}
+                            </a>
+                          )}
                           {isPendingVerify && (
                             <button
                               type="button"
@@ -5524,6 +5868,7 @@ export default function AdminConsolePage() {
                             ...prev,
                             metrics: data.metrics || prev.metrics,
                             reports: data.reports || prev.reports,
+                            memory: data.memory || prev.memory,
                           }));
                           setMsg(
                             `AI Audit complete! Score: ${data.report?.healthScore}/100 (${data.report?.status})${
@@ -5564,6 +5909,7 @@ export default function AdminConsolePage() {
                             ...prev,
                             metrics: data.metrics || prev.metrics,
                             reports: data.reports || prev.reports,
+                            memory: data.memory || prev.memory,
                           }));
                           setMsg(
                             data.emailSent
@@ -5784,6 +6130,7 @@ export default function AdminConsolePage() {
                             ...prev,
                             metrics: data.metrics || prev.metrics,
                             reports: data.reports || prev.reports,
+                            memory: data.memory || prev.memory,
                           }));
                           setAiPrompt('');
                         }
@@ -5904,6 +6251,70 @@ export default function AdminConsolePage() {
                   </div>
                 </div>
               </div>
+
+              {/* Stored AI Context & Decisions Memory */}
+              {aiAgentData.memory && (
+                <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-zinc-900">
+                        AI Persistent Context &amp; Decision Memory
+                      </h3>
+                      <p className="text-[11px] text-zinc-500">
+                        Stored rolling baseline ({aiAgentData.memory.baseline?.checksCount || 0} checks · Avg Health{' '}
+                        {aiAgentData.memory.baseline?.avgHealthScore ?? 100}/100) so answers stay consistent and grounded.
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-700">
+                      Last Status: {aiAgentData.memory.baseline?.lastStatus || 'HEALTHY'}
+                    </span>
+                  </div>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-3 space-y-1.5">
+                      <div className="text-[11px] font-bold text-zinc-700">Recent AI Decisions</div>
+                      {(aiAgentData.memory.decisions || []).length === 0 ? (
+                        <div className="text-[11px] text-zinc-500">No decisions recorded yet.</div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                          {(aiAgentData.memory.decisions || []).slice(0, 6).map((d: any) => (
+                            <div key={d.id} className="bg-white rounded-lg border border-zinc-200 p-2 text-[11px]">
+                              <div className="flex items-center justify-between gap-1 font-bold">
+                                <span className="text-zinc-900">{d.action}</span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] ${
+                                    d.outcome === 'ACTION_REQUIRED'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : d.outcome === 'RESOLVED'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-zinc-100 text-zinc-600'
+                                  }`}
+                                >
+                                  {d.outcome}
+                                </span>
+                              </div>
+                              <div className="text-zinc-600 truncate">{d.target}: {d.reason}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-3 space-y-1.5">
+                      <div className="text-[11px] font-bold text-zinc-700">Stored Context Notes</div>
+                      {(aiAgentData.memory.contextNotes || []).length === 0 ? (
+                        <div className="text-[11px] text-zinc-500">No context notes stored yet.</div>
+                      ) : (
+                        <ul className="space-y-1 text-[11px] text-zinc-700 max-h-40 overflow-y-auto">
+                          {(aiAgentData.memory.contextNotes || []).slice(0, 8).map((n: string, i: number) => (
+                            <li key={i} className="bg-white rounded-lg border border-zinc-200 px-2.5 py-1.5">
+                              {n}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

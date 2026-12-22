@@ -4,9 +4,11 @@ import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck, X } from 'lucid
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
+import { PublicPageDisabledNotice } from '@/components/PublicPageDisabledNotice';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
+import { DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 
 const COURIER_NEXT_STATUS: Record<string, string> = {
   LABEL_CREATED: 'PICKED_UP',
@@ -32,9 +34,23 @@ export default function BuyerOrdersPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [msg, setMsg] = useState('');
+  const [ordersCfg, setOrdersCfg] = useState(DEFAULT_PUBLIC_PAGES.orders);
+
+  useEffect(() => {
+    fetch('/api/site-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (s?.pages?.orders) setOrdersCfg({ ...DEFAULT_PUBLIC_PAGES.orders, ...s.pages.orders });
+      })
+      .catch(() => undefined);
+  }, []);
 
   const loadOrders = () => {
-    if (!user) {
+    if (ordersCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="My Orders" />;
+  }
+
+  if (!user) {
       setLoading(false);
       return;
     }
@@ -88,6 +104,10 @@ export default function BuyerOrdersPage() {
       setMsg(err.message);
     }
   };
+
+  if (ordersCfg.enabled === false) {
+    return <PublicPageDisabledNotice pageName="My Orders" />;
+  }
 
   if (!user) {
     return (
