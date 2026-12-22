@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
+import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import {
   DistrictSelect,
@@ -870,31 +871,33 @@ export default function SellerHubPage() {
   const liveProductsCount = (seller.products || []).filter((p: any) => p.status === 'APPROVED').length;
 
   return (
-    <div className="min-h-screen flex bg-[#F5F6F8] text-zinc-900 overflow-x-hidden">
+    <div className="min-h-screen flex bg-[#FAF6EE] text-[#18181B] overflow-x-hidden">
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
           className="fixed inset-0 bg-black/40 z-20 md:hidden"
         />
       )}
-      {/* COLLAPSIBLE DARK SELLER SIDEBAR (slides fully off-screen on phone when closed) */}
+      {/* COLLAPSIBLE DUTY-DOCK PILL SELLER SIDEBAR */}
       <aside
-        className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#121214] text-zinc-300 flex flex-col justify-between transition-all duration-300 ${
+        className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#FFFDF9] border-r-2 border-[#241610] text-[#241610] flex flex-col justify-between transition-all duration-300 ${
           sidebarOpen
             ? 'w-60 translate-x-0'
-            : 'w-60 -translate-x-full md:w-[72px] md:translate-x-0'
+            : 'w-60 -translate-x-full md:w-[76px] md:translate-x-0'
         }`}
       >
         <div>
           {sidebarOpen ? (
-            <div className="h-16 px-4 flex items-center justify-between border-b border-zinc-800">
+            <div className="h-16 px-4 flex items-center justify-between border-b-2 border-[#241610]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#9C3D24] text-white font-extrabold flex items-center justify-center text-sm shrink-0">
-                  KS
-                </div>
+                <img
+                  src="/icons/icon-192.svg"
+                  alt="KalaSetu"
+                  className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
+                />
                 <div className="truncate">
-                  <div className="font-bold text-white text-sm leading-none truncate">{seller.shopName}</div>
-                  <div className="text-[10px] text-amber-400 mt-0.5">Seller Dashboard</div>
+                  <div className="font-extrabold text-[#18181B] text-sm leading-none truncate">{seller.shopName}</div>
+                  <div className="text-[10px] font-bold text-[#FF7A59] mt-0.5">Seller Dashboard</div>
                 </div>
               </div>
               <button
@@ -902,26 +905,30 @@ export default function SellerHubPage() {
                 onClick={() => setSidebarOpen(false)}
                 title="Close sidebar"
                 aria-label="Close sidebar"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#232328]"
+                className="p-1.5 rounded-full text-[#241610] hover:bg-[#F6EE3A] border border-transparent hover:border-[#241610]"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="h-16 flex items-center justify-center border-b border-zinc-800">
+            <div className="h-16 flex items-center justify-center border-b-2 border-[#241610]">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 title="Open sidebar (KalaSetu)"
                 aria-label="Open sidebar"
-                className="w-10 h-10 rounded-xl bg-[#9C3D24] text-white font-extrabold flex items-center justify-center text-sm hover:bg-[#7D2E19] shadow-sm"
+                className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
-                KS
+                <img
+                  src="/icons/icon-192.svg"
+                  alt="KalaSetu"
+                  className="w-full h-full rounded-full object-cover"
+                />
               </button>
             </div>
           )}
 
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = viewSection === item.key;
@@ -936,11 +943,11 @@ export default function SellerHubPage() {
                   }}
                   title={item.label}
                   className={`w-full flex items-center ${
-                    sidebarOpen ? 'gap-2.5 px-3' : 'justify-center px-2'
-                  } py-2.5 rounded-xl text-xs font-medium transition ${
+                    sidebarOpen ? 'gap-2.5 px-3.5' : 'justify-center px-2'
+                  } py-2.5 rounded-full border border-[#241610] text-xs font-bold transition ${
                     active
-                      ? 'bg-[#232328] text-amber-400 font-semibold'
-                      : 'text-zinc-400 hover:bg-[#1C1C20] hover:text-white'
+                      ? 'bg-[#FF7A59] text-white shadow-[0_2px_0_#241610]'
+                      : 'bg-white text-[#241610] hover:bg-[#F6EE3A]/60'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -951,21 +958,21 @@ export default function SellerHubPage() {
           </nav>
         </div>
 
-        <div className="p-3 border-t border-zinc-800 space-y-2">
+        <div className="p-3 border-t-2 border-[#241610] space-y-2">
           {sidebarOpen && (
-            <div className="px-1">
-              <div className="text-xs text-white font-semibold truncate">{seller.makerName}</div>
-              <div className="text-[10px] text-emerald-400">{seller.status}</div>
+            <div className="px-2">
+              <div className="text-xs text-[#18181B] font-extrabold truncate">{seller.makerName}</div>
+              <div className="text-[10px] font-bold text-[#1D8C71]">{seller.status}</div>
             </div>
           )}
           <Link
             href="/"
             title="Visit Storefront"
             className={`w-full flex items-center ${
-              sidebarOpen ? 'gap-2 px-3' : 'justify-center px-2'
-            } py-2 rounded-xl bg-[#1C1C20] hover:bg-zinc-800 text-xs text-zinc-300`}
+              sidebarOpen ? 'gap-2 px-3.5' : 'justify-center px-2'
+            } py-2 rounded-full bg-white border border-[#241610] hover:bg-[#93AEFA]/40 text-xs font-bold text-[#241610]`}
           >
-            <ExternalLink className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             {sidebarOpen && <span>Storefront</span>}
           </Link>
           <button
@@ -975,8 +982,8 @@ export default function SellerHubPage() {
             }}
             title="Sign Out"
             className={`w-full flex items-center ${
-              sidebarOpen ? 'gap-2 px-3' : 'justify-center px-2'
-            } py-2 rounded-xl bg-[#1C1C20] hover:bg-zinc-800 text-xs text-zinc-300`}
+              sidebarOpen ? 'gap-2 px-3.5' : 'justify-center px-2'
+            } py-2 rounded-full bg-white border border-[#241610] hover:bg-[#FF7A59] hover:text-white text-xs font-bold text-[#241610]`}
           >
             <LogOut className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             {sidebarOpen && <span>Sign Out</span>}
@@ -987,11 +994,11 @@ export default function SellerHubPage() {
       {/* MAIN CONTENT (full 100% width on phone when drawer is closed) */}
       <div
         className={`flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden transition-all duration-300 ${
-          sidebarOpen ? 'ml-0 md:ml-60' : 'ml-0 md:ml-[72px]'
+          sidebarOpen ? 'ml-0 md:ml-60' : 'ml-0 md:ml-[76px]'
         }`}
       >
         {/* SECTION HEADER BAR (shown for every section) */}
-        <header className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-zinc-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <header className="sticky top-0 z-10 bg-[#FFFDF9]/95 backdrop-blur border-b-2 border-[#241610] px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -1040,102 +1047,160 @@ export default function SellerHubPage() {
             </div>
           )}
 
-          {/* 1. DASHBOARD OVERVIEW */}
-          {viewSection === 'dashboard' && (
-            <div className="space-y-5">
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-1.5">
-                  <div className="text-xs text-zinc-500 flex items-center justify-between">
-                    <span>Your Total Sales</span>
-                    <TrendingUp className="w-4 h-4 text-emerald-600" />
-                  </div>
-                  <div className="text-2xl font-bold">₹{totalSales.toLocaleString('en-IN')}</div>
-                  <div className="text-[11px] text-zinc-500">{orders.length} total seller orders</div>
-                </div>
-                <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-1.5">
-                  <div className="text-xs text-zinc-500 flex items-center justify-between">
-                    <span>New Orders to Confirm</span>
-                    <ClipboardList className="w-4 h-4 text-amber-600" />
-                  </div>
-                  <div className="text-2xl font-bold">{newOrderCount}</div>
-                  <button
-                    onClick={() => setViewSection('orders')}
-                    className="text-[11px] font-semibold text-[#9C3D24] hover:underline"
-                  >
-                    Open Orders →
-                  </button>
-                </div>
-                <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-1.5">
-                  <div className="text-xs text-zinc-500 flex items-center justify-between">
-                    <span>Products &amp; Stories</span>
-                    <PlusCircle className="w-4 h-4 text-blue-600" />
-                  </div>
-                  <div className="text-2xl font-bold">{seller.products?.length || 0}</div>
-                  <div className="text-[11px] text-zinc-500">{liveProductsCount} approved &amp; live</div>
-                </div>
-                <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-1.5">
-                  <div className="text-xs text-zinc-500 flex items-center justify-between">
-                    <span>Net Earnings</span>
-                    <Wallet className="w-4 h-4 text-emerald-700" />
-                  </div>
-                  <div className="text-2xl font-bold">₹{netEarnings.toLocaleString('en-IN')}</div>
-                  <div className="text-[11px] text-zinc-500">After 15% comm + 0.5% TCS</div>
-                </div>
-              </div>
-
-              <div className="grid lg:grid-cols-2 gap-5">
-                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-sm">Recent Orders for {seller.shopName}</h3>
-                    <button onClick={() => setViewSection('orders')} className="text-xs text-[#9C3D24] font-semibold underline">
-                      View All
-                    </button>
-                  </div>
-                  {orders.length === 0 ? (
-                    <div className="text-xs text-zinc-500 py-6 text-center">No orders forwarded to your shop yet.</div>
-                  ) : (
-                    <div className="space-y-2">
-                      {orders.slice(0, 4).map((so) => (
-                        <div key={so.id} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200/70 flex items-center justify-between text-xs">
-                          <div>
-                            <div className="font-bold">{so.subOrderNumber}</div>
-                            <div className="text-zinc-500">{so.order?.recipientName} · {so.order?.city}</div>
-                          </div>
-                          <div className="text-right">
-                            <div className="font-bold">₹{so.amountInr}</div>
-                            <span className="text-[10px] font-semibold text-amber-700">{so.status}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-sm">Admin Messages ({adminMessages.length})</h3>
-                    <button onClick={() => setViewSection('messages')} className="text-xs text-[#9C3D24] font-semibold underline">
-                      View All
-                    </button>
-                  </div>
-                  {adminMessages.length === 0 ? (
-                    <div className="text-xs text-zinc-500 py-6 text-center">No messages from KalaSetu Admin.</div>
-                  ) : (
-                    <div className="space-y-2">
-                      {adminMessages.slice(0, 4).map((m: any) => (
-                        <div key={m.id} className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70 text-xs">
-                          <div className="text-zinc-900">{m.message}</div>
-                          <div className="text-[10px] text-zinc-500 mt-1">
-                            {new Date(m.created_at).toLocaleDateString('en-IN')}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 1. DASHBOARD OVERVIEW (DutyDock Neo-Brutalist Pastel UI) */}
+          {viewSection === 'dashboard' && (() => {
+            const sellerProducts: any[] = seller.products || [];
+            const deliveredOrders = orders.filter((o) => o.status === 'DELIVERED').length;
+            const ongoingOrders = orders.filter((o) =>
+              ['ACCEPTED', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY'].includes(o.status),
+            ).length;
+            const pendingOrders = Math.max(0, orders.length - deliveredOrders - ongoingOrders);
+            return (
+              <NeoDashboardOverview
+                mode="seller"
+                primaryCtaLabel="Add Product"
+                onPrimaryCta={() => {
+                  setViewSection('products');
+                  setShowAddProduct(true);
+                }}
+                quickTabs={[
+                  { label: 'Overview', onClick: () => setViewSection('dashboard'), active: true },
+                  { label: 'Orders', onClick: () => setViewSection('orders') },
+                  { label: 'Products', onClick: () => setViewSection('products') },
+                  { label: 'Earnings', onClick: () => setViewSection('earnings') },
+                  { label: 'Bank', onClick: () => setViewSection('bank') },
+                ]}
+                kpis={[
+                  {
+                    label: 'Shop Products',
+                    value: `${liveProductsCount} / ${sellerProducts.length}`,
+                    sub: 'Approved & Live',
+                    tone: 'blue',
+                    icon: 'store',
+                  },
+                  {
+                    label: 'Total Sales',
+                    value: `₹${totalSales.toLocaleString('en-IN')}`,
+                    sub: `${orders.length} orders · ${newOrderCount} new`,
+                    tone: 'yellow',
+                    icon: 'trending',
+                  },
+                  {
+                    label: 'Net Earnings',
+                    value: `₹${netEarnings.toLocaleString('en-IN')}`,
+                    sub: 'After 15% comm + 0.5% TCS',
+                    tone: 'teal',
+                    icon: 'package',
+                  },
+                ]}
+                progressStats={{
+                  total: orders.length,
+                  completed: deliveredOrders,
+                  delayed: pendingOrders,
+                  ongoing: ongoingOrders,
+                  label: 'Order Progress',
+                }}
+                tableTitle={`Recent Orders · ${seller.shopName}`}
+                tableActionLabel="All Orders"
+                onTableAction={() => setViewSection('orders')}
+                rows={orders.slice(0, 6).map((so) => {
+                  const status: 'Complete' | 'On going' | 'Pending' =
+                    so.status === 'DELIVERED'
+                      ? 'Complete'
+                      : ['ACCEPTED', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY'].includes(so.status)
+                        ? 'On going'
+                        : 'Pending';
+                  const progress =
+                    so.status === 'DELIVERED'
+                      ? 100
+                      : so.status === 'OUT_FOR_DELIVERY'
+                        ? 85
+                        : so.status === 'DISPATCHED'
+                          ? 70
+                          : so.status === 'PACKED'
+                            ? 50
+                            : so.status === 'ACCEPTED'
+                              ? 35
+                              : 15;
+                  return {
+                    id: so.id,
+                    title: so.subOrderNumber || `Order ${String(so.id).slice(0, 6)}`,
+                    subtitle: `${so.order?.recipientName || 'Buyer'} · ₹${Number(so.amountInr || 0).toLocaleString('en-IN')}`,
+                    date: so.createdAt ? new Date(so.createdAt).toLocaleDateString('en-IN') : 'Today',
+                    status,
+                    statusLabel:
+                      status === 'Complete'
+                        ? 'Complete'
+                        : status === 'On going'
+                          ? 'On going'
+                          : 'Pending',
+                    progress,
+                    avatarText: String(so.order?.recipientName || 'B').slice(0, 2).toUpperCase(),
+                  };
+                })}
+                tasksTitle="Shop Checklist"
+                tasks={[
+                  {
+                    id: 't-new-orders',
+                    title: `Confirm ${newOrderCount} new order(s)`,
+                    meta: 'Accept & pack forwarded buyer parcels',
+                    priority: newOrderCount > 0 ? 'High' : 'Low',
+                    status: newOrderCount > 0 ? 'Pending' : 'Complete',
+                    done: newOrderCount === 0,
+                    onClick: () => setViewSection('orders'),
+                  },
+                  {
+                    id: 't-products',
+                    title: `${liveProductsCount} live product(s) published`,
+                    meta: 'Add crafts with Category, Subcategory & Making Story',
+                    priority: liveProductsCount > 0 ? 'Low' : 'High',
+                    status: liveProductsCount > 0 ? 'Complete' : 'In review',
+                    done: liveProductsCount > 0,
+                    onClick: () => setViewSection('products'),
+                  },
+                  {
+                    id: 't-bank',
+                    title: 'Verify Bank Account & IFSC for payouts',
+                    meta: seller.bankAccountName ? `Saved: ${seller.bankAccountName}` : 'Required for settlements',
+                    priority: seller.bankAccountNumber && seller.bankAccountNumber !== 'PENDING' ? 'Low' : 'Medium',
+                    status: seller.bankAccountNumber && seller.bankAccountNumber !== 'PENDING' ? 'Complete' : 'Pending',
+                    done: Boolean(seller.bankAccountNumber && seller.bankAccountNumber !== 'PENDING'),
+                    onClick: () => setViewSection('bank'),
+                  },
+                  {
+                    id: 't-gallery',
+                    title: 'Maintain your private Seller Gallery',
+                    meta: 'Upload craft photos isolated from public admin assets',
+                    priority: 'Medium',
+                    status: 'In review',
+                    done: false,
+                    onClick: () => setViewSection('gallery'),
+                  },
+                ]}
+                feedTitle="Admin & Orders Feed"
+                feed={[
+                  ...adminMessages.slice(0, 5).map((m: any) => ({
+                    id: `m-${m.id}`,
+                    name: 'KalaSetu Admin',
+                    text: m.message || 'Verification update',
+                    time: m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : 'Now',
+                    type: 'Messages' as const,
+                    avatarText: 'KS',
+                    avatarBg: 'bg-[#F6EE3A]',
+                  })),
+                  ...orders.slice(0, 5).map((so: any) => ({
+                    id: `o-${so.id}`,
+                    name: so.order?.recipientName || 'Buyer Order',
+                    text: `${so.subOrderNumber} · ₹${Number(so.amountInr || 0).toLocaleString('en-IN')} (${so.status})`,
+                    time: so.createdAt ? new Date(so.createdAt).toLocaleDateString('en-IN') : 'Now',
+                    type: 'Orders' as const,
+                    avatarText: String(so.order?.recipientName || 'O').slice(0, 2).toUpperCase(),
+                    avatarBg: 'bg-[#2BB896]',
+                  })),
+                ]}
+              />
+            );
+          })()}
 
           {/* 2. ORDERS SECTION */}
           {viewSection === 'orders' && (

@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CertificationsStrip } from '@/components/CertificationsStrip';
+import { CurvedYellowRibbon } from '@/components/CurvedYellowRibbon';
 import { ProductCard } from '@/components/ProductCard';
 import { QrScannerModal } from '@/components/QrScannerModal';
 import { LoadMoreSentinel, ScrollSection } from '@/components/ScrollSection';
@@ -183,18 +184,18 @@ export default function HomePage() {
       </section>
       )}
 
-      {/* HANDLOOM-TEXTURED FOREST GREEN MARQUEE TRUST STRIP */}
+      {/* SUNNY YELLOW HANDLOOM MARQUEE TRUST STRIP */}
       <section
-        className="relative overflow-hidden text-[#FDFBF2] -mt-10 shadow-sm border-y border-[#8F281C]/60"
+        className="relative overflow-hidden text-[#241610] -mt-10 shadow-sm border-y-2 border-[#241610]"
         style={{
-          backgroundColor: '#103A2B',
+          backgroundColor: '#F7D638',
           backgroundImage:
-            'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 0), linear-gradient(115deg, rgba(16,58,43,0.96) 0%, rgba(16,58,43,0.9) 34%, rgba(143,40,28,0.88) 34.5%, rgba(143,40,28,0.88) 44%, rgba(16,58,43,0.92) 44.5%, rgba(16,58,43,0.96) 100%)',
+            'radial-gradient(rgba(36,22,16,0.08) 1px, transparent 0), linear-gradient(115deg, rgba(247,214,56,0.98) 0%, rgba(253,224,71,0.96) 36%, rgba(245,196,24,0.94) 36.5%, rgba(245,196,24,0.94) 46%, rgba(247,214,56,0.98) 46.5%, rgba(253,224,71,0.96) 100%)',
           backgroundSize: '6px 6px, 100% 100%',
         }}
       >
-        <div className="py-1.5 overflow-hidden">
-          <div className="ks-marquee-track items-center text-[11px] font-bold tracking-wider uppercase whitespace-nowrap">
+        <div className="py-2 overflow-hidden">
+          <div className="ks-marquee-track items-center text-[11px] font-extrabold tracking-wider uppercase whitespace-nowrap">
             {[0, 1].map((dup) => (
               <div key={dup} className="flex items-center gap-12 sm:gap-20 pr-12 sm:pr-20">
                 {(settings.trustItems && settings.trustItems.length > 0
@@ -204,7 +205,7 @@ export default function HomePage() {
                   const Icon = idx % 3 === 0 ? CreditCard : idx % 3 === 1 ? Star : Truck;
                   return (
                     <div key={`${dup}-${idx}`} className="flex items-center gap-2">
-                      <span className="p-1 rounded-full bg-[#FDE047] text-[#241610] shadow-xs">
+                      <span className="p-1 rounded-full bg-[#241610] text-[#FDE047] shadow-xs">
                         <Icon className={`w-3.5 h-3.5 ${idx % 3 === 1 ? 'fill-current' : ''}`} />
                       </span>
                       <span>{item}</span>
@@ -267,6 +268,16 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      {/* CURVED LOOPING YELLOW HERITAGE RIBBON (between Categories & New Arrivals) */}
+      <CurvedYellowRibbon
+        variant="left-loop"
+        items={
+          settings.trustItems && settings.trustItems.length > 0
+            ? settings.trustItems
+            : DEFAULT_TRUST_ITEMS
+        }
+      />
 
       {/* NEW ARRIVALS (Lazy-loaded on scroll, reveals products in batches) */}
       <ScrollSection skeletonHeight="h-72" onEnterView={loadProducts}>
@@ -481,6 +492,17 @@ export default function HomePage() {
         </div>
       </section>
       </ScrollSection>
+
+      {/* SECOND CURVED LOOPING YELLOW RIBBON (above Verified Buyer Reviews) */}
+      <CurvedYellowRibbon
+        variant="right-loop"
+        items={[
+          'KNOW THE HANDS BEHIND IT',
+          'VERIFIED MAKING STORIES',
+          'DIRECT FROM ARTISAN VILLAGES',
+          'ODISHA HANDLOOM & CRAFTS',
+        ]}
+      />
 
       {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (Lazy-loaded on scroll, zero backdrop-blur jank) */}
       <ScrollSection skeletonHeight="h-64" onEnterView={loadReviews}>

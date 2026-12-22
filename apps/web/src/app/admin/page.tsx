@@ -9,6 +9,7 @@ import {
   Bot,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   CreditCard,
@@ -45,6 +46,7 @@ import {
 import { useEffect, useState } from 'react';
 import { AdminBuyersSection } from '@/components/AdminBuyersSection';
 import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
+import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
@@ -105,6 +107,8 @@ export default function AdminConsolePage() {
 
   // Dashboard state
   const [tab, setTab] = useState<AdminTab>('dashboard');
+  const [dashboardSlide, setDashboardSlide] = useState<0 | 1>(0);
+  const [dashTouchStartX, setDashTouchStartX] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [adminMenuHover, setAdminMenuHover] = useState(false);
   const [adminMenuPinned, setAdminMenuPinned] = useState(false);
@@ -893,33 +897,33 @@ export default function AdminConsolePage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F5F6F8] text-zinc-900 overflow-x-hidden">
+    <div className="min-h-screen flex bg-[#FAF6EE] text-[#18181B] overflow-x-hidden">
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
           className="fixed inset-0 bg-black/40 z-20 md:hidden"
         />
       )}
-      {/* COLLAPSIBLE FIXED DARK SIDEBAR (slides fully off-screen on phone when closed) */}
+      {/* COLLAPSIBLE DUTY-DOCK PILL SIDEBAR (slides fully off-screen on phone when closed) */}
       <aside
-        className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#121214] text-zinc-300 flex flex-col justify-between transition-all duration-300 ${
+        className={`fixed top-0 left-0 h-screen z-30 overflow-y-auto bg-[#FFFDF9] border-r-2 border-[#241610] text-[#241610] flex flex-col justify-between transition-all duration-300 ${
           sidebarOpen
             ? 'w-60 translate-x-0'
-            : 'w-60 -translate-x-full md:w-[72px] md:translate-x-0'
+            : 'w-60 -translate-x-full md:w-[76px] md:translate-x-0'
         }`}
       >
         <div>
           {sidebarOpen ? (
-            <div className="h-16 px-4 flex items-center justify-between border-b border-zinc-800">
+            <div className="h-16 px-4 flex items-center justify-between border-b-2 border-[#241610]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src="/icons/icon-192.svg"
                   alt="KalaSetu"
-                  className="w-8 h-8 rounded-full border border-amber-400/60 shrink-0 bg-white object-cover"
+                  className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
                 />
                 <div className="truncate">
-                  <div className="font-bold text-white text-sm leading-none">KalaSetu</div>
-                  <div className="text-[10px] text-amber-400 mt-0.5">
+                  <div className="font-extrabold text-[#18181B] text-sm leading-none">KalaSetu</div>
+                  <div className="text-[10px] font-bold text-[#FF7A59] mt-0.5">
                     {activeAdmin.isPrimary ? 'Admin Console' : 'Sub-Admin Console'}
                   </div>
                 </div>
@@ -929,19 +933,19 @@ export default function AdminConsolePage() {
                 onClick={() => setSidebarOpen(false)}
                 title="Close sidebar"
                 aria-label="Close sidebar"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#232328]"
+                className="p-1.5 rounded-full text-[#241610] hover:bg-[#F6EE3A] border border-transparent hover:border-[#241610]"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="h-16 flex items-center justify-center border-b border-zinc-800">
+            <div className="h-16 flex items-center justify-center border-b-2 border-[#241610]">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 title="Open sidebar (KalaSetu)"
                 aria-label="Open sidebar"
-                className="w-10 h-10 rounded-full p-0.5 bg-white border border-amber-400/60 hover:scale-105 transition shadow-sm flex items-center justify-center overflow-hidden"
+                className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
                 <img
                   src="/icons/icon-192.svg"
@@ -952,7 +956,7 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.key;
@@ -967,11 +971,11 @@ export default function AdminConsolePage() {
                   }}
                   title={item.label}
                   className={`w-full flex items-center ${
-                    sidebarOpen ? 'gap-2.5 px-3' : 'justify-center px-2'
-                  } py-2.5 rounded-xl text-xs font-medium transition ${
+                    sidebarOpen ? 'gap-2.5 px-3.5' : 'justify-center px-2'
+                  } py-2 rounded-full border border-[#241610] text-xs font-bold transition ${
                     active
-                      ? 'bg-[#232328] text-amber-400 font-semibold'
-                      : 'text-zinc-400 hover:bg-[#1C1C20] hover:text-white'
+                      ? 'bg-[#FF7A59] text-white shadow-[0_2px_0_#241610]'
+                      : 'bg-white text-[#241610] hover:bg-[#F6EE3A]/60'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -983,7 +987,7 @@ export default function AdminConsolePage() {
             {/* ADMIN PROFILE HOVER/EXPANDABLE GROUP (Contains AI Agent, Public Site Editor, System Health & APIs, Payment Controls) */}
             {adminProfileSubItems.length > 0 && (
             <div
-              className="pt-1 mt-1 border-t border-zinc-800/80 relative"
+              className="pt-2 mt-2 border-t border-[#241610]/20 relative"
               onMouseEnter={() => setAdminMenuHover(true)}
               onMouseLeave={() => setAdminMenuHover(false)}
             >
@@ -995,11 +999,11 @@ export default function AdminConsolePage() {
                 }}
                 title="Admin Profile (Hover for System Health, Payments, Public Site Editor & AI Agent)"
                 className={`w-full flex items-center ${
-                  sidebarOpen ? 'justify-between px-3' : 'justify-center px-2'
-                } py-2.5 rounded-xl text-xs font-medium transition ${
+                  sidebarOpen ? 'justify-between px-3.5' : 'justify-center px-2'
+                } py-2 rounded-full border border-[#241610] text-xs font-bold transition ${
                   isInAdminProfileGroup
-                    ? 'bg-[#232328] text-amber-400 font-semibold'
-                    : 'text-zinc-300 hover:bg-[#1C1C20] hover:text-white'
+                    ? 'bg-[#FF7A59] text-white shadow-[0_2px_0_#241610]'
+                    : 'bg-white text-[#241610] hover:bg-[#F6EE3A]/60'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -1009,7 +1013,7 @@ export default function AdminConsolePage() {
                 {sidebarOpen && (
                   <ChevronRight
                     className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
-                      adminMenuHover || adminMenuPinned || isInAdminProfileGroup ? 'rotate-90 text-amber-400' : 'text-zinc-500'
+                      adminMenuHover || adminMenuPinned || isInAdminProfileGroup ? 'rotate-90' : 'text-[#241610]/70'
                     }`}
                   />
                 )}
@@ -1017,7 +1021,7 @@ export default function AdminConsolePage() {
 
               {/* Inline expanded submenu when sidebar is open */}
               {sidebarOpen && (adminMenuHover || adminMenuPinned || isInAdminProfileGroup) && (
-                <div className="mt-1 ml-4 pl-2.5 border-l border-zinc-700/80 space-y-0.5">
+                <div className="mt-1.5 ml-3 pl-2.5 border-l-2 border-[#241610]/25 space-y-1">
                   {adminProfileSubItems.map((sub) => {
                     const SubIcon = sub.icon;
                     const subActive = tab === sub.key;
@@ -1031,10 +1035,10 @@ export default function AdminConsolePage() {
                             setSidebarOpen(false);
                           }
                         }}
-                        className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-medium transition ${
+                        className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-bold transition ${
                           subActive
-                            ? 'bg-amber-500/20 text-amber-300 font-semibold'
-                            : 'text-zinc-400 hover:bg-[#1C1C20] hover:text-white'
+                            ? 'bg-[#F6EE3A] border-[#241610] text-[#18181B]'
+                            : 'bg-white/70 border-transparent hover:border-[#241610] text-[#241610]'
                         }`}
                       >
                         <SubIcon className="w-3.5 h-3.5 shrink-0" />
@@ -1083,9 +1087,9 @@ export default function AdminConsolePage() {
           </nav>
         </div>
 
-        <div className="p-3 border-t border-zinc-800 space-y-2">
+        <div className="p-3 border-t-2 border-[#241610] space-y-2">
           {sidebarOpen && (
-            <div className="px-1 text-xs text-white font-semibold truncate">{activeAdmin.name}</div>
+            <div className="px-2 text-xs text-[#18181B] font-extrabold truncate">{activeAdmin.name}</div>
           )}
           <button
             onClick={async () => {
@@ -1102,10 +1106,10 @@ export default function AdminConsolePage() {
             }}
             title="Sign Out"
             className={`w-full flex items-center ${
-              sidebarOpen ? 'gap-2 px-3' : 'justify-center px-2'
-            } py-2 rounded-xl bg-[#1C1C20] hover:bg-zinc-800 text-xs text-zinc-300`}
+              sidebarOpen ? 'gap-2 px-3.5' : 'justify-center px-2'
+            } py-2 rounded-full bg-white border border-[#241610] hover:bg-[#FF7A59] hover:text-white text-xs font-bold text-[#241610]`}
           >
-            <LogOut className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
             {sidebarOpen && <span>Sign Out</span>}
           </button>
         </div>
@@ -1114,11 +1118,11 @@ export default function AdminConsolePage() {
       {/* MAIN CONTENT (full 100% width on phone when drawer is closed) */}
       <div
         className={`flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden transition-all duration-300 ${
-          sidebarOpen ? 'ml-0 md:ml-60' : 'ml-0 md:ml-[72px]'
+          sidebarOpen ? 'ml-0 md:ml-60' : 'ml-0 md:ml-[76px]'
         }`}
       >
         {/* SECTION HEADER BAR (shown for every section) */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-zinc-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <header className="sticky top-0 z-20 bg-[#FFFDF9]/95 backdrop-blur border-b-2 border-[#241610] px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -1170,61 +1174,300 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* DASHBOARD TAB */}
-          {tab === 'dashboard' && (
-            <div className="space-y-4">
-              <AdminDashboardCharts
-                orders={orders}
-                sellers={sellers}
-                products={products}
-                returns={returns}
-                problems={problems}
-                categories={siteSettings.featuredCategories || []}
-                onNavigate={(nextTab) => setTab(nextTab as AdminTab)}
-              />
+          {/* DASHBOARD TAB — 2 SMOOTH SLIDES: Slide 1 = Analytics & Charts | Slide 2 = New Pastel Pill Dashboard UI */}
+          {tab === 'dashboard' && (() => {
+            const deliveredOrders = orders.filter((o) =>
+              o.status === 'DELIVERED' ||
+              (o.sellerOrders || []).every((so: any) => so.status === 'DELIVERED'),
+            ).length;
+            const pendingSellers = sellers.filter((s) => s.status !== 'VERIFIED').length;
+            const pendingProducts = products.filter((p) => p.status !== 'APPROVED').length;
+            const openTickets = supportTickets.filter((t) => t.status === 'PENDING').length;
+            const ongoingCount = Math.max(0, totalOrders - deliveredOrders - problems.length);
+            return (
+              <div
+                className="space-y-4 overflow-hidden"
+                onTouchStart={(e) => setDashTouchStartX(e.touches[0]?.clientX ?? null)}
+                onTouchEnd={(e) => {
+                  if (dashTouchStartX === null) return;
+                  const endX = e.changedTouches[0]?.clientX ?? dashTouchStartX;
+                  const delta = endX - dashTouchStartX;
+                  if (delta < -50 && dashboardSlide === 0) setDashboardSlide(1);
+                  else if (delta > 50 && dashboardSlide === 1) setDashboardSlide(0);
+                  setDashTouchStartX(null);
+                }}
+              >
+                {/* Slide Switcher Bar (Slide right→left or click tabs/arrows) */}
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FFFDF9] rounded-full border border-[#241610] px-2 py-1.5 shadow-[0_2px_0_#241610]">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDashboardSlide(0)}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                        dashboardSlide === 0
+                          ? 'bg-[#18181B] text-[#FDE047] border-[#241610]'
+                          : 'bg-white text-[#241610] border-transparent hover:border-[#241610]'
+                      }`}
+                    >
+                      1 · Analytics &amp; Charts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDashboardSlide(1)}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                        dashboardSlide === 1
+                          ? 'bg-[#FF7A59] text-white border-[#241610]'
+                          : 'bg-white text-[#241610] border-transparent hover:border-[#241610]'
+                      }`}
+                    >
+                      2 · Operations UI
+                    </button>
+                  </div>
 
-              {/* LIVE PRODUCTS IN SMALL BOXES */}
-              <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-bold text-sm">Live Products ({products.length})</h2>
-                  <button
-                    onClick={() => setTab('products')}
-                    className="text-xs font-semibold text-amber-700 hover:underline"
-                  >
-                    Manage All →
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {products.map((p) => (
-                    <div key={p.id} className="rounded-xl border border-zinc-200 bg-zinc-50 overflow-hidden flex flex-col">
-                      <SkeletonImage
-                        src={p.images?.[0]}
-                        alt={p.name}
-                        containerClassName="relative w-full h-24 overflow-hidden bg-white"
-                        className="w-full h-24 object-cover"
-                        fallbackLabel={p.name.replace('[SAMPLE] ', '')}
+                  <div className="flex items-center gap-2 pr-1">
+                    <span className="hidden sm:inline text-[10px] font-semibold text-zinc-500">
+                      Swipe right → left for Slide 2
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`h-2 rounded-full transition-all ${
+                          dashboardSlide === 0 ? 'w-5 bg-[#241610]' : 'w-2 bg-zinc-300'
+                        }`}
                       />
-                      <div className="p-2.5 space-y-1 text-[11px] flex-1 flex flex-col justify-between">
-                        <div className="font-semibold line-clamp-1">{p.name.replace('[SAMPLE] ', '')}</div>
+                      <span
+                        className={`h-2 rounded-full transition-all ${
+                          dashboardSlide === 1 ? 'w-5 bg-[#FF7A59]' : 'w-2 bg-zinc-300'
+                        }`}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Previous dashboard slide"
+                      disabled={dashboardSlide === 0}
+                      onClick={() => setDashboardSlide(0)}
+                      className="w-7 h-7 rounded-full border border-[#241610] bg-white hover:bg-[#F6EE3A] flex items-center justify-center disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next dashboard slide"
+                      disabled={dashboardSlide === 1}
+                      onClick={() => setDashboardSlide(1)}
+                      className="w-7 h-7 rounded-full border border-[#241610] bg-white hover:bg-[#FF7A59] hover:text-white flex items-center justify-center disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sliding 2-Panel Track (Right → Left smooth glide) */}
+                <div className="w-full overflow-hidden">
+                  <div
+                    className="flex w-[200%] items-start transition-transform duration-500 ease-in-out"
+                    style={{ transform: dashboardSlide === 0 ? 'translateX(0%)' : 'translateX(-50%)' }}
+                  >
+                    {/* SLIDE 1: Statistical Charts & Live Products (Uploaded Image 1) */}
+                    <div className="w-1/2 shrink-0 pr-0.5 space-y-5 min-w-0">
+                      <AdminDashboardCharts
+                        orders={orders}
+                        sellers={sellers}
+                        products={products}
+                        returns={returns}
+                        problems={problems}
+                        categories={siteSettings.featuredCategories || []}
+                        onNavigate={(nextTab) => setTab(nextTab as AdminTab)}
+                      />
+
+                      {/* LIVE PRODUCTS IN SMALL BOXES */}
+                      <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-zinc-900">₹{p.priceInr}</span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                              p.status === 'APPROVED'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
+                          <h2 className="font-bold text-sm">Live Products ({products.length})</h2>
+                          <button
+                            onClick={() => setTab('products')}
+                            className="text-xs font-semibold text-amber-700 hover:underline"
                           >
-                            {p.status === 'APPROVED' ? 'LIVE' : 'PENDING'}
-                          </span>
+                            Manage All →
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                          {products.map((p) => (
+                            <div key={p.id} className="rounded-xl border border-zinc-200 bg-zinc-50 overflow-hidden flex flex-col">
+                              <SkeletonImage
+                                src={p.images?.[0]}
+                                alt={p.name}
+                                containerClassName="relative w-full h-24 overflow-hidden bg-white"
+                                className="w-full h-24 object-cover"
+                                fallbackLabel={p.name.replace('[SAMPLE] ', '')}
+                              />
+                              <div className="p-2.5 space-y-1 text-[11px] flex-1 flex flex-col justify-between">
+                                <div className="font-semibold line-clamp-1">{p.name.replace('[SAMPLE] ', '')}</div>
+                                <div className="flex items-center justify-between">
+                                  <span className="font-bold text-zinc-900">₹{p.priceInr}</span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                      p.status === 'APPROVED'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {p.status === 'APPROVED' ? 'LIVE' : 'PENDING'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     </div>
-                  ))}
+
+                    {/* SLIDE 2: New Pastel Pill Operations Dashboard UI */}
+                    <div className="w-1/2 shrink-0 pl-0.5 min-w-0">
+                      <NeoDashboardOverview
+                        mode="admin"
+                        primaryCtaLabel="Verify Sellers"
+                        onPrimaryCta={() => setTab('sellers')}
+                        quickTabs={[
+                          { label: 'Overview', onClick: () => setDashboardSlide(0) },
+                          { label: 'Operations', onClick: () => setDashboardSlide(1), active: true },
+                          { label: 'Orders', onClick: () => setTab('orders') },
+                          { label: 'Buyers', onClick: () => setTab('buyers') },
+                          { label: 'Approve Stories', onClick: () => setTab('products') },
+                          { label: 'Ads & Offers', onClick: () => setTab('ads') },
+                        ]}
+                        kpis={[
+                          {
+                            label: 'Verified Sellers',
+                            value: `${verifiedSellers} / ${sellers.length}`,
+                            sub: `${pendingSellers} awaiting approval`,
+                            tone: 'blue',
+                            icon: 'store',
+                          },
+                          {
+                            label: 'Marketplace GMV',
+                            value: `₹${Number(gmv || 0).toLocaleString('en-IN')}`,
+                            sub: `${totalOrders} total orders`,
+                            tone: 'yellow',
+                            icon: 'trending',
+                          },
+                          {
+                            label: 'Live Crafts',
+                            value: `${approvedProducts} / ${products.length}`,
+                            sub: `${pendingProducts} pending review`,
+                            tone: 'teal',
+                            icon: 'package',
+                          },
+                        ]}
+                        progressStats={{
+                          total: totalOrders,
+                          completed: deliveredOrders,
+                          delayed: problems.length,
+                          ongoing: ongoingCount,
+                          label: 'Overall Progress',
+                        }}
+                        tableTitle="Marketplace Orders & Fulfillment"
+                        tableActionLabel="All Orders"
+                        onTableAction={() => setTab('orders')}
+                        rows={orders.slice(0, 6).map((o) => {
+                          const hasProblem = problems.some((pr) => pr.id === o.id);
+                          const isDone =
+                            o.status === 'DELIVERED' ||
+                            (Array.isArray(o.sellerOrders) &&
+                              o.sellerOrders.length > 0 &&
+                              o.sellerOrders.every((so: any) => so.status === 'DELIVERED'));
+                          const status: 'Complete' | 'On going' | 'Pending' = isDone
+                            ? 'Complete'
+                            : hasProblem
+                              ? 'Pending'
+                              : 'On going';
+                          const progress = isDone ? 100 : hasProblem ? 25 : 62;
+                          return {
+                            id: o.id,
+                            title: o.orderNumber || `Order ${String(o.id).slice(0, 6)}`,
+                            subtitle: `${o.recipientName || o.buyer?.name || 'Buyer'} · ₹${Number(o.totalInr || 0).toLocaleString('en-IN')}`,
+                            date: o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : 'Today',
+                            status,
+                            statusLabel: isDone ? 'Complete' : hasProblem ? 'Delayed' : 'On going',
+                            progress,
+                            avatarText: String(o.recipientName || o.buyer?.name || 'B').slice(0, 2).toUpperCase(),
+                          };
+                        })}
+                        tasksTitle="Priority Admin Actions"
+                        tasks={[
+                          {
+                            id: 'adm-sellers',
+                            title: `Review ${pendingSellers} seller application(s)`,
+                            meta: 'Verify artisan details & bank account before listing',
+                            priority: pendingSellers > 0 ? 'High' : 'Low',
+                            status: pendingSellers > 0 ? 'Pending' : 'Complete',
+                            done: pendingSellers === 0,
+                            onClick: () => setTab('sellers'),
+                          },
+                          {
+                            id: 'adm-products',
+                            title: `Approve ${pendingProducts} craft & Making Story submission(s)`,
+                            meta: 'Set final price with commission & publish to storefront',
+                            priority: pendingProducts > 0 ? 'High' : 'Low',
+                            status: pendingProducts > 0 ? 'In review' : 'Complete',
+                            done: pendingProducts === 0,
+                            onClick: () => setTab('products'),
+                          },
+                          {
+                            id: 'adm-support',
+                            title: `Resolve ${openTickets} open support ticket(s)`,
+                            meta: 'Buyer complaints & platform improvement messages',
+                            priority: openTickets > 0 ? 'Medium' : 'Low',
+                            status: openTickets > 0 ? 'Pending' : 'Complete',
+                            done: openTickets === 0,
+                            onClick: () => setTab('support'),
+                          },
+                          {
+                            id: 'adm-buyers',
+                            title: 'Send targeted Offers & Ads to Registered Buyers',
+                            meta: 'Filter buyers by spend/location & email directly',
+                            priority: 'Medium',
+                            status: 'In review',
+                            done: false,
+                            onClick: () => setTab('buyers'),
+                          },
+                        ]}
+                        feedTitle="Live Marketplace Activity"
+                        feed={[
+                          ...orders.slice(0, 5).map((o: any) => ({
+                            id: `ao-${o.id}`,
+                            name: o.recipientName || o.buyer?.name || 'Buyer',
+                            text: `${o.orderNumber} · ₹${Number(o.totalInr || 0).toLocaleString('en-IN')} (${o.paymentStatus || 'NEW'})`,
+                            time: o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : 'Now',
+                            type: 'Orders' as const,
+                            avatarText: String(o.recipientName || 'B').slice(0, 2).toUpperCase(),
+                            avatarBg: 'bg-[#2BB896]',
+                          })),
+                          ...sellerMessages.slice(0, 4).map((m: any) => ({
+                            id: `am-${m.id}`,
+                            name: 'Seller Message',
+                            text: m.message || 'Sent update',
+                            time: m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : 'Now',
+                            type: 'Messages' as const,
+                            avatarText: 'MS',
+                            avatarBg: 'bg-[#F6EE3A]',
+                          })),
+                          ...supportTickets.slice(0, 3).map((tk: any) => ({
+                            id: `at-${tk.id}`,
+                            name: tk.name || 'Support Ticket',
+                            text: tk.message || tk.subject || 'New inquiry',
+                            time: tk.createdAt ? new Date(tk.createdAt).toLocaleDateString('en-IN') : 'Now',
+                            type: 'Messages' as const,
+                            avatarText: 'SP',
+                            avatarBg: 'bg-[#93AEFA]',
+                          })),
+                        ]}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* PUBLIC SITE EDITOR TAB (Compact Small Boxes) */}
           {tab === 'site-editor' && (

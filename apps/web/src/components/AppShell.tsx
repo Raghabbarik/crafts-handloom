@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { CenteredOfferModal } from '@/components/CenteredOfferModal';
+import { CurvedYellowRibbon } from '@/components/CurvedYellowRibbon';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { IntroSplash } from '@/components/IntroSplash';
 import { useApp } from '@/context/AppContext';
@@ -337,6 +338,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1">
         <ErrorBoundary label="Storefront">{children}</ErrorBoundary>
       </main>
+
+      {/* Flowing yellow looping ribbon traveling across all secondary storefront pages */}
+      {pathname !== '/' && (
+        <div className="mt-6">
+          <CurvedYellowRibbon
+            variant={pathname.startsWith('/explore') || pathname.startsWith('/gallery') ? 'left-loop' : 'right-loop'}
+            items={[
+              'DIRECT FROM ODISHA VILLAGES',
+              'HANDLOOM HERITAGE',
+              'CHECKED MAKING STORIES',
+              'KALASETU ARTISANS',
+            ]}
+          />
+        </div>
+      )}
 
       {/* 5-Column Fade-Into-Artwork Footer */}
       <footer className="relative overflow-hidden mt-14 border-t border-[#E7DCCB] bg-gradient-to-br from-[#FBF6EB] via-[#F2E5CE] to-[#3B1E14]">
