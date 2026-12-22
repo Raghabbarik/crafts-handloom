@@ -42,6 +42,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [allAds, setAllAds] = useState<AdvertisementConfig[]>([]);
   const [adRotation, setAdRotation] = useState<AdRotationConfig>(DEFAULT_AD_ROTATION);
   const [adDismissed, setAdDismissed] = useState(false);
+  const [adDelayReady, setAdDelayReady] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setAdDelayReady(true), 60_000);
+    return () => clearTimeout(t);
+  }, []);
   const [footerConfig, setFooterConfig] = useState<FooterConfig>(DEFAULT_FOOTER_CONFIG);
   const recordedRef = useRef<Set<string>>(new Set());
 
@@ -134,8 +140,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col bg-[#FDFBF2] text-[#241610] overflow-x-clip">
       <IntroSplash />
       <CenteredOfferModal ads={allAds} rotation={adRotation} userId={user?.id} />
-      {/* Frequency-Capped Advertisements & Offers Right-to-Left Scrolling Bar (No Install App box) */}
-      {activeAds.length > 0 && !adDismissed && (
+      {/* Frequency-Capped Advertisements & Offers Right-to-Left Scrolling Bar (shows after 1 min) */}
+      {adDelayReady && activeAds.length > 0 && !adDismissed && (
         <div className="bg-[#241610] text-[#FDFBF2] text-[11px] py-1.5 relative overflow-hidden">
           <div className="flex items-center pr-8 overflow-hidden">
             <div className="ks-marquee-track items-center gap-10 whitespace-nowrap">

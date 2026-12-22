@@ -34,9 +34,9 @@ export function ProductCard({ product, compact = false }: { product: any; compac
           type="button"
           aria-label="Wishlist"
           onClick={() => toggleWishlist(product)}
-          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 border border-[#E7DCCB] flex items-center justify-center shadow-sm"
+          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 border border-[#E7DCCB] hover:border-[#8F3518] flex items-center justify-center shadow-sm transition-all duration-200 hover:scale-110 active:scale-90 cursor-pointer"
         >
-          <Heart className={`w-4 h-4 ${liked ? 'fill-[#8F3518] text-[#8F3518]' : 'text-[#6F5E53]'}`} />
+          <Heart className={`w-4 h-4 transition-transform duration-200 ${liked ? 'fill-[#8F3518] text-[#8F3518] scale-110' : 'text-[#6F5E53]'}`} />
         </button>
       </div>
 
@@ -84,9 +84,13 @@ export function ProductCard({ product, compact = false }: { product: any; compac
               setAdded(true);
               setTimeout(() => setAdded(false), 1500);
             }}
-            className="w-full py-2 px-1.5 rounded-lg border border-[#D9CBB6] bg-[#FDFBF2] hover:bg-[#F5EDE1] text-[#2C1E16] text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide flex items-center justify-center gap-1 transition whitespace-nowrap"
+            className={`group/add relative overflow-hidden w-full py-2 px-1.5 rounded-lg border text-[10px] sm:text-[11px] font-bold tracking-wide flex items-center justify-center gap-1 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#241610] hover:shadow-[0_3px_0_#241610] active:translate-y-0 active:shadow-none active:scale-95 whitespace-nowrap cursor-pointer ${
+              added
+                ? 'bg-[#2BB896] text-[#18181B] border-[#241610]'
+                : 'border-[#D9CBB6] bg-[#FDFBF2] hover:bg-[#FCD33A] text-[#2C1E16]'
+            }`}
           >
-            <ShoppingBag className="w-3 h-3 shrink-0" />
+            <ShoppingBag className="w-3 h-3 shrink-0 transition-transform duration-200 group-hover/add:-translate-y-0.5 group-hover/add:scale-110" />
             <span>{added ? t('added') : 'Add'}</span>
           </button>
           <button
@@ -103,10 +107,10 @@ export function ProductCard({ product, compact = false }: { product: any; compac
               });
               router.push('/cart');
             }}
-            className="w-full py-2 px-1.5 rounded-lg bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide flex items-center justify-center gap-1 transition whitespace-nowrap"
+            className="group/buy relative overflow-hidden w-full py-2 px-1.5 rounded-lg border border-[#241610]/80 bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-[10px] sm:text-[11px] font-bold tracking-wide flex items-center justify-center gap-1 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#241610] hover:shadow-[0_3px_0_#241610] active:translate-y-0 active:shadow-none active:scale-95 whitespace-nowrap cursor-pointer before:content-[''] before:absolute before:inset-0 before:-translate-x-full hover:before:translate-x-full before:bg-gradient-to-r before:from-transparent before:via-white/30 before:to-transparent before:transition-transform before:duration-500"
           >
-            <Zap className="w-3 h-3 shrink-0" />
-            <span>Buy Now</span>
+            <Zap className="w-3 h-3 shrink-0 relative z-10 transition-transform duration-200 group-hover/buy:scale-125 group-hover/buy:-rotate-12" />
+            <span className="relative z-10">Buy Now</span>
           </button>
         </div>
       </div>

@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CertificationsStrip } from '@/components/CertificationsStrip';
 import { CurvedYellowRibbon } from '@/components/CurvedYellowRibbon';
+import { OrangeCloudWave } from '@/components/OrangeCloudWave';
 import { ProductCard } from '@/components/ProductCard';
 import { QrScannerModal } from '@/components/QrScannerModal';
 import { LoadMoreSentinel, ScrollSection } from '@/components/ScrollSection';
@@ -23,6 +24,15 @@ import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { DEFAULT_SITE_SETTINGS, DEFAULT_TRUST_ITEMS, SiteSettingsConfig } from '@/lib/site-settings';
+
+function toSmallCapsCss(text: string): string {
+  const map: Record<string, string> = {
+    a: 'ᴀ', b: 'ʙ', c: 'ᴄ', d: 'ᴅ', e: 'ᴇ', f: 'ꜰ', g: 'ɢ', h: 'ʜ', i: 'ɪ',
+    j: 'ᴊ', k: 'ᴋ', l: 'ʟ', m: 'ᴍ', n: 'ɴ', o: 'ᴏ', p: 'ᴘ', q: 'ǫ', r: 'ʀ',
+    s: 'ꜱ', t: 'ᴛ', u: 'ᴜ', v: 'ᴠ', w: 'ᴡ', x: 'x', y: 'ʏ', z: 'ᴢ',
+  };
+  return String(text || '').toLowerCase().split('').map((c) => map[c] || c).join('');
+}
 
 export default function HomePage() {
   const { t } = useApp();
@@ -195,7 +205,7 @@ export default function HomePage() {
         }}
       >
         <div className="py-2 overflow-hidden">
-          <div className="ks-marquee-track items-center text-[11px] font-extrabold tracking-wider uppercase whitespace-nowrap">
+          <div className="ks-marquee-track items-center text-[13px] font-bold tracking-widest whitespace-nowrap">
             {[0, 1].map((dup) => (
               <div key={dup} className="flex items-center gap-12 sm:gap-20 pr-12 sm:pr-20">
                 {(settings.trustItems && settings.trustItems.length > 0
@@ -208,7 +218,7 @@ export default function HomePage() {
                       <span className="p-1 rounded-full bg-[#241610] text-[#FDE047] shadow-xs">
                         <Icon className={`w-3.5 h-3.5 ${idx % 3 === 1 ? 'fill-current' : ''}`} />
                       </span>
-                      <span>{item}</span>
+                      <span>{toSmallCapsCss(item)}</span>
                     </div>
                   );
                 })}
@@ -309,20 +319,129 @@ export default function HomePage() {
         </section>
       </ScrollSection>
 
-      {/* HOW KALASETU WORKS (Mounts & reveals on scroll) */}
-      <ScrollSection skeletonHeight="h-[270px]">
-      <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-5">
-        <div className="text-center space-y-1">
-          <div className="text-[11px] font-bold uppercase tracking-widest text-[#9C3D24]">
-            Transparent Artisan Journey
+      {/* FULL-BLEED DEEP FOREST HANDLOOM GREEN BAND (Top cloud wave -> Flat bottom line) */}
+      <div className="space-y-0">
+        <OrangeCloudWave topBg="#FDFBF2" fillColor="#143F31" highlightColor="#1F5E49" />
+        <div
+          className="relative overflow-hidden text-white pt-6 pb-12 sm:pt-10 sm:pb-16 -mt-px border-b-2 border-[#241610]"
+          style={{
+            backgroundColor: '#143F31',
+            backgroundImage:
+              'radial-gradient(circle at 12% 28%, rgba(43,184,150,0.22) 0, rgba(43,184,150,0.22) 90px, transparent 92px), radial-gradient(circle at 88% 22%, rgba(252,211,58,0.12) 0, rgba(252,211,58,0.12) 120px, transparent 122px)',
+          }}
+        >
+          {/* Subtle decorative curving handloom highlight swirl */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 240"
+            preserveAspectRatio="none"
+            className="pointer-events-none select-none absolute inset-x-0 top-6 w-full h-44 opacity-20"
+          >
+            <path
+              d="M-40,120 C160,20 260,210 490,110 C720,10 920,210 1160,90 C1300,20 1400,120 1490,100"
+              fill="none"
+              stroke="#6EE7B7"
+              strokeWidth="46"
+              strokeLinecap="round"
+            />
+          </svg>
+
+          <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8 space-y-8 sm:space-y-10">
+            {/* Welcome Copy inside the Deep Forest Green Band */}
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <span className="inline-block px-3.5 py-1 rounded-full bg-[#FCD33A] border border-[#241610] text-[10px] font-extrabold uppercase tracking-widest text-[#18181B]">
+                Transparent Artisan Journey
+              </span>
+              <h2 className="font-serif-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-white drop-shadow-xs">
+                Welcome to KalaSetu!
+              </h2>
+              <p className="text-xs sm:text-sm text-[#EAF7F2] leading-relaxed max-w-lg mx-auto">
+                Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.
+              </p>
+              <div className="pt-1">
+                <Link
+                  href="/explore"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#FCD33A] hover:bg-white text-[#18181B] border-2 border-[#241610] text-xs sm:text-sm font-extrabold tracking-wide shadow-[0_4px_0_#0A1F18] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                >
+                  Explore Crafts <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            {/* 4 Playful Angled Colorful Promise Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+              {[
+                {
+                  icon: ShieldCheck,
+                  title: 'Verified Makers',
+                  desc: 'Artisans verified in person at their village studio.',
+                  tilt: 'sm:-rotate-2',
+                  bg: 'bg-[#8B7AE8] text-white',
+                  iconBg: 'bg-white/25 border-white/50 text-white',
+                },
+                {
+                  icon: CheckCircle2,
+                  title: 'Checked Stories',
+                  desc: 'Natural materials, hours spent & process documented.',
+                  tilt: 'sm:rotate-1',
+                  bg: 'bg-[#E94F2E] text-white',
+                  iconBg: 'bg-white/25 border-white/50 text-white',
+                },
+                {
+                  icon: QrCode,
+                  title: 'QR Story Card',
+                  desc: 'Scan the printed card inside every parcel.',
+                  tilt: 'sm:-rotate-1',
+                  bg: 'bg-[#F77AA5] text-[#18181B]',
+                  iconBg: 'bg-white/60 border-[#241610]/30 text-[#18181B]',
+                },
+                {
+                  icon: Truck,
+                  title: 'Direct Delivery',
+                  desc: 'Packed by the maker & shipped safely nationwide.',
+                  tilt: 'sm:rotate-2',
+                  bg: 'bg-[#FCD33A] text-[#18181B]',
+                  iconBg: 'bg-white/60 border-[#241610]/30 text-[#18181B]',
+                },
+              ].map((card) => {
+                const CIcon = card.icon;
+                return (
+                  <div
+                    key={card.title}
+                    className={`rounded-2xl border-2 border-[#241610] p-4 sm:p-5 shadow-[0_4px_0_#241610] hover:rotate-0 hover:-translate-y-1 transition-all duration-300 space-y-2 ${card.tilt} ${card.bg}`}
+                  >
+                    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${card.iconBg}`}>
+                      <CIcon className="w-5 h-5" />
+                    </div>
+                    <div className="font-extrabold text-sm sm:text-base tracking-wide leading-tight">
+                      {card.title}
+                    </div>
+                    <p className="text-[11px] sm:text-xs opacity-90 leading-snug">
+                      {card.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
           </div>
-          <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#241610]">
-            How KalaSetu Works
-          </h2>
-          <p className="text-xs text-[#6F5E53]">
-            Click any step to expand — from artisan verification to packed parcel &amp; delivery
-          </p>
         </div>
+      </div>
+
+      {/* HOW KALASETU WORKS (Clean Ivory Section — outside the colored band) */}
+      <ScrollSection skeletonHeight="h-[270px]">
+        <section className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-5">
+          <div className="text-center space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-widest text-[#9C3D24]">
+              Transparent Artisan Journey
+            </div>
+            <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#241610]">
+              How KalaSetu Works
+            </h2>
+            <p className="text-xs text-[#6F5E53]">
+              Click any step to expand — from artisan verification to packed parcel &amp; delivery
+            </p>
+          </div>
 
         <div className="flex flex-col md:flex-row gap-2.5 md:h-[270px] items-stretch">
           {[
@@ -429,7 +548,7 @@ export default function HomePage() {
             );
           })}
         </div>
-      </section>
+        </section>
       </ScrollSection>
 
       {/* SMALL ABOUT PREVIEW ON HOME (links to /about) */}
@@ -504,33 +623,33 @@ export default function HomePage() {
         ]}
       />
 
-      {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (Lazy-loaded on scroll, zero backdrop-blur jank) */}
+      {/* 2-ROW OPPOSITE-DIRECTION AUTO-SCROLLING BUYER REVIEWS (Pop-Art Dotted Cards UI, same flow) */}
       <ScrollSection skeletonHeight="h-64" onEnterView={loadReviews}>
       {reviewsLoading && !reviewsLoaded ? (
         <div className="max-w-[1320px] mx-auto px-4 sm:px-8">
           <div className="h-56 rounded-3xl bg-[#F5EDE1] animate-pulse" />
         </div>
       ) : reviews.length > 0 ? (
-        <section className="relative space-y-4 overflow-hidden py-2">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-8 text-center space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#9C3D24]">
-              Verified Buyer Stories
+        <section className="relative space-y-5 overflow-hidden py-4 bg-[#F3F4F6]/80 rounded-[36px] mx-2 sm:mx-6 border border-[#241610]/20">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-8 text-center space-y-2">
+            <span className="inline-block px-3.5 py-1 rounded-full bg-[#FCD33A] border border-[#241610] text-[10px] font-extrabold uppercase tracking-wider text-[#18181B] shadow-[0_2px_0_#241610]">
+              Testimonials
             </span>
-            <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[#241610]">
-              Loved by Craft Collectors Across India
+            <h2 className="font-serif-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
+              What Our Customers Say
             </h2>
           </div>
 
           <div className="relative space-y-5">
-            {/* Lightweight Alpha-Gradient Side Fades (zero GPU blur cost) */}
-            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r from-[#FDFBF2] via-[#FDFBF2]/90 to-transparent z-10" />
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l from-[#FDFBF2] via-[#FDFBF2]/90 to-transparent z-10" />
+            {/* Lightweight Alpha-Gradient Side Fades */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 bg-gradient-to-r from-[#F3F4F6] via-[#F3F4F6]/85 to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 bg-gradient-to-l from-[#F3F4F6] via-[#F3F4F6]/85 to-transparent z-10" />
 
             {/* Row 1: Left -> Right */}
-            <div className="overflow-hidden">
-            <div className="ks-marquee-track-ltr gap-4">
+            <div className="overflow-hidden py-1">
+            <div className="ks-marquee-track-ltr gap-5">
               {[0, 1].map((dup) => (
-                <div key={`ltr-${dup}`} className="flex gap-4 pr-4">
+                <div key={`ltr-${dup}`} className="flex gap-5 pr-5">
                   {reviews.map((rev, idx) => {
                     const initials = (rev.buyerName || 'B')
                       .split(' ')
@@ -538,41 +657,45 @@ export default function HomePage() {
                       .join('')
                       .slice(0, 2)
                       .toUpperCase();
+                    const palette = [
+                      { bg: '#FCD33A', badge: '#F5C418' },
+                      { bg: '#FF7252', badge: '#F05A38' },
+                      { bg: '#8BB8DC', badge: '#74A5CC' },
+                    ][idx % 3];
+                    const stars = Math.max(1, Math.min(5, Number(rev.rating || 5)));
                     return (
                       <div
                         key={`r1-${dup}-${rev.id}-${idx}`}
-                        className="w-72 sm:w-80 shrink-0 bg-white rounded-2xl border border-[#E7DCCB] p-4 shadow-xs space-y-2.5"
+                        className="relative w-72 sm:w-80 shrink-0 rounded-2xl border-2 border-[#241610] p-4 pt-3.5 shadow-[0_4px_0_#241610] space-y-2.5"
+                        style={{ backgroundColor: palette.bg }}
                       >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-amber-500 font-bold">
-                            {'★'.repeat(rev.rating || 5)}
-                          </span>
-                          <span className="text-[10px] text-[#6F5E53] truncate max-w-[130px]">
-                            {rev.productName}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#241610] line-clamp-2 leading-relaxed">
-                          &ldquo;{rev.comment}&rdquo;
-                        </p>
-                        <div className="flex items-center gap-2.5 pt-1">
-                          {rev.photoUrl ? (
-                            <img
-                              src={rev.photoUrl}
-                              alt={rev.buyerName}
-                              className="w-8 h-8 rounded-full object-cover border border-[#E7DCCB] shrink-0"
-                            />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-[#9C3D24] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                              {initials}
-                            </div>
-                          )}
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-10 h-10 rounded-full border-2 border-[#241610] flex items-center justify-center text-xs font-extrabold text-[#18181B] overflow-hidden shrink-0 shadow-[0_2px_0_#241610]"
+                            style={{ backgroundColor: palette.badge }}
+                          >
+                            {rev.photoUrl ? (
+                              <img src={rev.photoUrl} alt={rev.buyerName} className="w-full h-full object-cover" />
+                            ) : (
+                              initials
+                            )}
+                          </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-semibold text-[#9C3D24] truncate">
+                            <div className="text-sm font-extrabold text-[#18181B] truncate leading-tight">
                               {rev.buyerName}
                             </div>
-                            <div className="text-[10px] text-[#6F5E53] truncate">{rev.location}</div>
+                            <div className="text-[10px] font-semibold text-[#18181B]/75 truncate">
+                              {rev.location || rev.productName}
+                            </div>
                           </div>
                         </div>
+                        <div className="text-sm tracking-wide text-[#18181B] font-bold leading-none">
+                          {'★'.repeat(stars)}
+                          <span className="opacity-45">{'☆'.repeat(5 - stars)}</span>
+                        </div>
+                        <p className="text-xs font-medium text-[#18181B]/90 line-clamp-3 leading-relaxed">
+                          &ldquo;{rev.comment}&rdquo;
+                        </p>
                       </div>
                     );
                   })}
@@ -582,10 +705,10 @@ export default function HomePage() {
           </div>
 
           {/* Row 2: Right -> Left */}
-          <div className="overflow-hidden">
-            <div className="ks-marquee-track-rtl gap-4">
+          <div className="overflow-hidden py-1">
+            <div className="ks-marquee-track-rtl gap-5">
               {[0, 1].map((dup) => (
-                <div key={`rtl-${dup}`} className="flex gap-4 pr-4">
+                <div key={`rtl-${dup}`} className="flex gap-5 pr-5">
                   {[...reviews].reverse().map((rev, idx) => {
                     const initials = (rev.buyerName || 'B')
                       .split(' ')
@@ -593,41 +716,45 @@ export default function HomePage() {
                       .join('')
                       .slice(0, 2)
                       .toUpperCase();
+                    const palette = [
+                      { bg: '#8BB8DC', badge: '#74A5CC' },
+                      { bg: '#FCD33A', badge: '#F5C418' },
+                      { bg: '#FF7252', badge: '#F05A38' },
+                    ][idx % 3];
+                    const stars = Math.max(1, Math.min(5, Number(rev.rating || 5)));
                     return (
                       <div
                         key={`r2-${dup}-${rev.id}-${idx}`}
-                        className="w-72 sm:w-80 shrink-0 bg-[#FBF9F5] rounded-2xl border border-[#E7DCCB] p-4 shadow-xs space-y-2.5"
+                        className="relative w-72 sm:w-80 shrink-0 rounded-2xl border-2 border-[#241610] p-4 pt-3.5 shadow-[0_4px_0_#241610] space-y-2.5"
+                        style={{ backgroundColor: palette.bg }}
                       >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-amber-500 font-bold">
-                            {'★'.repeat(rev.rating || 5)}
-                          </span>
-                          <span className="text-[10px] text-[#6F5E53] truncate max-w-[130px]">
-                            {rev.productName}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#241610] line-clamp-2 leading-relaxed">
-                          &ldquo;{rev.comment}&rdquo;
-                        </p>
-                        <div className="flex items-center gap-2.5 pt-1">
-                          {rev.photoUrl ? (
-                            <img
-                              src={rev.photoUrl}
-                              alt={rev.buyerName}
-                              className="w-8 h-8 rounded-full object-cover border border-[#E7DCCB] shrink-0"
-                            />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-[#1E3557] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                              {initials}
-                            </div>
-                          )}
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-10 h-10 rounded-full border-2 border-[#241610] flex items-center justify-center text-xs font-extrabold text-[#18181B] overflow-hidden shrink-0 shadow-[0_2px_0_#241610]"
+                            style={{ backgroundColor: palette.badge }}
+                          >
+                            {rev.photoUrl ? (
+                              <img src={rev.photoUrl} alt={rev.buyerName} className="w-full h-full object-cover" />
+                            ) : (
+                              initials
+                            )}
+                          </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-semibold text-[#9C3D24] truncate">
+                            <div className="text-sm font-extrabold text-[#18181B] truncate leading-tight">
                               {rev.buyerName}
                             </div>
-                            <div className="text-[10px] text-[#6F5E53] truncate">{rev.location}</div>
+                            <div className="text-[10px] font-semibold text-[#18181B]/75 truncate">
+                              {rev.location || rev.productName}
+                            </div>
                           </div>
                         </div>
+                        <div className="text-sm tracking-wide text-[#18181B] font-bold leading-none">
+                          {'★'.repeat(stars)}
+                          <span className="opacity-45">{'☆'.repeat(5 - stars)}</span>
+                        </div>
+                        <p className="text-xs font-medium text-[#18181B]/90 line-clamp-3 leading-relaxed">
+                          &ldquo;{rev.comment}&rdquo;
+                        </p>
                       </div>
                     );
                   })}

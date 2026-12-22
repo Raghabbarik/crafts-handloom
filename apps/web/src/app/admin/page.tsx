@@ -195,6 +195,26 @@ export default function AdminConsolePage() {
   const [galleryTitleInput, setGalleryTitleInput] = useState('');
   const [newSubcatName, setNewSubcatName] = useState('');
   const [productFilter, setProductFilter] = useState('ALL');
+  const [productSlide, setProductSlide] = useState<0 | 1>(0);
+  const [prodTouchStartX, setProdTouchStartX] = useState<number | null>(null);
+  const [unapprovedFilters, setUnapprovedFilters] = useState({
+    query: '',
+    sellerId: 'ALL',
+    category: 'ALL',
+    subcategory: 'ALL',
+    district: 'ALL',
+    status: 'ALL',
+    sort: 'NEWEST',
+  });
+  const [approvedFilters, setApprovedFilters] = useState({
+    query: '',
+    sellerId: 'ALL',
+    category: 'ALL',
+    subcategory: 'ALL',
+    district: 'ALL',
+    stock: 'ALL',
+    sort: 'NEWEST',
+  });
   const [orderFilter, setOrderFilter] = useState('ALL');
   const [orderFromDate, setOrderFromDate] = useState('');
   const [orderToDate, setOrderToDate] = useState('');
@@ -1121,8 +1141,12 @@ export default function AdminConsolePage() {
           sidebarOpen ? 'ml-0 md:ml-60' : 'ml-0 md:ml-[76px]'
         }`}
       >
-        {/* SECTION HEADER BAR (shown for every section) */}
-        <header className="sticky top-0 z-20 bg-[#FFFDF9]/95 backdrop-blur border-b-2 border-[#241610] px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        {/* SECTION HEADER BAR (STRICTLY FIXED TOP POSITION across all Admin sections) */}
+        <header
+          className={`fixed top-0 right-0 z-20 h-16 bg-[#FFFDF9]/95 backdrop-blur border-b-2 border-[#241610] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-300 ${
+            sidebarOpen ? 'left-0 md:left-60' : 'left-0 md:left-[76px]'
+          }`}
+        >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -1163,7 +1187,7 @@ export default function AdminConsolePage() {
           </div>
         </header>
 
-        <div className="p-3 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto overflow-x-hidden">
+        <div className="pt-[76px] px-3 sm:px-6 pb-6 space-y-4 sm:space-y-5 overflow-x-hidden">
           {msg && (
             <div className="ks-save-toast p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2 shadow-xs">
               <span className="inline-flex items-center gap-2 font-semibold">
@@ -3335,143 +3359,475 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* APPROVE PRODUCTS & MAKING STORIES (with Select Seller + Status Filter + Approve/Reject) */}
-          {tab === 'products' && (
-            <div className="space-y-4">
-              <div className="bg-white rounded-2xl border border-zinc-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                  {['ALL', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'].map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => setProductFilter(st)}
-                      className={`px-3.5 py-1.5 rounded-xl border ${
-                        productFilter === st
-                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                          : 'bg-zinc-50 border-zinc-200 text-zinc-700'
-                      }`}
-                    >
-                      {st.replaceAll('_', ' ')}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={selectedProductSellerId}
-                    onChange={(e) => setSelectedProductSellerId(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
-                  >
-                    <option value="ALL">All Sellers</option>
-                    {sellers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.shopName}
-                      </option>
-                    ))}
-                  </select>
-                  {(() => {
-                    const filteredProds = products
-                      .filter((p) => productFilter === 'ALL' || p.status === productFilter)
-                      .filter((p) => selectedProductSellerId === 'ALL' || p.sellerId === selectedProductSellerId);
-                    return renderExportButtons(
-                      'kalasetu-products',
-                      'Products & Making Stories Report',
-                      ['Name', 'Category', 'District', 'Price INR', 'Stock', 'Maker', 'Village', 'Status'],
-                      filteredProds.map((p) => [
-                        p.name,
-                        p.category,
-                        p.district,
-                        p.priceInr,
-                        p.stock,
-                        p.makingStory?.makerName || '',
-                        p.makingStory?.village || '',
-                        p.status,
-                      ]),
-                    );
-                  })()}
-                </div>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {products
-                  .filter((p) => productFilter === 'ALL' || p.status === productFilter)
-                  .filter((p) => selectedProductSellerId === 'ALL' || p.sellerId === selectedProductSellerId)
-                  .filter(
-                    (p) =>
-                      !search.trim() ||
-                      p.name?.toLowerCase().includes(search.toLowerCase()) ||
-                      p.makingStory?.makerName?.toLowerCase().includes(search.toLowerCase()),
-                  )
-                  .map((p) => {
-                    const draftPrice = priceDrafts[p.id] ?? p.priceInr;
-                    return (
-                    <div key={p.id} className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-2.5 flex flex-col justify-between">
-                      <div className="flex gap-3">
-                        <SkeletonImage
-                          src={p.images?.[0]}
-                          alt={p.name}
-                          containerClassName="relative w-16 h-16 rounded-xl overflow-hidden border border-zinc-200 shrink-0"
-                          className="w-16 h-16 object-cover"
-                          fallbackLabel="Craft"
-                        />
-                        <div className="min-w-0">
-                          <div className="font-bold text-xs line-clamp-2">{p.name}</div>
-                          <div className="text-xs font-bold text-amber-700 mt-0.5">Seller Base: ₹{p.priceInr} · Stock {p.stock}</div>
-                          <div className="text-[11px] text-zinc-500 truncate">
-                            {p.makingStory?.makerName} ({p.makingStory?.village})
-                          </div>
-                        </div>
-                      </div>
+          {/* APPROVE PRODUCTS & MAKING STORIES (2-Slide Carousel: Slide 1 = Unapproved, Slide 2 = Approved, Full Filters on Both) */}
+          {tab === 'products' && (() => {
+            const unapprovedAll = products.filter((p) => p.status !== 'APPROVED');
+            const approvedAll = products.filter((p) => p.status === 'APPROVED');
 
-                      <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200/80 space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-zinc-700">Publish Price (₹):</span>
-                          <input
-                            type="number"
-                            min={1}
-                            value={draftPrice}
-                            onChange={(e) =>
-                              setPriceDrafts((prev) => ({ ...prev, [p.id]: Number(e.target.value) }))
-                            }
-                            className="w-24 px-2 py-1 rounded-lg border border-zinc-300 bg-white font-bold text-right"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPriceDrafts((prev) => ({
-                              ...prev,
-                              [p.id]: Math.round(p.priceInr * 1.15) + 80,
-                            }))
-                          }
-                          className="text-[10px] font-semibold text-[#9C3D24] hover:underline"
+            const allDistricts = Array.from(
+              new Set(products.map((p) => String(p.district || '').trim()).filter(Boolean)),
+            ).sort();
+
+            const featuredCats = siteSettings.featuredCategories || [];
+            const extraCatSlugs = Array.from(
+              new Set(
+                products
+                  .map((p) => String(p.category || '').trim())
+                  .filter((c) => c && !featuredCats.some((fc) => fc.slug === c || fc.label.toLowerCase() === c.toLowerCase())),
+              ),
+            );
+
+            const applyProductFilters = (
+              list: any[],
+              f: {
+                query: string;
+                sellerId: string;
+                category: string;
+                subcategory: string;
+                district: string;
+                status?: string;
+                stock?: string;
+                sort: string;
+              },
+            ) => {
+              const q = f.query.trim().toLowerCase();
+              const selectedCatObj = featuredCats.find((c) => c.slug === f.category || c.label === f.category);
+              const filtered = list.filter((p) => {
+                if (f.status && f.status !== 'ALL' && p.status !== f.status) return false;
+                if (f.stock === 'IN_STOCK' && Number(p.stock ?? 0) <= 0) return false;
+                if (f.stock === 'OUT_OF_STOCK' && Number(p.stock ?? 0) > 0) return false;
+                if (f.sellerId !== 'ALL') {
+                  const pSellerId = p.sellerId || p.seller?.id || '';
+                  const pSellerEmail = String(p.sellerEmail || p.seller?.email || '').toLowerCase();
+                  const selObj = sellers.find((s) => s.id === f.sellerId);
+                  const selEmail = String(selObj?.email || '').toLowerCase();
+                  if (pSellerId !== f.sellerId && (!selEmail || pSellerEmail !== selEmail)) return false;
+                }
+                if (f.category !== 'ALL') {
+                  const pCat = String(p.category || '').toLowerCase();
+                  const catSlug = (selectedCatObj?.slug || f.category).toLowerCase();
+                  const catLabel = (selectedCatObj?.label || f.category).toLowerCase();
+                  if (pCat !== catSlug && pCat !== catLabel && !pCat.includes(catSlug) && !pCat.includes(catLabel)) {
+                    return false;
+                  }
+                }
+                if (f.subcategory !== 'ALL') {
+                  const pSub = String(p.subcategory || p.subCategory || '').toLowerCase();
+                  const subObj = (selectedCatObj?.subcategories || []).find(
+                    (s) => s.slug === f.subcategory || s.label === f.subcategory,
+                  );
+                  const subSlug = (subObj?.slug || f.subcategory).toLowerCase();
+                  const subLabel = (subObj?.label || f.subcategory).toLowerCase();
+                  if (pSub !== subSlug && pSub !== subLabel && !pSub.includes(subSlug) && !pSub.includes(subLabel)) {
+                    return false;
+                  }
+                }
+                if (f.district !== 'ALL') {
+                  const pDist = String(p.district || p.makingStory?.district || '').trim().toLowerCase();
+                  if (pDist !== f.district.toLowerCase()) return false;
+                }
+                if (q) {
+                  const hay = [
+                    p.name,
+                    p.category,
+                    p.subcategory,
+                    p.subCategory,
+                    p.district,
+                    p.makingStory?.makerName,
+                    p.makingStory?.village,
+                    p.makingStory?.storyCode,
+                    p.seller?.shopName,
+                    p.sellerEmail,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                  if (!hay.includes(q)) return false;
+                }
+                return true;
+              });
+
+              return [...filtered].sort((a, b) => {
+                if (f.sort === 'PRICE_ASC') return Number(a.priceInr || 0) - Number(b.priceInr || 0);
+                if (f.sort === 'PRICE_DESC') return Number(b.priceInr || 0) - Number(a.priceInr || 0);
+                if (f.sort === 'STOCK_ASC') return Number(a.stock || 0) - Number(b.stock || 0);
+                const ta = new Date(a.createdAt || 0).getTime();
+                const tb = new Date(b.createdAt || 0).getTime();
+                return tb - ta;
+              });
+            };
+
+            const filteredUnapproved = applyProductFilters(unapprovedAll, unapprovedFilters);
+            const filteredApproved = applyProductFilters(approvedAll, approvedFilters);
+
+            const renderProductCard = (p: any) => {
+              const draftPrice = priceDrafts[p.id] ?? p.priceInr;
+              const sellerShop =
+                p.seller?.shopName ||
+                sellers.find((s) => s.id === p.sellerId || (p.sellerEmail && s.email?.toLowerCase() === p.sellerEmail.toLowerCase()))?.shopName ||
+                'KalaSetu Artisan';
+              return (
+                <div key={p.id} className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-2.5 flex flex-col justify-between shadow-sm">
+                  <div className="flex gap-3">
+                    <SkeletonImage
+                      src={p.images?.[0]}
+                      alt={p.name}
+                      containerClassName="relative w-16 h-16 rounded-xl overflow-hidden border border-zinc-200 shrink-0"
+                      className="w-16 h-16 object-cover"
+                      fallbackLabel="Craft"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div className="font-bold text-xs line-clamp-2">{p.name}</div>
+                        <span
+                          className={`shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                            p.status === 'APPROVED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : p.status === 'REJECTED'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}
                         >
-                          + Add 15% Commission &amp; ₹80 Delivery (₹{Math.round(p.priceInr * 1.15) + 80})
-                        </button>
+                          {p.status === 'PENDING_APPROVAL' ? 'PENDING' : p.status}
+                        </span>
                       </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-100">{p.status}</span>
-                        <div className="flex gap-1.5">
-                          <button
-                            onClick={() => approveProduct(p.id, 'APPROVED', draftPrice)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold"
-                          >
-                            {p.status === 'APPROVED' ? 'Update Price' : 'Approve & Publish'}
-                          </button>
-                          {p.status !== 'REJECTED' && (
-                            <button
-                              onClick={() => approveProduct(p.id, 'REJECTED')}
-                              className="px-2.5 py-1 rounded-lg border border-red-300 text-red-700 text-[11px] font-semibold"
-                            >
-                              Reject
-                            </button>
-                          )}
-                        </div>
+                      <div className="text-xs font-bold text-amber-700 mt-0.5">
+                        {p.basePriceInr && p.basePriceInr !== p.priceInr
+                          ? `Base ₹${p.basePriceInr} → Live ₹${p.priceInr}`
+                          : `Seller Base: ₹${p.priceInr}`}{' '}
+                        · Stock {p.stock}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 truncate">
+                        {sellerShop} · {p.makingStory?.makerName || 'Artisan'} ({p.makingStory?.village || p.district})
+                      </div>
+                      <div className="text-[10px] text-zinc-400 truncate mt-0.5">
+                        {p.category}
+                        {(p.subcategory || p.subCategory) ? ` / ${p.subcategory || p.subCategory}` : ''} · {p.district}
                       </div>
                     </div>
-                    );
-                  })}
+                  </div>
+
+                  <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200/80 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-zinc-700">Publish Price (₹):</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={draftPrice}
+                        onChange={(e) =>
+                          setPriceDrafts((prev) => ({ ...prev, [p.id]: Number(e.target.value) }))
+                        }
+                        className="w-24 px-2 py-1 rounded-lg border border-zinc-300 bg-white font-bold text-right"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPriceDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: Math.round(Number(p.basePriceInr || p.priceInr) * 1.15) + 80,
+                        }))
+                      }
+                      className="text-[10px] font-semibold text-[#9C3D24] hover:underline"
+                    >
+                      + Add 15% Commission &amp; ₹80 Delivery (₹{Math.round(Number(p.basePriceInr || p.priceInr) * 1.15) + 80})
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100">
+                    <span className="text-[10px] font-mono text-zinc-400 truncate">{p.makingStory?.storyCode || p.id}</span>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        onClick={() => approveProduct(p.id, 'APPROVED', draftPrice)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold"
+                      >
+                        {p.status === 'APPROVED' ? 'Update Price' : 'Approve & Publish'}
+                      </button>
+                      {p.status !== 'REJECTED' && (
+                        <button
+                          onClick={() => approveProduct(p.id, 'REJECTED')}
+                          className="px-2.5 py-1 rounded-lg border border-red-300 hover:bg-red-50 text-red-700 text-[11px] font-semibold"
+                        >
+                          Reject
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            };
+
+            const renderFilterBar = (
+              slideKey: 'unapproved' | 'approved',
+              f: any,
+              setF: (updater: (prev: any) => any) => void,
+              filteredList: any[],
+              resetObj: any,
+            ) => {
+              const selectedCatObj = featuredCats.find((c) => c.slug === f.category || c.label === f.category);
+              const subOptions = selectedCatObj
+                ? selectedCatObj.subcategories || []
+                : featuredCats.flatMap((c) => c.subcategories || []);
+              return (
+                <div className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+                      <input
+                        type="text"
+                        value={f.query}
+                        onChange={(e) => setF((prev) => ({ ...prev, query: e.target.value }))}
+                        placeholder="Search product, maker, village, story code..."
+                        className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium min-w-[220px] flex-1 max-w-xs"
+                      />
+                      <select
+                        value={f.sellerId}
+                        onChange={(e) => setF((prev) => ({ ...prev, sellerId: e.target.value }))}
+                        className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Sellers</option>
+                        {sellers.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.shopName}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={f.category}
+                        onChange={(e) =>
+                          setF((prev) => ({ ...prev, category: e.target.value, subcategory: 'ALL' }))
+                        }
+                        className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Categories</option>
+                        {featuredCats.map((c) => (
+                          <option key={c.slug} value={c.slug}>
+                            {c.label}
+                          </option>
+                        ))}
+                        {extraCatSlugs.map((slug) => (
+                          <option key={slug} value={slug}>
+                            {slug}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={f.subcategory}
+                        onChange={(e) => setF((prev) => ({ ...prev, subcategory: e.target.value }))}
+                        className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Subcategories</option>
+                        {subOptions.map((sub) => (
+                          <option key={sub.slug} value={sub.slug}>
+                            {sub.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={f.district}
+                        onChange={(e) => setF((prev) => ({ ...prev, district: e.target.value }))}
+                        className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Districts</option>
+                        {allDistricts.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                      {slideKey === 'unapproved' ? (
+                        <select
+                          value={f.status}
+                          onChange={(e) => setF((prev) => ({ ...prev, status: e.target.value }))}
+                          className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                        >
+                          <option value="ALL">All Unapproved</option>
+                          <option value="PENDING_APPROVAL">Pending Approval</option>
+                          <option value="REJECTED">Rejected</option>
+                        </select>
+                      ) : (
+                        <select
+                          value={f.stock}
+                          onChange={(e) => setF((prev) => ({ ...prev, stock: e.target.value }))}
+                          className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                        >
+                          <option value="ALL">All Stock</option>
+                          <option value="IN_STOCK">In Stock (&gt; 0)</option>
+                          <option value="OUT_OF_STOCK">Out of Stock (0)</option>
+                        </select>
+                      )}
+                      <select
+                        value={f.sort}
+                        onChange={(e) => setF((prev) => ({ ...prev, sort: e.target.value }))}
+                        className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-semibold"
+                      >
+                        <option value="NEWEST">Newest First</option>
+                        <option value="PRICE_ASC">Price: Low to High</option>
+                        <option value="PRICE_DESC">Price: High to Low</option>
+                        <option value="STOCK_ASC">Stock: Low to High</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setF(() => resetObj)}
+                        className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-600"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {renderExportButtons(
+                        `kalasetu-${slideKey}-products`,
+                        slideKey === 'unapproved' ? 'Unapproved Products Report' : 'Approved Products Report',
+                        ['Name', 'Category', 'Subcategory', 'District', 'Price INR', 'Stock', 'Maker', 'Village', 'Status'],
+                        filteredList.map((p) => [
+                          p.name,
+                          p.category,
+                          p.subcategory || p.subCategory || '',
+                          p.district,
+                          p.priceInr,
+                          p.stock,
+                          p.makingStory?.makerName || '',
+                          p.makingStory?.village || '',
+                          p.status,
+                        ]),
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            };
+
+            return (
+              <div
+                className="space-y-4"
+                onTouchStart={(e) => setProdTouchStartX(e.touches[0].clientX)}
+                onTouchEnd={(e) => {
+                  if (prodTouchStartX === null) return;
+                  const delta = e.changedTouches[0].clientX - prodTouchStartX;
+                  setProdTouchStartX(null);
+                  if (delta < -50 && productSlide === 0) setProductSlide(1);
+                  else if (delta > 50 && productSlide === 1) setProductSlide(0);
+                }}
+              >
+                {/* 2-Slide Switcher Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-zinc-200 px-3.5 py-2.5 shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setProductSlide(0)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        productSlide === 0
+                          ? 'bg-[#241610] text-amber-300 shadow-sm'
+                          : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                      }`}
+                    >
+                      <span>Slide 1 · Unapproved Products</span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${productSlide === 0 ? 'bg-amber-400/20 text-amber-200' : 'bg-white text-zinc-700'}`}>
+                        {unapprovedAll.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductSlide(1)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        productSlide === 1
+                          ? 'bg-emerald-700 text-white shadow-sm'
+                          : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                      }`}
+                    >
+                      <span>Slide 2 · Approved Products</span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${productSlide === 1 ? 'bg-white/20 text-white' : 'bg-white text-zinc-700'}`}>
+                        {approvedAll.length}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 mr-1">
+                      <button
+                        type="button"
+                        aria-label="Unapproved Products Slide"
+                        onClick={() => setProductSlide(0)}
+                        className={`h-2 rounded-full transition-all ${
+                          productSlide === 0 ? 'w-5 bg-[#241610]' : 'w-2 bg-zinc-300'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        aria-label="Approved Products Slide"
+                        onClick={() => setProductSlide(1)}
+                        className={`h-2 rounded-full transition-all ${
+                          productSlide === 1 ? 'w-5 bg-emerald-700' : 'w-2 bg-zinc-300'
+                        }`}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={productSlide === 0}
+                      onClick={() => setProductSlide(0)}
+                      className="px-2.5 py-1 rounded-lg border border-zinc-200 text-xs font-bold text-zinc-700 hover:bg-zinc-50 disabled:opacity-35"
+                    >
+                      ← Prev
+                    </button>
+                    <button
+                      type="button"
+                      disabled={productSlide === 1}
+                      onClick={() => setProductSlide(1)}
+                      className="px-2.5 py-1 rounded-lg border border-zinc-200 text-xs font-bold text-zinc-700 hover:bg-zinc-50 disabled:opacity-35"
+                    >
+                      Next →
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sliding 2-Pane Container */}
+                <div className="overflow-hidden">
+                  <div
+                    className="flex transition-transform duration-500 ease-out"
+                    style={{ width: '200%', transform: productSlide === 0 ? 'translateX(0%)' : 'translateX(-50%)' }}
+                  >
+                    {/* SLIDE 1: UNAPPROVED PRODUCTS */}
+                    <div className="w-1/2 pr-1 space-y-3">
+                      {renderFilterBar(
+                        'unapproved',
+                        unapprovedFilters,
+                        setUnapprovedFilters,
+                        filteredUnapproved,
+                        { query: '', sellerId: 'ALL', category: 'ALL', subcategory: 'ALL', district: 'ALL', status: 'ALL', sort: 'NEWEST' },
+                      )}
+                      {filteredUnapproved.length === 0 ? (
+                        <div className="bg-white rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-xs text-zinc-500">
+                          No unapproved products match the selected filters.
+                        </div>
+                      ) : (
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {filteredUnapproved.map(renderProductCard)}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* SLIDE 2: APPROVED PRODUCTS */}
+                    <div className="w-1/2 pl-1 space-y-3">
+                      {renderFilterBar(
+                        'approved',
+                        approvedFilters,
+                        setApprovedFilters,
+                        filteredApproved,
+                        { query: '', sellerId: 'ALL', category: 'ALL', subcategory: 'ALL', district: 'ALL', stock: 'ALL', sort: 'NEWEST' },
+                      )}
+                      {filteredApproved.length === 0 ? (
+                        <div className="bg-white rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-xs text-zinc-500">
+                          No approved products match the selected filters.
+                        </div>
+                      ) : (
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {filteredApproved.map(renderProductCard)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* ORDERS / PROBLEMS (with Status Filter, Full Details, Forward to Seller & Seller Activity) */}
           {(tab === 'orders' || tab === 'problems') && (() => {

@@ -8,9 +8,23 @@ interface CurvedYellowRibbonProps {
   className?: string;
 }
 
+const SMALL_CAPS_MAP: Record<string, string> = {
+  a: 'ᴀ', b: 'ʙ', c: 'ᴄ', d: 'ᴅ', e: 'ᴇ', f: 'ꜰ', g: 'ɢ', h: 'ʜ', i: 'ɪ',
+  j: 'ᴊ', k: 'ᴋ', l: 'ʟ', m: 'ᴍ', n: 'ɴ', o: 'ᴏ', p: 'ᴘ', q: 'ǫ', r: 'ʀ',
+  s: 'ꜱ', t: 'ᴛ', u: 'ᴜ', v: 'ᴠ', w: 'ᴡ', x: 'x', y: 'ʏ', z: 'ᴢ',
+};
+
+function toSmallCaps(str: string): string {
+  return String(str || '')
+    .toLowerCase()
+    .split('')
+    .map((ch) => SMALL_CAPS_MAP[ch] || ch)
+    .join('');
+}
+
 /**
- * Playful curving yellow SVG ribbon strip with looping calligraphy-style textPath,
- * inspired by editorial ribbon dividers. Zero JS scroll listeners & GPU-lightweight.
+ * Playful curving yellow SVG ribbon strip with looping small-caps textPath.
+ * Zero JS scroll listeners & GPU-lightweight.
  */
 export function CurvedYellowRibbon({
   items = [],
@@ -22,12 +36,12 @@ export function CurvedYellowRibbon({
 
   const cleanItems =
     items.length > 0
-      ? items.map((s) => String(s || '').trim()).filter(Boolean)
+      ? items.map((s) => toSmallCaps(String(s || '').trim())).filter(Boolean)
       : [
-          'HANDLOOM HERITAGE',
-          'DIRECT FROM ODISHA VILLAGES',
-          'CHECKED MAKING STORIES',
-          '100% AUTHENTIC CRAFTS',
+          'ʜᴀɴᴅʟᴏᴏᴍ ʜᴇʀɪᴛᴀɢᴇ',
+          'ᴅɪʀᴇᴄᴛ ꜰʀᴏᴍ ᴏᴅɪꜱʜᴀ ᴠɪʟʟᴀɢᴇꜱ',
+          'ᴄʜᴇᴄᴋᴇᴅ ᴍᴀᴋɪɴɢ ꜱᴛᴏʀɪᴇꜱ',
+          'ᴀᴜᴛʜᴇɴᴛɪᴄ ᴄʀᴀꜰᴛꜱ',
         ];
 
   const phrase = cleanItems.join('  ✦  ');
@@ -85,23 +99,13 @@ export function CurvedYellowRibbon({
           strokeLinejoin="round"
         />
 
-        {/* Thin dashed heritage stitch edge */}
-        <path
-          d={d}
-          fill="none"
-          stroke="rgba(36,22,16,0.18)"
-          strokeWidth="1.2"
-          strokeDasharray="6 6"
-        />
-
-        {/* Flowing uppercase text following the exact curved & looped ribbon path */}
+        {/* Flowing small-caps text (ᴛʏᴘᴇ ꜱᴏᴍᴇᴛʜɪɴɢ ᴛᴏ ꜱᴛᴀʀᴛ) cleanly centered on ribbon */}
         <text
           fill="#241610"
-          fontSize="13.5"
-          fontWeight="800"
-          letterSpacing="2.2"
+          fontSize="16"
+          fontWeight="700"
+          letterSpacing="1.8"
           dominantBaseline="central"
-          className="uppercase"
         >
           <textPath href={`#${pathId}`} startOffset="0%">
             {textContent}

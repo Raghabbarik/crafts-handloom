@@ -134,8 +134,8 @@ export function CenteredOfferModal({
       scheduleRef.current = setTimeout(tryShowOffer, intervalMs);
     };
 
-    // Short delay on first load so page hero paints smoothly before popup opens
-    const initialTimer = setTimeout(tryShowOffer, 1800);
+    // Wait 1 minute (60s) after the user opens the website before showing an offer/ad
+    const initialTimer = setTimeout(tryShowOffer, 60_000);
 
     return () => {
       clearTimeout(initialTimer);
