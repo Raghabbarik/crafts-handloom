@@ -690,20 +690,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Floating Mobile Bottom Dock (Pill + Separate Profile Circle, matching reference UI) */}
+      {/* Floating Mobile Bottom Dock (Wider Pill + Separate Profile Circle in KalaSetu Colors) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-3 inset-x-0 z-30 flex items-center justify-center gap-2.5 px-4 pb-[env(safe-area-inset-bottom)] pointer-events-none"
+        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-20px)] max-w-[400px] flex items-center justify-center gap-2.5 pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="pointer-events-auto flex items-center gap-1 bg-[#18181B]/92 backdrop-blur-md border border-white/15 rounded-full px-2 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.32)]">
+        <div className="flex-1 flex items-center justify-around gap-1 bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#241610] rounded-full px-2.5 py-1.5 shadow-[0_5px_0_#241610]">
           <Link
             href="/"
             aria-label={t('home')}
             title={t('home')}
-            className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+            className={`flex-1 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
               pathname === '/'
-                ? 'bg-white/20 text-[#FCD33A] scale-105'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-xs'
+                : 'text-[#241610]/80 hover:text-[#9C3D24] hover:bg-[#FAF5EC]'
             }`}
           >
             <Home className="w-5 h-5" />
@@ -712,10 +712,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/explore"
             aria-label={t('explore')}
             title={t('explore')}
-            className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+            className={`flex-1 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
               pathname.startsWith('/explore')
-                ? 'bg-white/20 text-[#FCD33A] scale-105'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-xs'
+                : 'text-[#241610]/80 hover:text-[#9C3D24] hover:bg-[#FAF5EC]'
             }`}
           >
             <Compass className="w-5 h-5" />
@@ -724,10 +724,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/orders"
             aria-label={t('orders')}
             title={t('orders')}
-            className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+            className={`flex-1 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
               pathname.startsWith('/orders')
-                ? 'bg-white/20 text-[#FCD33A] scale-105'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-xs'
+                : 'text-[#241610]/80 hover:text-[#9C3D24] hover:bg-[#FAF5EC]'
             }`}
           >
             <Package className="w-5 h-5" />
@@ -737,10 +737,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href="/seller"
               aria-label="Seller"
               title="Seller"
-              className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+              className={`flex-1 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
                 pathname.startsWith('/seller')
-                  ? 'bg-white/20 text-[#FCD33A] scale-105'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-xs'
+                  : 'text-[#241610]/80 hover:text-[#9C3D24] hover:bg-[#FAF5EC]'
               }`}
             >
               <Store className="w-5 h-5" />
@@ -750,15 +750,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href="/cart"
               aria-label={t('cart')}
               title={t('cart')}
-              className={`relative w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+              className={`relative flex-1 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
                 pathname.startsWith('/cart')
-                  ? 'bg-white/20 text-[#FCD33A] scale-105'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-xs'
+                  : 'text-[#241610]/80 hover:text-[#9C3D24] hover:bg-[#FAF5EC]'
               }`}
             >
               <ShoppingBag className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute top-1.5 right-2 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#FCD33A] text-[#18181B] text-[9px] font-extrabold flex items-center justify-center">
+                <span className="absolute top-1.5 right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#9C3D24] text-white text-[9px] font-extrabold flex items-center justify-center">
                   {cartCount}
                 </span>
               )}
@@ -770,10 +770,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           href={user ? '/profile' : '/login'}
           aria-label={user ? t('profile') : t('login')}
           title={user ? t('profile') : t('login')}
-          className={`pointer-events-auto w-12 h-12 rounded-full bg-[#18181B]/92 backdrop-blur-md border shadow-[0_10px_28px_rgba(0,0,0,0.32)] flex items-center justify-center transition-all duration-200 ${
+          className={`shrink-0 w-14 h-14 rounded-full border-2 border-[#241610] shadow-[0_5px_0_#241610] flex items-center justify-center transition-all duration-200 active:scale-95 ${
             pathname.startsWith('/profile') || pathname.startsWith('/login')
-              ? 'border-[#FCD33A] text-[#FCD33A] scale-105'
-              : 'border-white/15 text-white/90 hover:text-white hover:scale-105'
+              ? 'bg-[#FCD33A] text-[#18181B]'
+              : 'bg-[#9C3D24] text-white hover:bg-[#7D2E19]'
           }`}
         >
           <User className="w-5 h-5" />

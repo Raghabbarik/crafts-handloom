@@ -23,8 +23,8 @@ export function IntroSplash() {
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#FDFBF2] flex items-center justify-center transition-opacity duration-500 ease-out ${
-        phase === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      className={`fixed inset-0 z-50 bg-[#FDFBF2] flex items-center justify-center pointer-events-none transition-opacity duration-500 ease-out ${
+        phase === 'exit' ? 'opacity-0' : 'opacity-100'
       }`}
     >
       <div className="flex items-center gap-3.5 px-6">
