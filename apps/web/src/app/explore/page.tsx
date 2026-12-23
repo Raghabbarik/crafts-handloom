@@ -126,8 +126,8 @@ function ExploreInner() {
 
   return (
     <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-4">
-      {/* Compact Single-Line Header + Filter Icon Button */}
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E7DCCB]">
+      {/* Compact Single-Line Sticky Header + Filter Icon Button on Phone */}
+      <div className="sticky top-[52px] lg:static z-30 -mx-3 px-3 py-2 lg:mx-0 lg:px-0 lg:py-0 bg-[#FDFBF2]/95 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none flex items-center justify-between gap-2 border-b border-[#E7DCCB]">
         <div className="flex items-center gap-2 min-w-0">
           {category !== 'all' && (
             <button

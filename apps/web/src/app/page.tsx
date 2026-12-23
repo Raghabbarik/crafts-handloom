@@ -559,32 +559,32 @@ export default function HomePage() {
       {/* SMALL ABOUT PREVIEW ON HOME (links to /about) */}
       <ScrollSection skeletonHeight="h-56">
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
-        <div className="bg-white rounded-3xl border border-[#E7DCCB] p-6 sm:p-8 grid md:grid-cols-12 gap-6 items-center shadow-xs">
-          <div className="md:col-span-8 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#9C3D24]">
+        <div className="bg-white rounded-3xl border border-[#E7DCCB] p-4 sm:p-8 grid grid-cols-12 gap-3 sm:gap-6 items-center shadow-xs">
+          <div className="col-span-7 sm:col-span-8 space-y-2 sm:space-y-3 min-w-0">
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#9C3D24] block truncate">
               {t('aboutEyebrow')}
             </span>
-            <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[#241610]">
+            <h2 className="font-serif-display text-lg sm:text-3xl font-bold text-[#241610] leading-snug">
               {t('aboutHomeTitle')}
             </h2>
-            <p className="text-sm text-[#6F5E53] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#6F5E53] leading-relaxed line-clamp-3 sm:line-clamp-none">
               {t('aboutHomeDesc')}
             </p>
             <div className="pt-1">
               <Link
                 href="/about"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9C3D24] text-white text-xs font-semibold hover:bg-[#7D2E19]"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-[#9C3D24] text-white text-[11px] sm:text-xs font-semibold hover:bg-[#7D2E19]"
               >
                 {t('aboutHomeCta')} <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>
 
-          <div className="md:col-span-4 flex justify-center">
+          <div className="col-span-5 sm:col-span-4 flex justify-end">
             <SkeletonImage
               src={products?.[0]?.images?.[0] || settings.heroSlides[0]?.image}
               alt="About KalaSetu Crafts"
-              containerClassName="relative w-full max-w-[260px] aspect-[4/3] rounded-2xl border border-[#E7DCCB] shadow-sm overflow-hidden"
+              containerClassName="relative w-full max-w-[150px] sm:max-w-[260px] aspect-[4/3] rounded-xl sm:rounded-2xl border border-[#E7DCCB] shadow-sm overflow-hidden"
               className="w-full h-full object-cover"
               fallbackLabel="KalaSetu Crafts"
             />
@@ -596,22 +596,22 @@ export default function HomePage() {
       {/* ADMIN-EDITABLE MAKING STORY BANNER */}
       <ScrollSection skeletonHeight="h-32">
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
-        <div className="rounded-2xl bg-gradient-to-r from-[#F9ECE0] via-[#F3DFCC] to-[#EBD0B8] border border-[#E2CBB5] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#8F3518]">
-              <ShieldCheck className="w-4 h-4" /> Know the hands behind it.
+        <div className="rounded-2xl bg-gradient-to-r from-[#F9ECE0] via-[#F3DFCC] to-[#EBD0B8] border border-[#E2CBB5] p-4 sm:p-8 flex flex-row items-center justify-between gap-3 sm:gap-6">
+          <div className="space-y-1 sm:space-y-1.5 min-w-0 flex-1">
+            <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#8F3518]">
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Know the hands behind it.
             </div>
-            <h3 className="font-serif-display text-2xl font-bold text-[#2C1E16]">
+            <h3 className="font-serif-display text-base sm:text-2xl font-bold text-[#2C1E16] leading-snug">
               {settings.promoTitle}
             </h3>
-            <p className="text-xs sm:text-sm text-[#6F5E53]">{settings.promoSubtitle}</p>
+            <p className="text-[11px] sm:text-sm text-[#6F5E53] line-clamp-2 sm:line-clamp-none">{settings.promoSubtitle}</p>
           </div>
           <button
             type="button"
             onClick={() => setQrScannerOpen(true)}
-            className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#8F3518] text-white text-xs sm:text-sm font-semibold hover:bg-[#6F260E] cursor-pointer"
+            className="shrink-0 ml-auto inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 sm:py-3 rounded-lg bg-[#8F3518] text-white text-[11px] sm:text-sm font-semibold hover:bg-[#6F260E] cursor-pointer whitespace-nowrap"
           >
-            <QrCode className="w-4 h-4" /> Scan QR Story Card
+            <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Scan QR Story Card
           </button>
         </div>
       </section>

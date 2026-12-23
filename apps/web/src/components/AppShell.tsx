@@ -480,12 +480,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/profile"
                   aria-label={t('profile')}
                   title={user.name}
-                  className={`inline-flex items-center gap-1 rounded-full bg-[#18181B] text-white font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap ${
-                    scrolled ? 'px-2.5 py-1 text-[11px]' : 'px-2.5 sm:px-3 py-1.5 text-xs'
+                  className={`rounded-full bg-[#18181B] text-white font-semibold hover:bg-[#9C3D24] transition flex items-center justify-center shrink-0 overflow-hidden border border-[#241610] ${
+                    scrolled ? 'w-7 h-7' : 'w-8 h-8'
                   }`}
                 >
-                  <User className="w-3.5 h-3.5" />
-                  <ChevronDown className="w-3 h-3 opacity-80" />
+                  {isValidLiveImageUrl(user.avatarUrl) ? (
+                    <img
+                      src={user.avatarUrl!}
+                      alt={user.name || 'Profile'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <User className={scrolled ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                  )}
                 </Link>
               )
             ) : (
