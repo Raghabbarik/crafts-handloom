@@ -515,14 +515,17 @@ export async function apiFetch<T = any>(
   if (cleanPath === '/addresses' && method === 'GET') {
     const uid = user?.id || 'guest';
     const lsKey = `kalasetu_addresses_${uid}`;
-    if (user) {
+    const isUuid = (v: any) =>
+      typeof v === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+    if (user && isUuid(user.id)) {
       const { data, error } = await supabase
         .from('buyer_addresses')
         .select('*')
         .eq('user_id', user.id)
         .order('is_default', { ascending: false })
         .order('created_at', { ascending: false });
-      if (!error && data) return data as T;
+      if (!error && data && data.length > 0) return data as T;
     }
     if (typeof window !== 'undefined') {
       return JSON.parse(localStorage.getItem(lsKey) || '[]') as T;
@@ -533,6 +536,9 @@ export async function apiFetch<T = any>(
   if (cleanPath === '/addresses' && method === 'POST') {
     const uid = user?.id || 'guest';
     const lsKey = `kalasetu_addresses_${uid}`;
+    const isUuid = (v: any) =>
+      typeof v === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
     const addr = {
       id: `addr-${Date.now()}`,
       user_id: uid,
@@ -548,7 +554,7 @@ export async function apiFetch<T = any>(
       is_default: Boolean(body.isDefault),
       created_at: new Date().toISOString(),
     };
-    if (user) {
+    if (user && isUuid(user.id)) {
       if (addr.is_default) {
         await supabase.from('buyer_addresses').update({ is_default: false }).eq('user_id', user.id);
       }
@@ -584,7 +590,10 @@ export async function apiFetch<T = any>(
     const id = cleanPath.split('/')[2];
     const uid = user?.id || 'guest';
     const lsKey = `kalasetu_addresses_${uid}`;
-    if (user) {
+    const isUuid = (v: any) =>
+      typeof v === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+    if (user && isUuid(id)) {
       await supabase.from('buyer_addresses').delete().eq('id', id);
     }
     if (typeof window !== 'undefined') {
@@ -598,7 +607,10 @@ export async function apiFetch<T = any>(
     const id = cleanPath.split('/')[2];
     const uid = user?.id || 'guest';
     const lsKey = `kalasetu_addresses_${uid}`;
-    if (user) {
+    const isUuid = (v: any) =>
+      typeof v === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+    if (user && isUuid(user.id) && isUuid(id)) {
       await supabase.from('buyer_addresses').update({ is_default: false }).eq('user_id', user.id);
       await supabase.from('buyer_addresses').update({ is_default: true }).eq('id', id);
     }

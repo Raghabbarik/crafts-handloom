@@ -106,6 +106,7 @@ export default function ProfilePage() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
+  const [showAddressForm, setShowAddressForm] = useState(false);
 
   const loadAddresses = async () => {
     const list = await apiFetch('/addresses').catch(() => []);
@@ -290,6 +291,7 @@ export default function ProfilePage() {
       await loadAddresses();
       setSavedFlash('address');
       setMsg('Delivery address saved!');
+      setShowAddressForm(false);
       setTimeout(() => setSavedFlash(null), 1500);
     } catch (e: any) {
       setErr(e.message);
@@ -837,14 +839,36 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* MULTIPLE DELIVERY ADDRESSES TAB */}
+          {/* MULTIPLE DELIVERY ADDRESSES TAB (Form closed until user clicks + Add Address) */}
           {tab === 'addresses' && (
-            <div className="grid md:grid-cols-12 gap-6">
-              <form
-                onSubmit={handleAddAddress}
-                className="md:col-span-5 bg-white rounded-2xl border border-[#E7DCCB] p-5 space-y-3 text-xs shadow-xs h-fit"
-              >
-                <h2 className="font-bold text-base">Add Delivery Address</h2>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-bold text-base">Saved Addresses ({addresses.length})</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAddressForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-xs font-semibold shadow-xs transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {showAddressForm ? 'Close Form' : 'Add Address'}
+                </button>
+              </div>
+
+              {showAddressForm && (
+                <form
+                  onSubmit={handleAddAddress}
+                  className="bg-white rounded-2xl border border-[#E7DCCB] p-4 sm:p-5 space-y-3 text-xs shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm">Add New Delivery Address</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddressForm(false)}
+                      className="text-[11px] font-semibold text-[#6F5E53] hover:text-[#241610]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 <UseCurrentLocationButton
                   onLocate={(loc) => {
                     setNewAddr((prev) => ({
@@ -954,13 +978,13 @@ export default function ProfilePage() {
                     'Save Delivery Address'
                   )}
                 </button>
-              </form>
+                </form>
+              )}
 
-              <div className="md:col-span-7 space-y-3">
-                <h2 className="font-bold text-base">Saved Addresses ({addresses.length})</h2>
+              <div className="grid sm:grid-cols-2 gap-3">
                 {addresses.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 text-xs text-[#6F5E53]">
-                    No saved delivery addresses yet. Add one on the left before checkout.
+                  <div className="sm:col-span-2 bg-white rounded-2xl border border-[#E7DCCB] p-6 text-xs text-[#6F5E53]">
+                    No saved delivery addresses yet. Click &ldquo;+ Add Address&rdquo; to add one.
                   </div>
                 ) : (
                   addresses.map((a) => (
@@ -982,14 +1006,16 @@ export default function ProfilePage() {
                       </div>
                       <div className="flex flex-col items-end justify-between gap-2 shrink-0">
                         <button
+                          type="button"
                           onClick={() => handleDeleteAddress(a.id)}
-                          className="text-[#6F5E53] hover:text-red-700"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[11px] font-semibold"
                           title="Delete address"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
                         </button>
                         {!a.is_default && (
                           <button
+                            type="button"
                             onClick={() => handleSetDefaultAddress(a.id)}
                             className="text-[11px] font-semibold text-[#9C3D24] hover:underline"
                           >
