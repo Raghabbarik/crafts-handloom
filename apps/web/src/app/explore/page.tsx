@@ -31,6 +31,7 @@ function ExploreInner() {
   const [visibleCount, setVisibleCount] = useState(8);
   const [loading, setLoading] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [desktopFiltersOpen, setDesktopFiltersOpen] = useState(true);
   const [exploreCfg, setExploreCfg] = useState(DEFAULT_PUBLIC_PAGES.explore);
 
   useEffect(() => {
@@ -151,14 +152,25 @@ function ExploreInner() {
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Open filters"
-          onClick={() => setMobileFiltersOpen((v) => !v)}
-          className="lg:hidden w-8 h-8 rounded-full bg-white border border-[#DFD1BE] hover:border-[#9C3D24] flex items-center justify-center text-[#9C3D24] shadow-xs shrink-0"
-        >
-          <SlidersHorizontal className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label="Toggle filters"
+            onClick={() => setDesktopFiltersOpen((v) => !v)}
+            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#DFD1BE] hover:border-[#9C3D24] text-xs font-semibold text-[#241610] shadow-xs"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#9C3D24]" />
+            <span>{desktopFiltersOpen ? 'Hide Filters' : 'Filters'}</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Open filters"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className="lg:hidden w-8 h-8 rounded-full bg-white border border-[#DFD1BE] hover:border-[#9C3D24] flex items-center justify-center text-[#9C3D24] shadow-xs shrink-0"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Mobile Left Drawer Backdrop */}
@@ -169,18 +181,18 @@ function ExploreInner() {
         />
       )}
 
-      {/* LEFT SIDEBAR FILTERS (Slide-in Left Drawer on Phone, Sticky Column on Desktop) + RIGHT PRODUCTS GRID */}
-      <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+      {/* LEFT SIDEBAR FILTERS (Compact Width + Close/Open on Desktop & Mobile) + RIGHT PRODUCTS GRID */}
+      <div className="flex flex-col lg:flex-row gap-4 sm:gap-5 items-start">
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[84vw] bg-white border-r lg:border border-[#DFD1BE] lg:rounded-2xl p-4 space-y-5 text-xs overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-300 ease-out lg:static lg:translate-x-0 lg:w-auto lg:max-w-none lg:col-span-3 lg:sticky lg:top-20 lg:z-auto ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[82vw] bg-white border-r lg:border border-[#DFD1BE] lg:rounded-2xl p-3.5 space-y-4 text-xs overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-300 ease-out lg:static lg:translate-x-0 lg:w-[225px] lg:shrink-0 lg:sticky lg:top-20 lg:z-auto ${
             mobileFiltersOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+          } ${desktopFiltersOpen ? 'lg:block' : 'lg:hidden'}`}
         >
-          <div className="flex items-center justify-between border-b border-[#F2E8D9] pb-2.5">
-            <span className="font-bold text-sm text-[#241610] inline-flex items-center gap-1.5">
-              <SlidersHorizontal className="w-4 h-4 text-[#9C3D24]" /> Filters
+          <div className="flex items-center justify-between border-b border-[#F2E8D9] pb-2">
+            <span className="font-bold text-xs text-[#241610] inline-flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#9C3D24]" /> Filters
             </span>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -193,13 +205,16 @@ function ExploreInner() {
                 }}
                 className="text-[11px] font-semibold text-[#9C3D24] hover:underline"
               >
-                Clear All
+                Clear
               </button>
               <button
                 type="button"
                 aria-label="Close filters"
-                onClick={() => setMobileFiltersOpen(false)}
-                className="lg:hidden w-7 h-7 rounded-full bg-[#FAF5EC] border border-[#DFD1BE] flex items-center justify-center text-[#241610]"
+                onClick={() => {
+                  setMobileFiltersOpen(false);
+                  setDesktopFiltersOpen(false);
+                }}
+                className="w-6 h-6 rounded-full bg-[#FAF5EC] border border-[#DFD1BE] hover:border-[#9C3D24] flex items-center justify-center text-[#241610]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -338,7 +353,7 @@ function ExploreInner() {
           </div>
         </aside>
 
-        <div className="lg:col-span-9">
+        <div className="flex-1 min-w-0 w-full">
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
               {[1, 2, 3, 4].map((i) => (

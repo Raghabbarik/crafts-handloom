@@ -1233,12 +1233,19 @@ export default function AdminConsolePage() {
 
         <div className="pt-[76px] px-3 sm:px-6 pb-6 space-y-4 sm:space-y-5 overflow-x-hidden">
           {msg && (
-            <div className="ks-save-toast p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2 shadow-xs">
-              <span className="inline-flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="ks-save-toast fixed bottom-4 right-4 z-50 max-w-xs px-3.5 py-2.5 rounded-2xl bg-[#ECFCCB] border-2 border-[#3F6212] text-xs text-[#1A2E05] flex items-center justify-between gap-2.5 shadow-[0_4px_0_#3F6212]">
+              <span className="inline-flex items-center gap-2 font-bold leading-snug">
+                <CheckCircle2 className="w-4 h-4 text-[#4D7C0F] shrink-0" />
                 {msg}
               </span>
-              <button onClick={() => setMsg('')} className="underline">Dismiss</button>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setMsg('')}
+                className="w-5 h-5 rounded-full bg-[#D9F99D] hover:bg-[#BEF264] text-[#1A2E05] font-bold flex items-center justify-center shrink-0"
+              >
+                ×
+              </button>
             </div>
           )}
 
