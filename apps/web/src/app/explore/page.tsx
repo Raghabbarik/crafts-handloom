@@ -305,9 +305,9 @@ function ExploreInner() {
 
         <div className="lg:col-span-9">
           {loading ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-72 rounded-2xl bg-[#F2E8D9] animate-pulse" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-60 sm:h-72 rounded-2xl bg-[#F2E8D9] animate-pulse" />
               ))}
             </div>
           ) : displayedProducts.length === 0 ? (

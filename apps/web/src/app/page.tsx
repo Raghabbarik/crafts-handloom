@@ -233,48 +233,35 @@ export default function HomePage() {
       <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
         <div className="bg-white rounded-3xl border border-[#E7DCCB] shadow-md px-5 sm:px-8 py-6">
           {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
+            <div className="flex flex-nowrap overflow-x-auto gap-4 md:grid md:grid-cols-5 md:gap-6">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex flex-col items-center gap-2.5 animate-pulse">
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#F5EDE1]" />
-                  <div className="h-3.5 w-24 rounded bg-[#F5EDE1]" />
-                  <div className="h-2.5 w-20 rounded bg-[#F5EDE1]/70" />
+                <div key={i} className="shrink-0 w-[104px] md:w-auto flex flex-col items-center gap-2 animate-pulse">
+                  <div className="w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-[#F5EDE1]" />
+                  <div className="h-3.5 w-20 rounded bg-[#F5EDE1]" />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 text-center">
-              {settings.featuredCategories.map((cat, idx) => {
-                const subText =
-                  cat.subcategories && cat.subcategories.length > 0
-                    ? cat.subcategories.slice(0, 2).map((s) => s.label).join(', ') +
-                      (cat.subcategories.length > 2 ? ' & more' : '')
-                    : 'Authentic Odisha Crafts';
-                return (
-                  <Link
-                    key={`${cat.slug}-${idx}`}
-                    href={`/explore?category=${encodeURIComponent(cat.slug)}`}
-                    className="group flex flex-col items-center gap-2.5"
-                  >
-                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
-                      <SkeletonImage
-                        src={cat.image}
-                        alt={cat.label}
-                        className="w-full h-full object-cover"
-                        fallbackLabel={cat.label.slice(0, 2).toUpperCase()}
-                      />
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-sm text-[#241610] group-hover:text-[#9C3D24] transition">
-                        {cat.label}
-                      </div>
-                      <div className="text-[11px] text-[#6F5E53] leading-snug line-clamp-2 max-w-[160px] mx-auto">
-                        {subText}
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+            <div className="flex flex-nowrap overflow-x-auto gap-3.5 pb-1 md:grid md:grid-cols-5 md:gap-6 md:overflow-visible text-center">
+              {settings.featuredCategories.map((cat, idx) => (
+                <Link
+                  key={`${cat.slug}-${idx}`}
+                  href={`/explore?category=${encodeURIComponent(cat.slug)}`}
+                  className="group shrink-0 w-[104px] md:w-auto flex flex-col items-center gap-2"
+                >
+                  <div className="relative w-20 h-20 md:w-28 md:h-28 rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
+                    <SkeletonImage
+                      src={cat.image}
+                      alt={cat.label}
+                      className="w-full h-full object-cover"
+                      fallbackLabel={cat.label.slice(0, 2).toUpperCase()}
+                    />
+                  </div>
+                  <div className="font-bold text-xs md:text-sm text-[#241610] group-hover:text-[#9C3D24] transition leading-snug line-clamp-2">
+                    {cat.label}
+                  </div>
+                </Link>
+              ))}
             </div>
           )}
         </div>
@@ -300,14 +287,14 @@ export default function HomePage() {
           </h2>
 
           {productsLoading && !productsLoaded ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-72 rounded-2xl bg-[#F5EDE1] animate-pulse" />
+                <div key={i} className="h-60 sm:h-72 rounded-2xl bg-[#F5EDE1] animate-pulse" />
               ))}
             </div>
           ) : (
             <>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 {products.slice(0, visibleProducts).map((p) => (
                   <ProductCard key={p.id} product={p} />
                 ))}
