@@ -690,73 +690,93 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation (role-aware: Buyers see Cart, Sellers see Seller Dashboard) */}
+      {/* Floating Mobile Bottom Dock (Pill + Separate Profile Circle, matching reference UI) */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E7DCCB] grid grid-cols-5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] px-1 text-[10px] sm:text-[11px] max-w-full overflow-hidden"
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-3 inset-x-0 z-30 flex items-center justify-center gap-2.5 px-4 pb-[env(safe-area-inset-bottom)] pointer-events-none"
       >
-        <Link
-          href="/"
-          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
-            pathname === '/' ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
-          }`}
-        >
-          <Home className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-full">{t('home')}</span>
-        </Link>
-        <Link
-          href="/explore"
-          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
-            pathname.startsWith('/explore') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
-          }`}
-        >
-          <Compass className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-full">{t('explore')}</span>
-        </Link>
-        <Link
-          href="/orders"
-          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
-            pathname.startsWith('/orders') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
-          }`}
-        >
-          <Package className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-full">{t('orders')}</span>
-        </Link>
-        {user?.role === 'SELLER' ? (
+        <div className="pointer-events-auto flex items-center gap-1 bg-[#18181B]/92 backdrop-blur-md border border-white/15 rounded-full px-2 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.32)]">
           <Link
-            href="/seller"
-            className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
-              pathname.startsWith('/seller') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+            href="/"
+            aria-label={t('home')}
+            title={t('home')}
+            className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+              pathname === '/'
+                ? 'bg-white/20 text-[#FCD33A] scale-105'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
             }`}
           >
-            <Store className="w-4 h-4 shrink-0" />
-            <span className="truncate max-w-full">Seller</span>
+            <Home className="w-5 h-5" />
           </Link>
-        ) : (
           <Link
-            href="/cart"
-            className={`relative flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
-              pathname.startsWith('/cart') ? 'text-[#9C3D24] font-semibold' : 'text-[#6F5E53]'
+            href="/explore"
+            aria-label={t('explore')}
+            title={t('explore')}
+            className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+              pathname.startsWith('/explore')
+                ? 'bg-white/20 text-[#FCD33A] scale-105'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
             }`}
           >
-            <ShoppingBag className="w-4 h-4 shrink-0" />
-            {cartCount > 0 && (
-              <span className="absolute top-0 right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#9C3D24] text-white text-[9px] font-bold flex items-center justify-center">
-                {cartCount}
-              </span>
-            )}
-            <span className="truncate max-w-full">{t('cart')}</span>
+            <Compass className="w-5 h-5" />
           </Link>
-        )}
+          <Link
+            href="/orders"
+            aria-label={t('orders')}
+            title={t('orders')}
+            className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+              pathname.startsWith('/orders')
+                ? 'bg-white/20 text-[#FCD33A] scale-105'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <Package className="w-5 h-5" />
+          </Link>
+          {user?.role === 'SELLER' ? (
+            <Link
+              href="/seller"
+              aria-label="Seller"
+              title="Seller"
+              className={`w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+                pathname.startsWith('/seller')
+                  ? 'bg-white/20 text-[#FCD33A] scale-105'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <Store className="w-5 h-5" />
+            </Link>
+          ) : (
+            <Link
+              href="/cart"
+              aria-label={t('cart')}
+              title={t('cart')}
+              className={`relative w-11 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+                pathname.startsWith('/cart')
+                  ? 'bg-white/20 text-[#FCD33A] scale-105'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <ShoppingBag className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute top-1.5 right-2 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#FCD33A] text-[#18181B] text-[9px] font-extrabold flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+          )}
+        </div>
+
         <Link
           href={user ? '/profile' : '/login'}
-          className={`flex flex-col items-center gap-0.5 px-1 py-1 min-w-0 ${
+          aria-label={user ? t('profile') : t('login')}
+          title={user ? t('profile') : t('login')}
+          className={`pointer-events-auto w-12 h-12 rounded-full bg-[#18181B]/92 backdrop-blur-md border shadow-[0_10px_28px_rgba(0,0,0,0.32)] flex items-center justify-center transition-all duration-200 ${
             pathname.startsWith('/profile') || pathname.startsWith('/login')
-              ? 'text-[#9C3D24] font-semibold'
-              : 'text-[#6F5E53]'
+              ? 'border-[#FCD33A] text-[#FCD33A] scale-105'
+              : 'border-white/15 text-white/90 hover:text-white hover:scale-105'
           }`}
         >
-          <User className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-full">{user ? t('profile') : t('login')}</span>
+          <User className="w-5 h-5" />
         </Link>
       </nav>
     </div>
