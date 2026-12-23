@@ -34,54 +34,62 @@ function toSmallCapsCss(text: string): string {
   return String(text || '').toLowerCase().split('').map((c) => map[c] || c).join('');
 }
 
+let homeSettingsCache: SiteSettingsConfig | null = null;
+let homeProductsCache: any[] | null = null;
+let homeReviewsCache: any[] | null = null;
+
 export default function HomePage() {
   const { t } = useApp();
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>(() => homeProductsCache || []);
   const [productsLoading, setProductsLoading] = useState(false);
-  const [productsLoaded, setProductsLoaded] = useState(false);
+  const [productsLoaded, setProductsLoaded] = useState(() => Boolean(homeProductsCache));
   const [visibleProducts, setVisibleProducts] = useState(4);
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<any[]>(() => homeReviewsCache || []);
   const [reviewsLoading, setReviewsLoading] = useState(false);
-  const [reviewsLoaded, setReviewsLoaded] = useState(false);
-  const [settings, setSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
+  const [reviewsLoaded, setReviewsLoaded] = useState(() => Boolean(homeReviewsCache));
+  const [settings, setSettings] = useState<SiteSettingsConfig>(() => homeSettingsCache || DEFAULT_SITE_SETTINGS);
   const [slide, setSlide] = useState(0);
   const [activeProcessIdx, setActiveProcessIdx] = useState(0);
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !homeSettingsCache);
 
-  // 1) Above-the-fold priority fetch ONLY (Hero + Trust + Categories)
+  // 1) Above-the-fold priority fetch (instant from client cache on Back, silent refresh)
   useEffect(() => {
     apiFetch('/site-settings')
       .then((site) => {
         if (site?.heroSlides?.length) {
-          setSettings({
+          const nextSettings = {
             ...DEFAULT_SITE_SETTINGS,
             ...site,
             featuredCategories:
               site.featuredCategories?.length > 0
                 ? site.featuredCategories
                 : DEFAULT_SITE_SETTINGS.featuredCategories,
-          });
+          };
+          homeSettingsCache = nextSettings;
+          setSettings(nextSettings);
         }
       })
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, []);
 
-  // 2) Lazy-load products ONLY when the user scrolls near New Arrivals
+  // 2) Lazy-load products ONLY when the user scrolls near New Arrivals (cached on Back)
   const loadProducts = useCallback(() => {
     if (productsLoaded || productsLoading) return;
     setProductsLoading(true);
     apiFetch('/products')
       .then((prods) => {
-        setProducts(Array.isArray(prods) ? prods : []);
+        const list = Array.isArray(prods) ? prods : [];
+        homeProductsCache = list;
+        setProducts(list);
         setProductsLoaded(true);
       })
       .catch(() => setProductsLoaded(true))
       .finally(() => setProductsLoading(false));
   }, [productsLoaded, productsLoading]);
 
-  // 3) Lazy-load buyer reviews ONLY when the user scrolls near Reviews
+  // 3) Lazy-load buyer reviews ONLY when the user scrolls near Reviews (cached on Back)
   const loadReviews = useCallback(() => {
     if (reviewsLoaded || reviewsLoading) return;
     setReviewsLoading(true);
@@ -89,28 +97,29 @@ export default function HomePage() {
       .then((r) => (r.ok ? r.json() : { reviews: [] }))
       .catch(() => ({ reviews: [] }))
       .then((revJson) => {
-        if (Array.isArray(revJson?.reviews) && revJson.reviews.length > 0) {
-          setReviews(revJson.reviews.filter((r: any) => r.approved && r.featuredOnHome !== false));
-        } else {
-          setReviews([
-            {
-              id: 'rev-fb-1',
-              productName: 'Sambalpuri Pasapalli Cotton Saree',
-              buyerName: 'Ananya Mohanty',
-              location: 'Bhubaneswar, Odisha',
-              rating: 5,
-              comment: 'Crisp authentic weave straight from Barpali with a verified Making Story card.',
-            },
-            {
-              id: 'rev-fb-2',
-              productName: 'Tree of Life Pattachitra Scroll',
-              buyerName: 'Ritika Sen',
-              location: 'Kolkata, WB',
-              rating: 5,
-              comment: 'Fine brushwork from Raghurajpur! Packed safely with tamarind-paste canvas details.',
-            },
-          ]);
-        }
+        const nextRevs =
+          Array.isArray(revJson?.reviews) && revJson.reviews.length > 0
+            ? revJson.reviews.filter((r: any) => r.approved && r.featuredOnHome !== false)
+            : [
+                {
+                  id: 'rev-fb-1',
+                  productName: 'Sambalpuri Pasapalli Cotton Saree',
+                  buyerName: 'Ananya Mohanty',
+                  location: 'Bhubaneswar, Odisha',
+                  rating: 5,
+                  comment: 'Crisp authentic weave straight from Barpali with a verified Making Story card.',
+                },
+                {
+                  id: 'rev-fb-2',
+                  productName: 'Tree of Life Pattachitra Scroll',
+                  buyerName: 'Ritika Sen',
+                  location: 'Kolkata, WB',
+                  rating: 5,
+                  comment: 'Fine brushwork from Raghurajpur! Packed safely with tamarind-paste canvas details.',
+                },
+              ];
+        homeReviewsCache = nextRevs;
+        setReviews(nextRevs);
         setReviewsLoaded(true);
       })
       .finally(() => setReviewsLoading(false));
@@ -228,28 +237,28 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SHOP BY CATEGORY (Skeleton while loading, Clean Square Images when loaded) */}
+      {/* SHOP BY CATEGORY (Compact Single Row on Phone, 5-Col Grid on Desktop) */}
       {settings.homeSections?.showCategories !== false && (
-      <section className="max-w-[1320px] mx-auto px-4 sm:px-8">
-        <div className="bg-white rounded-3xl border border-[#E7DCCB] shadow-md px-5 sm:px-8 py-6">
+      <section className="max-w-[1320px] mx-auto px-3 sm:px-8">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E7DCCB] shadow-md px-3 py-3.5 sm:px-8 sm:py-6">
           {loading ? (
-            <div className="flex flex-nowrap overflow-x-auto gap-4 md:grid md:grid-cols-5 md:gap-6">
+            <div className="flex flex-nowrap overflow-x-auto gap-3 md:grid md:grid-cols-5 md:gap-6">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="shrink-0 w-[104px] md:w-auto flex flex-col items-center gap-2 animate-pulse">
-                  <div className="w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-[#F5EDE1]" />
-                  <div className="h-3.5 w-20 rounded bg-[#F5EDE1]" />
+                <div key={i} className="shrink-0 w-[74px] sm:w-[92px] md:w-auto flex flex-col items-center gap-1.5 animate-pulse">
+                  <div className="w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-xl sm:rounded-2xl bg-[#F5EDE1]" />
+                  <div className="h-3 w-14 sm:w-20 rounded bg-[#F5EDE1]" />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="flex flex-nowrap overflow-x-auto gap-3.5 pb-1 md:grid md:grid-cols-5 md:gap-6 md:overflow-visible text-center">
+            <div className="flex flex-nowrap overflow-x-auto gap-3 pb-0.5 md:grid md:grid-cols-5 md:gap-6 md:overflow-visible text-center">
               {settings.featuredCategories.map((cat, idx) => (
                 <Link
                   key={`${cat.slug}-${idx}`}
                   href={`/explore?category=${encodeURIComponent(cat.slug)}`}
-                  className="group shrink-0 w-[104px] md:w-auto flex flex-col items-center gap-2"
+                  className="group shrink-0 w-[74px] sm:w-[92px] md:w-auto flex flex-col items-center gap-1.5 md:gap-2"
                 >
-                  <div className="relative w-20 h-20 md:w-28 md:h-28 rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
+                  <div className="relative w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-xl sm:rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
                     <SkeletonImage
                       src={cat.image}
                       alt={cat.label}
@@ -257,7 +266,7 @@ export default function HomePage() {
                       fallbackLabel={cat.label.slice(0, 2).toUpperCase()}
                     />
                   </div>
-                  <div className="font-bold text-xs md:text-sm text-[#241610] group-hover:text-[#9C3D24] transition leading-snug line-clamp-2">
+                  <div className="font-bold text-[11px] sm:text-xs md:text-sm text-[#241610] group-hover:text-[#9C3D24] transition leading-tight line-clamp-2">
                     {cat.label}
                   </div>
                 </Link>

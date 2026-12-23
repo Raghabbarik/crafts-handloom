@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ProductCard } from '@/components/ProductCard';
@@ -11,6 +11,8 @@ import { apiFetch } from '@/lib/api';
 import { DEFAULT_PUBLIC_PAGES, DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
 
 const ODISHA_DISTRICTS = ['Bargarh', 'Puri', 'Dhenkanal', 'Koraput', 'Sonepur', 'Cuttack', 'Khordha'];
+const exploreProductsCache = new Map<string, any[]>();
+let exploreCatsCache: FeaturedCategoryConfig[] | null = null;
 
 function ExploreInner() {
   const { t } = useApp();
@@ -23,7 +25,7 @@ function ExploreInner() {
   const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState('newest');
   const [visualCats, setVisualCats] = useState<FeaturedCategoryConfig[]>(
-    DEFAULT_SITE_SETTINGS.featuredCategories,
+    () => exploreCatsCache || DEFAULT_SITE_SETTINGS.featuredCategories,
   );
   const [products, setProducts] = useState<any[]>([]);
   const [visibleCount, setVisibleCount] = useState(8);
@@ -35,6 +37,7 @@ function ExploreInner() {
     apiFetch('/site-settings')
       .then((s) => {
         if (Array.isArray(s?.featuredCategories) && s.featuredCategories.length > 0) {
+          exploreCatsCache = s.featuredCategories;
           setVisualCats(s.featuredCategories);
         }
         if (s?.pages?.explore) {
@@ -69,7 +72,6 @@ function ExploreInner() {
   const resolvedCategorySlug = activeCategoryObj?.slug || category;
 
   useEffect(() => {
-    setLoading(true);
     setVisibleCount(8);
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
@@ -78,8 +80,21 @@ function ExploreInner() {
     if (maxPrice) params.set('maxPrice', maxPrice);
     if (sort) params.set('sort', sort);
 
-    apiFetch(`/products?${params.toString()}`)
-      .then(setProducts)
+    const cacheKey = params.toString();
+    const cached = exploreProductsCache.get(cacheKey);
+    if (cached) {
+      setProducts(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    apiFetch(`/products?${cacheKey}`)
+      .then((list) => {
+        const arr = Array.isArray(list) ? list : [];
+        exploreProductsCache.set(cacheKey, arr);
+        setProducts(arr);
+      })
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, [q, resolvedCategorySlug, district, maxPrice, sort]);
@@ -144,31 +159,49 @@ function ExploreInner() {
         </button>
       </div>
 
-      {/* LEFT SIDEBAR FILTERS + RIGHT PRODUCTS GRID */}
+      {/* Mobile Left Drawer Backdrop */}
+      {mobileFiltersOpen && (
+        <div
+          onClick={() => setMobileFiltersOpen(false)}
+          className="lg:hidden fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px]"
+        />
+      )}
+
+      {/* LEFT SIDEBAR FILTERS (Slide-in Left Drawer on Phone, Sticky Column on Desktop) + RIGHT PRODUCTS GRID */}
       <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         <aside
-          className={`${
-            mobileFiltersOpen ? 'block' : 'hidden'
-          } lg:block lg:col-span-3 bg-white rounded-2xl border border-[#DFD1BE] p-4 space-y-5 text-xs lg:sticky lg:top-20`}
+          className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[84vw] bg-white border-r lg:border border-[#DFD1BE] lg:rounded-2xl p-4 space-y-5 text-xs overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-300 ease-out lg:static lg:translate-x-0 lg:w-auto lg:max-w-none lg:col-span-3 lg:sticky lg:top-20 lg:z-auto ${
+            mobileFiltersOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
         >
           <div className="flex items-center justify-between border-b border-[#F2E8D9] pb-2.5">
             <span className="font-bold text-sm text-[#241610] inline-flex items-center gap-1.5">
               <SlidersHorizontal className="w-4 h-4 text-[#9C3D24]" /> Filters
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setQ('');
-                setCategory('all');
-                setSubcategory('');
-                setDistrict('all');
-                setMaxPrice('');
-                setSort('newest');
-              }}
-              className="text-[11px] font-semibold text-[#9C3D24] hover:underline"
-            >
-              Clear All
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('');
+                  setCategory('all');
+                  setSubcategory('');
+                  setDistrict('all');
+                  setMaxPrice('');
+                  setSort('newest');
+                }}
+                className="text-[11px] font-semibold text-[#9C3D24] hover:underline"
+              >
+                Clear All
+              </button>
+              <button
+                type="button"
+                aria-label="Close filters"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="lg:hidden w-7 h-7 rounded-full bg-[#FAF5EC] border border-[#DFD1BE] flex items-center justify-center text-[#241610]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           {/* Search */}

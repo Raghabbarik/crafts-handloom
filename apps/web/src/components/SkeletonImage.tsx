@@ -16,6 +16,8 @@ export function isValidLiveImageUrl(url?: string | null): boolean {
   return true;
 }
 
+const loadedImageCache = new Set<string>();
+
 export function SkeletonImage({
   src,
   alt,
@@ -31,14 +33,16 @@ export function SkeletonImage({
   fallbackLabel?: string;
   priority?: boolean;
 }) {
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => Boolean(src && loadedImageCache.has(src)));
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    setLoaded(false);
+    const alreadyCached = Boolean(src && loadedImageCache.has(src));
+    setLoaded(alreadyCached);
     setFailed(false);
-    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+    if (!alreadyCached && imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      if (src) loadedImageCache.add(src);
       setLoaded(true);
     }
   }, [src]);
@@ -68,7 +72,10 @@ export function SkeletonImage({
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
-          onLoad={() => setLoaded(true)}
+          onLoad={() => {
+            if (src) loadedImageCache.add(src);
+            setLoaded(true);
+          }}
           onError={() => setFailed(true)}
           className={`${className} transition-opacity duration-200 ${
             loaded ? 'opacity-100' : 'opacity-0'
