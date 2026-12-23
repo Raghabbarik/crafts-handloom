@@ -47,7 +47,7 @@ function ExploreInner() {
   useEffect(() => {
     setQ(searchParams.get('q') || '');
     setCategory((searchParams.get('category') || 'all').trim());
-    setSubcategory('');
+    setSubcategory((searchParams.get('subcategory') || '').trim());
   }, [searchParams]);
 
   const catClean = category.trim().toLowerCase();

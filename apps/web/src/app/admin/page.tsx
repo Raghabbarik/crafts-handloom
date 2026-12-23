@@ -3,6 +3,7 @@
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   Award,
   BarChart3,
   Bell,
@@ -43,6 +44,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AdminBuyersSection } from '@/components/AdminBuyersSection';
 import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
@@ -663,14 +665,22 @@ export default function AdminConsolePage() {
     return (
       <div className="min-h-screen bg-[#121214] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5 text-amber-400" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-amber-400" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold">KalaSetu Admin Portal</h1>
+                <p className="text-xs text-zinc-400">Email OTP Verification (3-min expiry) · /admin</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl font-bold">KalaSetu Admin Portal</h1>
-              <p className="text-xs text-zinc-400">Email OTP Verification (3-min expiry) · /admin</p>
-            </div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#27272D] hover:bg-[#32323A] border border-[#3A3A44] text-xs font-semibold text-zinc-200 shrink-0 transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+            </Link>
           </div>
 
           {!otpStep ? (

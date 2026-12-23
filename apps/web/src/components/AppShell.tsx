@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  Check,
   ChevronDown,
+  ChevronRight,
   Compass,
   Globe,
   Home,
@@ -11,6 +13,7 @@ import {
   ShoppingBag,
   Store,
   User,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -27,6 +30,8 @@ import {
   AdRotationConfig,
   DEFAULT_AD_ROTATION,
   DEFAULT_FOOTER_CONFIG,
+  DEFAULT_SITE_SETTINGS,
+  FeaturedCategoryConfig,
   FooterConfig,
 } from '@/lib/site-settings';
 import { isValidLiveImageUrl } from '@/components/SkeletonImage';
@@ -38,6 +43,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [scrolled, setScrolled] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const [navCategories, setNavCategories] = useState<FeaturedCategoryConfig[]>(
+    DEFAULT_SITE_SETTINGS.featuredCategories,
+  );
+  const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const [hoveredCatSlug, setHoveredCatSlug] = useState<string>(
+    DEFAULT_SITE_SETTINGS.featuredCategories[0]?.slug || '',
+  );
+  const productsCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [langMenuOpen]);
   const [activeAds, setActiveAds] = useState<AdvertisementConfig[]>([]);
   const [allAds, setAllAds] = useState<AdvertisementConfig[]>([]);
   const [adRotation, setAdRotation] = useState<AdRotationConfig>(DEFAULT_AD_ROTATION);
@@ -56,6 +89,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .then((s) => {
         if (s?.footer) {
           setFooterConfig({ ...DEFAULT_FOOTER_CONFIG, ...s.footer });
+        }
+        if (Array.isArray(s?.featuredCategories) && s.featuredCategories.length > 0) {
+          setNavCategories(s.featuredCategories);
+          setHoveredCatSlug((prev) => prev || s.featuredCategories[0]?.slug || '');
         }
         if (s?.adRotation) {
           setAdRotation({ ...DEFAULT_AD_ROTATION, ...s.adRotation });
@@ -118,10 +155,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 45);
-    onScroll();
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const y = window.scrollY || 0;
+      setScrolled((prev) => (prev ? y > 15 : y > 50));
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
   }, []);
 
   if (pathname.startsWith('/admin') || pathname.startsWith('/login') || pathname.startsWith('/seller')) {
@@ -181,84 +229,232 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Sticky Header -> Always Fixed at Top on Scroll */}
+      {/* Sticky Header -> Smooth Single-Layer Pill Transition */}
       <header
-        className={`sticky top-0 z-40 transition-all duration-300 ${
+        className={`sticky top-0 z-40 transition-[padding] duration-300 ease-out ${
           scrolled ? 'pt-2 px-3 sm:px-6' : 'pt-0 px-0'
         }`}
       >
         <div
-          className={`mx-auto flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300 overflow-hidden ${
+          className={`mx-auto flex items-center justify-between gap-2 sm:gap-4 bg-white/95 backdrop-blur-md transition-[max-width,height,padding,border-radius,box-shadow] duration-300 ease-out will-change-[max-width,height] ${
             scrolled
-              ? 'max-w-[1260px] bg-white/95 backdrop-blur rounded-full border border-[#E7DCCB] shadow-lg px-3 sm:px-6 h-13'
-              : 'max-w-full bg-white/95 backdrop-blur border-b border-[#E7DCCB] px-3 sm:px-10 h-14'
+              ? 'max-w-[1080px] rounded-full border border-[#241610]/15 shadow-[0_8px_24px_rgba(36,22,16,0.10)] px-3 sm:px-5 h-12'
+              : 'max-w-full border-b border-[#E7DCCB] px-3 sm:px-8 h-16'
           }`}
         >
-          {/* Left Circular Brand Logo */}
+          <div className="w-full max-w-[1260px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left Circular Brand Logo (shifted slightly left, smooth text collapse on scroll) */}
           <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
             <img
               src="/icons/icon-192.svg"
               alt="KalaSetu"
-              className="w-8 h-8 rounded-full border border-[#E7DCCB] shrink-0"
+              className={`rounded-full border border-[#E7DCCB] shrink-0 transition-[width,height] duration-300 ease-out ${
+                scrolled ? 'w-7 h-7' : 'w-9 h-9'
+              }`}
             />
-            {!scrolled && (
-              <span className="font-serif-display font-bold text-lg sm:text-xl tracking-tight text-[#241610] truncate">
-                {t('brand')}
-              </span>
-            )}
+            <span
+              className={`font-serif-display font-bold text-lg sm:text-xl tracking-tight text-[#241610] whitespace-nowrap overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
+                scrolled ? 'max-w-0 opacity-0' : 'max-w-[140px] opacity-100'
+              }`}
+            >
+              {t('brand')}
+            </span>
           </Link>
 
-          {/* Center Nav Links: Home · Products · Gallery · About */}
-          <nav className="hidden lg:flex items-center gap-6 text-[13px] font-medium text-[#241610]">
+          {/* Center Highlighted Nav Pill Buttons: Home · Products (Cascading Menu) · Gallery · About · Support */}
+          <nav
+            className={`hidden lg:flex items-center font-semibold transition-all duration-300 ${
+              scrolled ? 'gap-1.5 text-[11px]' : 'gap-2 text-xs'
+            }`}
+          >
             <Link
               href="/"
-              className={pathname === '/' ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
+              className={`rounded-full transition-all duration-200 whitespace-nowrap ${
+                scrolled ? 'px-3 py-1' : 'px-3.5 py-1.5'
+              } ${
+                pathname === '/'
+                  ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-[0_2px_0_#241610] font-bold'
+                  : 'bg-[#FAF5EC]/80 text-[#241610] border border-[#E7DCCB] hover:border-[#241610] hover:bg-[#FCD33A]/35 hover:text-[#18181B]'
+              }`}
             >
               {t('home')}
             </Link>
-            <Link
-              href="/explore"
-              className={pathname.startsWith('/explore') ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
+
+            {/* PRODUCTS WITH HOVER CASCADING CATEGORIES -> SUBCATEGORIES */}
+            <div
+              className="relative"
+              onMouseEnter={() => {
+                if (productsCloseTimerRef.current) clearTimeout(productsCloseTimerRef.current);
+                setProductsMenuOpen(true);
+                if (!hoveredCatSlug && navCategories[0]?.slug) {
+                  setHoveredCatSlug(navCategories[0].slug);
+                }
+              }}
+              onMouseLeave={() => {
+                productsCloseTimerRef.current = setTimeout(() => setProductsMenuOpen(false), 160);
+              }}
             >
-              Products
-            </Link>
-            <Link
-              href="/gallery"
-              className={pathname.startsWith('/gallery') ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
-            >
-              Gallery
-            </Link>
-            <Link
-              href="/about"
-              className={pathname === '/about' ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
-            >
-              {t('about')}
-            </Link>
-            <Link
-              href="/support"
-              className={pathname.startsWith('/support') ? 'text-[#9C3D24] font-semibold' : 'hover:text-[#9C3D24]'}
-            >
-              Support
-            </Link>
+              <Link
+                href="/explore"
+                className={`inline-flex items-center gap-1 rounded-full transition-all duration-200 whitespace-nowrap ${
+                  scrolled ? 'px-3 py-1' : 'px-3.5 py-1.5'
+                } ${
+                  pathname.startsWith('/explore')
+                    ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-[0_2px_0_#241610] font-bold'
+                    : 'bg-[#FAF5EC]/80 text-[#241610] border border-[#E7DCCB] hover:border-[#241610] hover:bg-[#FCD33A]/35 hover:text-[#18181B]'
+                }`}
+              >
+                <span>Products</span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform duration-200 ${
+                    productsMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </Link>
+
+              {productsMenuOpen && navCategories.length > 0 && (() => {
+                const activeCat =
+                  navCategories.find((c) => c.slug === hoveredCatSlug) || navCategories[0];
+                const subs = activeCat?.subcategories || [];
+                return (
+                  <div className="absolute left-0 top-full pt-2 z-50">
+                    <div className="flex bg-[#FFFDF9] rounded-2xl border-2 border-[#241610] shadow-[0_8px_0_#241610] overflow-hidden min-w-[460px]">
+                      {/* Column 1: Categories */}
+                      <div className="w-56 border-r border-[#E7DCCB] p-2 space-y-1 bg-[#FAF5EC]/50">
+                        <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#6F5E53]">
+                          Categories
+                        </div>
+                        {navCategories.map((cat) => {
+                          const isHovered = activeCat?.slug === cat.slug;
+                          return (
+                            <Link
+                              key={cat.slug}
+                              href={`/explore?category=${encodeURIComponent(cat.slug)}`}
+                              onMouseEnter={() => setHoveredCatSlug(cat.slug)}
+                              onClick={() => setProductsMenuOpen(false)}
+                              className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+                                isHovered
+                                  ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610]'
+                                  : 'text-[#241610] hover:bg-white'
+                              }`}
+                            >
+                              <span className="truncate">{cat.label}</span>
+                              <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                            </Link>
+                          );
+                        })}
+                      </div>
+
+                      {/* Column 2: Subcategories of hovered Category */}
+                      <div className="flex-1 p-2.5 space-y-1.5 min-w-[220px]">
+                        <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#9C3D24]">
+                          {activeCat?.label || 'Subcategories'}
+                        </div>
+                        {subs.length > 0 ? (
+                          subs.map((sub) => (
+                            <Link
+                              key={sub.slug}
+                              href={`/explore?category=${encodeURIComponent(activeCat.slug)}&subcategory=${encodeURIComponent(sub.slug)}`}
+                              onClick={() => setProductsMenuOpen(false)}
+                              className="block px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#241610] hover:bg-[#F5EFE0] hover:text-[#9C3D24] transition-colors"
+                            >
+                              {sub.label}
+                            </Link>
+                          ))
+                        ) : (
+                          <div className="px-2.5 py-2 text-[11px] text-[#6F5E53]">
+                            No subcategories yet.
+                          </div>
+                        )}
+                        <div className="pt-1.5 mt-1.5 border-t border-[#E7DCCB]">
+                          <Link
+                            href={`/explore?category=${encodeURIComponent(activeCat.slug)}`}
+                            onClick={() => setProductsMenuOpen(false)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-extrabold text-[#9C3D24] hover:underline"
+                          >
+                            View all in {activeCat?.label} →
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {[
+              { href: '/gallery', label: 'Gallery', active: pathname.startsWith('/gallery') },
+              { href: '/about', label: t('about'), active: pathname === '/about' },
+              { href: '/support', label: 'Support', active: pathname.startsWith('/support') },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`rounded-full transition-all duration-200 whitespace-nowrap ${
+                  scrolled ? 'px-3 py-1' : 'px-3.5 py-1.5'
+                } ${
+                  item.active
+                    ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610] shadow-[0_2px_0_#241610] font-bold'
+                    : 'bg-[#FAF5EC]/80 text-[#241610] border border-[#E7DCCB] hover:border-[#241610] hover:bg-[#FCD33A]/35 hover:text-[#18181B]'
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
 
-          {/* Right Controls: Search -> Cart -> Black Pill Profile / Sign In -> Language Pill */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 mr-0 sm:mr-6">
-            <button
-              type="button"
-              aria-label="Search"
-              onClick={() => setSearchOpen(!searchOpen)}
-              className="w-8 h-8 rounded-full hover:bg-[#F5EFE0] flex items-center justify-center text-[#241610]"
+          {/* Right Controls: Inline Search -> Cart -> Black Pill Profile / Sign In -> Custom Language Pill */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <form
+              onSubmit={handleSearchSubmit}
+              className={`flex items-center rounded-full transition-all duration-300 ease-out ${
+                searchOpen
+                  ? 'bg-[#FAF5EC] border border-[#241610] pl-2.5 pr-1 py-0.5 shadow-xs'
+                  : ''
+              }`}
             >
-              <Search className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                aria-label="Search"
+                onClick={() => setSearchOpen((v) => !v)}
+                className={`rounded-full hover:bg-[#F5EFE0] flex items-center justify-center text-[#241610] transition-all shrink-0 ${
+                  scrolled ? 'w-7 h-7' : 'w-8 h-8'
+                }`}
+              >
+                <Search className={scrolled ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+              </button>
+              <div
+                className={`flex items-center overflow-hidden transition-all duration-300 ease-out ${
+                  searchOpen ? 'w-32 sm:w-48 opacity-100 ml-1' : 'w-0 opacity-0'
+                }`}
+              >
+                <input
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder={t('searchPlaceholder')}
+                  className="w-full bg-transparent text-xs text-[#241610] placeholder:text-[#6F5E53] focus:outline-none"
+                />
+                {searchOpen && (
+                  <button
+                    type="button"
+                    aria-label="Close search"
+                    onClick={() => setSearchOpen(false)}
+                    className="p-1 text-[#6F5E53] hover:text-[#241610] shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </form>
 
             <Link
               href="/cart"
               aria-label={t('cart')}
-              className="relative w-8 h-8 rounded-full hover:bg-[#F5EFE0] flex items-center justify-center text-[#241610]"
+              className={`relative rounded-full hover:bg-[#F5EFE0] flex items-center justify-center text-[#241610] transition-all ${
+                scrolled ? 'w-7 h-7' : 'w-8 h-8'
+              }`}
             >
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingBag className={scrolled ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
               {cartCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#9C3D24] text-white text-[10px] font-bold flex items-center justify-center">
                   {cartCount}
@@ -272,7 +468,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/seller"
                   aria-label="Seller Dashboard"
                   title={`${user.name} — Seller Dashboard`}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#18181B] text-amber-400 text-xs font-semibold hover:bg-[#9C3D24] hover:text-white transition whitespace-nowrap"
+                  className={`inline-flex items-center gap-1.5 rounded-full bg-[#18181B] text-amber-400 font-semibold hover:bg-[#9C3D24] hover:text-white transition whitespace-nowrap ${
+                    scrolled ? 'px-2.5 py-1 text-[11px]' : 'px-2.5 sm:px-3.5 py-1.5 text-xs'
+                  }`}
                 >
                   <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">Dashboard</span>
@@ -282,7 +480,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/profile"
                   aria-label={t('profile')}
                   title={user.name}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#18181B] text-white text-xs font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap"
+                  className={`inline-flex items-center gap-1 rounded-full bg-[#18181B] text-white font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap ${
+                    scrolled ? 'px-2.5 py-1 text-[11px]' : 'px-2.5 sm:px-3 py-1.5 text-xs'
+                  }`}
                 >
                   <User className="w-3.5 h-3.5" />
                   <ChevronDown className="w-3 h-3 opacity-80" />
@@ -291,54 +491,75 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <Link
                 href="/login"
-                className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#18181B] text-white text-[11px] sm:text-xs font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap"
+                className={`rounded-full bg-[#18181B] text-white font-semibold hover:bg-[#9C3D24] transition whitespace-nowrap ${
+                  scrolled ? 'px-2.5 py-1 text-[11px]' : 'px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs'
+                }`}
               >
                 {t('signInUp')}
               </Link>
             )}
 
-            {/* Language Selector Pill (matches EN | INR pill in Image 1) */}
-            <div className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E7DCCB] shadow-xs text-[11px] font-semibold">
-              <Globe className="w-3.5 h-3.5 text-[#2563EB]" />
-              <select
-                aria-label="Language"
-                value={lang}
-                onChange={(e) => setLang(e.target.value as LangCode)}
-                className="bg-transparent focus:outline-none cursor-pointer text-[#241610]"
+            {/* Custom Styled Language Selector Popover */}
+            <div ref={langMenuRef} className="relative hidden sm:block">
+              <button
+                type="button"
+                aria-label="Select Language"
+                aria-expanded={langMenuOpen}
+                onClick={() => setLangMenuOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full bg-white border border-[#241610]/25 hover:border-[#241610] shadow-xs font-bold text-[#241610] transition-all cursor-pointer ${
+                  scrolled ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+                }`}
               >
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.code.toUpperCase()} | INR
-                  </option>
-                ))}
-              </select>
+                <Globe className="w-3.5 h-3.5 text-[#9C3D24]" />
+                <span>{lang.toUpperCase()} | INR</span>
+                <ChevronDown
+                  className={`w-3 h-3 text-[#6F5E53] transition-transform duration-200 ${
+                    langMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {langMenuOpen && (
+                <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-[#FFFDF9] border-2 border-[#241610] shadow-[0_6px_0_#241610] p-1.5 z-50 space-y-1">
+                  <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#6F5E53]">
+                    Language · Currency
+                  </div>
+                  {LANGUAGES.map((l) => {
+                    const active = l.code === lang;
+                    return (
+                      <button
+                        key={l.code}
+                        type="button"
+                        onClick={() => {
+                          setLang(l.code as LangCode);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+                          active
+                            ? 'bg-[#FCD33A] text-[#18181B] border border-[#241610]'
+                            : 'text-[#241610] hover:bg-[#F5EFE0]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="px-1.5 py-0.5 rounded-md bg-white/80 border border-[#241610]/20 text-[10px] font-extrabold">
+                            {l.code.toUpperCase()}
+                          </span>
+                          <span>{l.label}</span>
+                        </span>
+                        {active ? (
+                          <Check className="w-3.5 h-3.5 text-[#18181B]" />
+                        ) : (
+                          <span className="text-[10px] text-[#6F5E53]">INR</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
-        </div>
-
-        {/* Expandable Search Bar */}
-        {searchOpen && (
-          <div className="max-w-[1260px] mx-auto mt-2 px-2">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="bg-white rounded-2xl border border-[#E7DCCB] p-2 flex gap-2 shadow-md"
-            >
-              <input
-                autoFocus
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={t('searchPlaceholder')}
-                className="flex-1 px-3 py-1.5 text-sm focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-xl bg-[#9C3D24] text-white text-xs font-semibold"
-              >
-                {t('searchBtn')}
-              </button>
-            </form>
           </div>
-        )}
+        </div>
       </header>
 
       <main className="flex-1">
@@ -378,9 +599,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }}
         />
 
-        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8 pt-12 pb-6 space-y-10">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-6 text-xs text-[#241610]">
-            <div className="sm:col-span-2 lg:col-span-4 space-y-3 pr-4">
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8 pt-10 pb-24 md:pb-6 space-y-8 sm:space-y-10">
+          <div className="grid grid-cols-2 lg:grid-cols-12 gap-x-4 gap-y-6 sm:gap-6 text-xs text-[#241610]">
+            <div className="col-span-2 lg:col-span-4 space-y-2.5 pr-2">
               <div className="flex items-center gap-2">
                 <img
                   src="/icons/icon-192.svg"
@@ -432,14 +653,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="lg:col-span-2 space-y-2.5">
+            <div className="col-span-1 lg:col-span-2 space-y-2">
               <div className="font-bold text-sm">Stay Updated</div>
-              <p className="text-[11px] text-[#6F5E53]">
+              <p className="text-[11px] text-[#4B3D34] leading-snug">
                 Get updates on new Odisha weaves and verified makers.
               </p>
               <form
                 onSubmit={(e) => e.preventDefault()}
-                className="flex items-center bg-white rounded-full border border-[#E7DCCB] p-1 shadow-xs"
+                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-0 bg-white rounded-2xl sm:rounded-full border border-[#E7DCCB] p-1 shadow-xs"
               >
                 <input
                   type="email"
@@ -448,7 +669,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1 rounded-full bg-[#241610] text-white text-[11px] font-semibold hover:bg-[#9C3D24]"
+                  className="px-3 py-1 rounded-full bg-[#241610] text-white text-[11px] font-semibold hover:bg-[#9C3D24] shrink-0"
                 >
                   Subscribe
                 </button>
