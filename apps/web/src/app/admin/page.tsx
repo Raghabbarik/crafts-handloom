@@ -283,6 +283,7 @@ export default function AdminConsolePage() {
     subject: '',
     heading: '',
     message: '',
+    imageUrl: '',
     ctaText: 'Explore KalaSetu',
     ctaHref: 'https://kalasetu.vercel.app/explore',
   });
@@ -5249,6 +5250,7 @@ export default function AdminConsolePage() {
                         subject: emailCampaign.subject,
                         heading: emailCampaign.heading || `${emailCampaign.category}: ${emailCampaign.subject}`,
                         message: emailCampaign.message,
+                        imageUrl: emailCampaign.imageUrl || undefined,
                         ctaText: emailCampaign.ctaText || undefined,
                         ctaHref: emailCampaign.ctaHref || undefined,
                         recipients: targets,
@@ -5257,7 +5259,7 @@ export default function AdminConsolePage() {
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || 'Failed to send emails');
                     setMsg(`Sent ${data.sentCount} personalized email(s) successfully!`);
-                    setEmailCampaign((prev) => ({ ...prev, subject: '', heading: '', message: '' }));
+                    setEmailCampaign((prev) => ({ ...prev, subject: '', heading: '', message: '', imageUrl: '' }));
                   } catch (err: any) {
                     setMsg(err?.message || 'Email send failed');
                   } finally {
@@ -5372,6 +5374,24 @@ export default function AdminConsolePage() {
                     placeholder="Write your offer, advertisement, or announcement..."
                     className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
                     required
+                  />
+                </div>
+
+                <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-3 space-y-2">
+                  <div className="font-semibold text-zinc-700">
+                    Attach Email Image (PNG / JPG / WebP — Optional)
+                  </div>
+                  <ImageUploader
+                    folder="admin"
+                    label="Upload Email Banner Image (PNG/JPG/WebP)"
+                    value={emailCampaign.imageUrl}
+                    onChange={(url) => setEmailCampaign((prev) => ({ ...prev, imageUrl: url }))}
+                  />
+                  <input
+                    value={emailCampaign.imageUrl}
+                    onChange={(e) => setEmailCampaign({ ...emailCampaign, imageUrl: e.target.value })}
+                    placeholder="Or paste an image URL (https://.../banner.jpg)"
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs"
                   />
                 </div>
 

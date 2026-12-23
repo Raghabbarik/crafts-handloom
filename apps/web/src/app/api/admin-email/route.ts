@@ -119,6 +119,7 @@ export async function POST(req: NextRequest) {
     const subject = String(body.subject || '').trim();
     const heading = String(body.heading || subject || 'Message from KalaSetu').trim();
     const messageText = String(body.message || '').trim();
+    const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : undefined;
     const ctaText = body.ctaText ? String(body.ctaText).trim() : undefined;
     const ctaHref = body.ctaHref ? String(body.ctaHref).trim() : undefined;
     const recipients: Array<{ email: string; name: string }> = Array.isArray(body.recipients)
@@ -145,6 +146,7 @@ export async function POST(req: NextRequest) {
           recipientName: name,
           subject,
           heading,
+          imageUrl,
           bodyHtml: `<p style="white-space:pre-line;">${messageText
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
@@ -152,6 +154,7 @@ export async function POST(req: NextRequest) {
           bodyText: messageText,
           ctaText,
           ctaHref,
+          isTransactional: false,
         });
         sentCount += 1;
       } catch (err: any) {

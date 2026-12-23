@@ -36,17 +36,17 @@ export function getSmtpTransporter() {
 
 function loadInlineLogoAttachment(): { filename: string; content: Buffer; cid: string; contentType: string } | null {
   const candidates = [
-    path.join(process.cwd(), 'public', 'icons', 'icon-192.svg'),
-    path.join(process.cwd(), 'apps', 'web', 'public', 'icons', 'icon-192.svg'),
+    path.join(process.cwd(), 'public', 'icons', 'kalasetu-logo.png'),
+    path.join(process.cwd(), 'apps', 'web', 'public', 'icons', 'kalasetu-logo.png'),
   ];
   for (const fp of candidates) {
     try {
       if (fs.existsSync(fp)) {
         return {
-          filename: 'kalasetu-logo.svg',
+          filename: 'kalasetu-logo.png',
           content: fs.readFileSync(fp),
           cid: 'kalasetu-brand-logo',
-          contentType: 'image/svg+xml',
+          contentType: 'image/png',
         };
       }
     } catch {
@@ -83,6 +83,7 @@ export async function sendBrandedEmail(params: {
   heading: string;
   bodyHtml: string;
   bodyText: string;
+  imageUrl?: string;
   ctaText?: string;
   ctaHref?: string;
   isTransactional?: boolean;
@@ -94,10 +95,16 @@ export async function sendBrandedEmail(params: {
   const domain = smtpUser.split('@')[1] || 'gmail.com';
   const msgId = `<${crypto.randomUUID()}@${domain}>`;
   const appUrl = getPublicAppUrl();
-  const logoSrc = logoAttachment ? 'cid:kalasetu-brand-logo' : `${appUrl}/icons/icon-192.svg`;
-  const isTransactional = params.isTransactional !== false;
+  const logoSrc = logoAttachment ? 'cid:kalasetu-brand-logo' : `${appUrl}/icons/kalasetu-logo.png`;
+  const rawImg = (params.imageUrl || '').trim();
+  const safeImageUrl =
+    rawImg && !/\.svg(\?|$)/i.test(rawImg)
+      ? rawImg.startsWith('/')
+        ? `${appUrl}${rawImg}`
+        : rawImg
+      : '';
 
-  // Clean table-based HTML (best inbox deliverability across Gmail, Outlook & Yahoo)
+  // Clean table-based HTML matching KalaSetu website colors & bottom footer UI
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -109,36 +116,49 @@ export async function sendBrandedEmail(params: {
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FDFBF2;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;width:100%;background-color:#FFFFFF;border:1px solid #E7DCCB;border-radius:14px;overflow:hidden;">
-          <!-- Brand Header with Website Logo & Name -->
+        <table role="presentation" width="580" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;width:100%;background-color:#FFFDF9;border:2px solid #241610;border-radius:16px;overflow:hidden;">
+          <!-- Brand Header with PNG Logo & Name -->
           <tr>
             <td style="background-color:#241610;padding:18px 24px;">
               <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td style="vertical-align:middle;padding-right:12px;">
-                    <img src="${logoSrc}" alt="KalaSetu" width="40" height="40" style="display:block;border-radius:50%;border:1px solid #C98A1E;" />
+                    <img src="${logoSrc}" alt="KalaSetu" width="44" height="44" style="display:block;border-radius:50%;border:2px solid #FCD33A;" />
                   </td>
                   <td style="vertical-align:middle;">
-                    <div style="color:#FFFFFF;font-size:20px;font-weight:bold;line-height:1.1;letter-spacing:0.3px;">KalaSetu</div>
-                    <div style="color:#FDE047;font-size:11px;line-height:1.3;">Odisha Handloom &amp; Handicrafts &middot; Know the hands behind it.</div>
+                    <div style="color:#FFFFFF;font-size:21px;font-weight:bold;line-height:1.1;letter-spacing:0.3px;">KalaSetu</div>
+                    <div style="color:#FCD33A;font-size:11px;font-weight:bold;line-height:1.3;margin-top:2px;">Odisha Handloom &amp; Handicrafts &middot; Know the hands behind it.</div>
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
+          <!-- Website Yellow Accent Ribbon -->
+          <tr>
+            <td style="background-color:#FCD33A;padding:6px 24px;border-bottom:2px solid #241610;font-size:10px;font-weight:bold;color:#18181B;letter-spacing:0.8px;text-transform:uppercase;">
+              100% Handmade &middot; Verified Making Stories &middot; Direct From Village Workshops
+            </td>
+          </tr>
           <!-- Main Body -->
           <tr>
-            <td style="padding:26px 24px 20px 24px;">
-              <p style="margin:0 0 12px 0;font-size:14px;color:#241610;">Hello <strong>${safeName}</strong>,</p>
-              <h1 style="margin:0 0 14px 0;font-size:19px;color:#9C3D24;font-weight:bold;line-height:1.3;">${safeHeading}</h1>
-              <div style="font-size:14px;line-height:1.65;color:#3E2E25;">
+            <td style="padding:26px 24px 22px 24px;background-color:#FFFDF9;">
+              <p style="margin:0 0 10px 0;font-size:14px;color:#241610;">Hello <strong>${safeName}</strong>,</p>
+              <h1 style="margin:0 0 14px 0;font-size:20px;color:#9C3D24;font-weight:bold;line-height:1.3;">${safeHeading}</h1>
+              ${
+                safeImageUrl
+                  ? `<div style="margin:0 0 16px 0;border:1px solid #E7DCCB;border-radius:12px;overflow:hidden;background-color:#FAF5EC;">
+                      <img src="${escapeHtml(safeImageUrl)}" alt="${safeHeading}" style="display:block;width:100%;max-height:300px;object-fit:cover;" />
+                    </div>`
+                  : ''
+              }
+              <div style="font-size:14px;line-height:1.65;color:#241610;">
                 ${params.bodyHtml}
               </div>
               ${
                 params.ctaText && params.ctaHref
                   ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
                       <tr>
-                        <td style="border-radius:8px;background-color:#9C3D24;">
+                        <td style="border-radius:10px;background-color:#9C3D24;border:2px solid #241610;">
                           <a href="${escapeHtml(params.ctaHref)}" style="display:inline-block;padding:11px 22px;font-size:13px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:8px;">
                             ${escapeHtml(params.ctaText)}
                           </a>
@@ -149,12 +169,12 @@ export async function sendBrandedEmail(params: {
               }
             </td>
           </tr>
-          <!-- Clean Anti-Spam Footer -->
+          <!-- Bottom UI matching Website Footer -->
           <tr>
-            <td style="padding:14px 24px 18px 24px;border-top:1px solid #F2E8D9;background-color:#FCF9F4;font-size:11px;line-height:1.5;color:#6F5E53;">
-              <div>Sent exclusively to <strong>${safeName}</strong> (${escapeHtml(params.to)}) by <strong>KalaSetu</strong>.</div>
-              <div style="margin-top:4px;">Bhubaneswar — 751001, Odisha, India &middot; Reply directly to this email if you need help.</div>
-              <div style="margin-top:4px;font-size:10px;color:#8A796E;">To stop receiving emails in Spam, please mark this message as &ldquo;Not Spam&rdquo; and add ${escapeHtml(smtpUser)} to your contacts.</div>
+            <td style="padding:16px 24px 18px 24px;border-top:2px solid #241610;background-color:#241610;font-size:11px;line-height:1.6;color:#FDFBF2;">
+              <div style="font-weight:bold;color:#FCD33A;">KalaSetu &mdash; Know the hands behind it.</div>
+              <div style="margin-top:2px;color:#E7DCCB;">Sent to <strong>${safeName}</strong> (${escapeHtml(params.to)})</div>
+              <div style="margin-top:4px;color:#D6CCC0;">Bhubaneswar &mdash; 751001, Odisha, India &middot; Reply directly to this email if you need help.</div>
             </td>
           </tr>
         </table>
@@ -182,13 +202,8 @@ export async function sendBrandedEmail(params: {
     .join('\n');
 
   const headers: Record<string, string> = {
-    'X-Entity-Ref-ID': crypto.randomUUID(),
     'List-Unsubscribe': `<mailto:${smtpUser}?subject=Unsubscribe>`,
   };
-  if (isTransactional) {
-    headers['Auto-Submitted'] = 'auto-generated';
-    headers['Precedence'] = 'normal';
-  }
 
   await transporter.sendMail({
     from: `"KalaSetu" <${smtpUser}>`,
