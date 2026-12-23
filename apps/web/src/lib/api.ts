@@ -265,19 +265,16 @@ export async function apiFetch<T = any>(
     else if (sort === 'price_desc') q = q.order('price_inr', { ascending: false });
     else q = q.order('created_at', { ascending: false });
 
-    const { data, error } = await q;
-    let storedApproved: any[] = [];
-    if (typeof window !== 'undefined') {
-      try {
-        const sRes = await fetch('/api/products-store?status=APPROVED', { cache: 'no-store' });
-        if (sRes.ok) {
-          const sJson = await sRes.json();
-          if (Array.isArray(sJson?.products)) storedApproved = sJson.products;
-        }
-      } catch {
-        // ignore
-      }
-    }
+    const [supaRes, storeRes] = await Promise.all([
+      q,
+      typeof window !== 'undefined'
+        ? fetch('/api/products-store?status=APPROVED', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const { data, error } = supaRes;
+    const storedApproved: any[] = Array.isArray(storeRes?.products) ? storeRes.products : [];
 
     const baseList = error || !data || data.length === 0 ? [...SAMPLE_PRODUCTS] : data.map(mapProduct);
     const byId = new Map<string, any>();
@@ -309,7 +306,7 @@ export async function apiFetch<T = any>(
     const id = cleanPath.split('/')[2];
     const sample = SAMPLE_PRODUCTS.find((p) => p.id === id);
     if (sample) return sample as T;
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       try {
         const sRes = await fetch(`/api/products-store?id=${encodeURIComponent(id)}`, {
           cache: 'no-store',
@@ -322,11 +319,20 @@ export async function apiFetch<T = any>(
         // fall through to Supabase
       }
     }
-    const { data, error } = await supabase
-      .from('products')
-      .select('*, sellers(*), making_stories(*), reviews(*)')
-      .eq('id', id)
-      .single();
+    const [storeLookup, supaLookup] = await Promise.all([
+      typeof window !== 'undefined'
+        ? fetch(`/api/products-store?id=${encodeURIComponent(id)}`, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
+      supabase
+        .from('products')
+        .select('*, sellers(*), making_stories(*), reviews(*)')
+        .eq('id', id)
+        .single(),
+    ]);
+    if (storeLookup?.product) return storeLookup.product as T;
+    const { data, error } = supaLookup;
     checkErr(error);
     return mapProduct(data) as T;
   }

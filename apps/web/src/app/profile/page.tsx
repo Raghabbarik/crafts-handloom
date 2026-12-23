@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowLeft,
   Bell,
   Camera,
   CheckCircle2,
@@ -104,6 +105,7 @@ export default function ProfilePage() {
 
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
 
   const loadAddresses = async () => {
     const list = await apiFetch('/addresses').catch(() => []);
@@ -353,14 +355,35 @@ export default function ProfilePage() {
   return (
     <div className="max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-x-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-        {/* LEFT SIDEBAR (moves BELOW profile cover & avatar on phone/tablet) */}
-        <aside className="order-2 lg:order-1 lg:col-span-3 space-y-4 min-w-0 w-full">
+        {/* LEFT SIDEBAR (Clean menu-first view on phone; hides when a section is opened) */}
+        <aside className={`${mobileSectionOpen ? 'hidden lg:block' : 'block'} lg:col-span-3 space-y-4 min-w-0 w-full`}>
           <div className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F5EFE0]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-10 h-10 rounded-full bg-[#9C3D24] text-white font-bold flex items-center justify-center text-sm shrink-0">
-                  {(user.name || 'U').slice(0, 2).toUpperCase()}
-                </div>
+                <label
+                  title="Upload Profile Photo"
+                  className="relative w-11 h-11 rounded-full bg-[#9C3D24] text-white font-bold flex items-center justify-center text-sm shrink-0 overflow-hidden cursor-pointer border border-[#E7DCCB]"
+                >
+                  {isValidLiveImageUrl(avatarUrl || user.avatarUrl) ? (
+                    <SkeletonImage
+                      src={(avatarUrl || user.avatarUrl) as string}
+                      alt={user.name || 'Profile'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (user.name || 'U').slice(0, 2).toUpperCase()
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploadingPhoto !== null}
+                    onChange={(e) => {
+                      handleDirectPhotoUpload('avatar', e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
                 <div className="min-w-0">
                   <div className="font-bold text-xs truncate">{user.name}</div>
                   <div className="text-[11px] text-[#6F5E53] truncate">{handleSlug}</div>
@@ -381,7 +404,10 @@ export default function ProfilePage() {
                   Overview
                 </div>
                 <button
-                  onClick={() => setTab('wishlist')}
+                  onClick={() => {
+                    setTab('wishlist');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'wishlist' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -389,7 +415,10 @@ export default function ProfilePage() {
                   <Heart className="w-4 h-4" /> Wishlist ({wishlist.length})
                 </button>
                 <button
-                  onClick={() => setTab('purchases')}
+                  onClick={() => {
+                    setTab('purchases');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'purchases' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -403,7 +432,10 @@ export default function ProfilePage() {
                   Payment &amp; Billing
                 </div>
                 <button
-                  onClick={() => setTab('wallet')}
+                  onClick={() => {
+                    setTab('wallet');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'wallet' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -411,7 +443,10 @@ export default function ProfilePage() {
                   <Wallet className="w-4 h-4" /> My Balance / Wallet
                 </button>
                 <button
-                  onClick={() => setTab('gifts')}
+                  onClick={() => {
+                    setTab('gifts');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'gifts' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -425,7 +460,10 @@ export default function ProfilePage() {
                   Account
                 </div>
                 <button
-                  onClick={() => setTab('profile')}
+                  onClick={() => {
+                    setTab('profile');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'profile' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -433,7 +471,10 @@ export default function ProfilePage() {
                   <User className="w-4 h-4" /> Profile
                 </button>
                 <button
-                  onClick={() => setTab('addresses')}
+                  onClick={() => {
+                    setTab('addresses');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'addresses' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -441,7 +482,10 @@ export default function ProfilePage() {
                   <MapPin className="w-4 h-4" /> Delivery Addresses ({addresses.length})
                 </button>
                 <button
-                  onClick={() => setTab('settings')}
+                  onClick={() => {
+                    setTab('settings');
+                    setMobileSectionOpen(true);
+                  }}
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl ${
                     tab === 'settings' ? 'bg-[#F5EFE0] font-semibold text-[#9C3D24]' : 'hover:bg-[#FDFBF2]'
                   }`}
@@ -457,7 +501,10 @@ export default function ProfilePage() {
               Wallet Balance: ₹{wallet.balanceInr.toLocaleString('en-IN')}
             </div>
             <button
-              onClick={() => setTab('wallet')}
+              onClick={() => {
+                setTab('wallet');
+                setMobileSectionOpen(true);
+              }}
               className="text-xs font-semibold text-[#C98A1E] hover:underline"
             >
               {wallet.exists ? 'Manage Wallet' : 'Create Wallet'}
@@ -471,10 +518,18 @@ export default function ProfilePage() {
           </div>
         </aside>
 
-        {/* RIGHT MAIN CONTENT (shown FIRST at the TOP on phone/tablet) */}
-        <div className="order-1 lg:order-2 lg:col-span-9 space-y-5 sm:space-y-6 min-w-0 w-full">
-          {/* Cover + Avatar Header */}
-          <div className="bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-xs">
+        {/* RIGHT MAIN CONTENT (Desktop always visible; Phone shows only when a section is tapped) */}
+        <div className={`${mobileSectionOpen ? 'block' : 'hidden lg:block'} lg:col-span-9 space-y-5 sm:space-y-6 min-w-0 w-full`}>
+          <button
+            type="button"
+            onClick={() => setMobileSectionOpen(false)}
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E7DCCB] text-xs font-semibold text-[#241610] shadow-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[#9C3D24]" /> Back to Profile Menu
+          </button>
+
+          {/* Cover + Avatar Header (Landscape cover hidden on phone) */}
+          <div className="hidden lg:block bg-white rounded-2xl border border-[#E7DCCB] overflow-hidden shadow-xs">
             <div className="relative h-32 sm:h-44 bg-gradient-to-br from-[#241610] via-[#5C2515] to-[#9C3D24]">
               {isValidLiveImageUrl(coverUrl || user.coverUrl) && (
                 <SkeletonImage

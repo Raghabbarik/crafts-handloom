@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { readBuyers } from '@/lib/buyers-store';
+import { readStoredOrders } from '@/lib/orders-store';
 import { requireAdmin } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -137,8 +138,77 @@ export async function GET(req: NextRequest) {
         if (!target.state && o.state) target.state = o.state;
         if (!target.pincode && o.pincode) target.pincode = o.pincode;
       }
+
+      // Also include Supabase Auth users (Google OAuth / email signups) when service role key is present
+      if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        const { data: authList } = await supabase.auth.admin
+          .listUsers({ page: 1, perPage: 200 })
+          .catch(() => ({ data: { users: [] } }));
+        for (const u of authList?.users || []) {
+          const uRole = String(u?.user_metadata?.role || 'BUYER').toUpperCase();
+          if (uRole === 'SELLER' || uRole === 'ADMIN') continue;
+          const uEmail = String(u?.email || '').trim().toLowerCase();
+          if (!uEmail || byEmail.has(uEmail)) continue;
+          byEmail.set(uEmail, {
+            id: u.id,
+            name: String(u.user_metadata?.name || u.user_metadata?.full_name || uEmail.split('@')[0]),
+            email: uEmail,
+            mobile: String(u.phone || u.user_metadata?.mobile || ''),
+            role: 'BUYER',
+            city: '',
+            district: '',
+            state: '',
+            pincode: '',
+            avatarUrl: String(u.user_metadata?.avatar_url || u.user_metadata?.avatarUrl || ''),
+            source: 'SUPABASE',
+            ordersCount: 0,
+            totalSpentInr: 0,
+            lastOrderAt: null,
+            joinedAt: u.created_at || null,
+          });
+          if (u.id) byId.set(u.id, uEmail);
+        }
+      }
     } catch {
       // ignore RLS/timeout gracefully
+    }
+  }
+
+  // 3) Include orders-store buyers & order totals
+  const storedOrders = await readStoredOrders().catch(() => []);
+  for (const o of storedOrders) {
+    const email = String(o?.buyerEmail || (o?.buyerId ? byId.get(o.buyerId) : '') || '')
+      .trim()
+      .toLowerCase();
+    if (!email) continue;
+    const existing = byEmail.get(email);
+    const addr = o.deliveryAddress || {};
+    if (existing) {
+      existing.ordersCount += 1;
+      existing.totalSpentInr += Number(o.totalInr || 0);
+      if (!existing.lastOrderAt && o.createdAt) existing.lastOrderAt = o.createdAt;
+      if (!existing.mobile && o.recipientMobile) existing.mobile = o.recipientMobile;
+      if (!existing.city && addr.city) existing.city = addr.city;
+      if (!existing.state && addr.state) existing.state = addr.state;
+      if (!existing.pincode && addr.pincode) existing.pincode = addr.pincode;
+    } else {
+      byEmail.set(email, {
+        id: o.buyerId || `order-${email}`,
+        name: o.recipientName || email.split('@')[0],
+        email,
+        mobile: o.recipientMobile || '',
+        role: 'BUYER',
+        city: addr.city || '',
+        district: '',
+        state: addr.state || '',
+        pincode: addr.pincode || '',
+        avatarUrl: '',
+        source: 'ORDER',
+        ordersCount: 1,
+        totalSpentInr: Number(o.totalInr || 0),
+        lastOrderAt: o.createdAt || null,
+        joinedAt: o.createdAt || null,
+      });
     }
   }
 

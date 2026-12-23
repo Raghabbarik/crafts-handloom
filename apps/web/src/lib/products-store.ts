@@ -15,6 +15,7 @@ interface ProductsEnvelope {
 
 let memProducts: any[] | null = null;
 let memUpdatedAt = 0;
+let memFetchedAt = 0;
 let cacheVersion = 1;
 
 function getDiskPath(): string {
@@ -59,6 +60,9 @@ export function bumpProductsCacheVersion() {
 }
 
 export async function readStoredProducts(): Promise<any[]> {
+  if (memProducts && Date.now() - memFetchedAt < 5000) {
+    return memProducts;
+  }
   let best: ProductsEnvelope | null = memProducts ? { updatedAt: memUpdatedAt, list: memProducts } : null;
 
   try {
@@ -98,6 +102,7 @@ export async function readStoredProducts(): Promise<any[]> {
   if (best) {
     memProducts = best.list;
     memUpdatedAt = best.updatedAt;
+    memFetchedAt = Date.now();
     return best.list;
   }
 
@@ -109,6 +114,7 @@ export async function writeStoredProducts(list: any[]): Promise<void> {
   const env: ProductsEnvelope = { updatedAt: now, list };
   memProducts = list;
   memUpdatedAt = now;
+  memFetchedAt = now;
   bumpProductsCacheVersion();
   writeDisk(env);
 

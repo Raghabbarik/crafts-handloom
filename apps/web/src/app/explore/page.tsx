@@ -125,9 +125,10 @@ function ExploreInner() {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-5 space-y-5">
-      <div className="bg-white rounded-2xl border border-[#E7DCCB] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-4">
+      {/* Compact Single-Line Header + Filter Icon Button */}
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E7DCCB]">
+        <div className="flex items-center gap-2 min-w-0">
           {category !== 'all' && (
             <button
               type="button"
@@ -135,27 +136,28 @@ function ExploreInner() {
                 setCategory('all');
                 setSubcategory('');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] text-xs font-semibold text-[#9C3D24] hover:bg-[#F5EFE0]"
+              aria-label="All Crafts"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E7DCCB] text-[11px] font-semibold text-[#9C3D24] hover:bg-[#F5EFE0] shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> All Crafts
+              <ArrowLeft className="w-3 h-3" /> All
             </button>
           )}
-          <div>
-            <h1 className="font-serif-display text-lg sm:text-xl font-bold text-[#241610]">
-              {category !== 'all' ? activeCategoryObj?.label || category : exploreCfg.title || 'Explore Odisha Crafts'}
+          <div className="flex items-baseline gap-2 min-w-0 truncate">
+            <h1 className="font-serif-display text-sm sm:text-base font-bold text-[#241610] truncate">
+              {category !== 'all' ? activeCategoryObj?.label || category : exploreCfg.title || 'Explore Crafts'}
             </h1>
-            <p className="text-[11px] text-[#6F5E53]">
-              {displayedProducts.length} handcrafted items found · {exploreCfg.subtitle}
-            </p>
+            <span className="text-[11px] text-[#6F5E53] shrink-0">
+              ({displayedProducts.length})
+            </span>
           </div>
         </div>
         <button
           type="button"
+          aria-label="Open filters"
           onClick={() => setMobileFiltersOpen((v) => !v)}
-          className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF5EC] border border-[#DFD1BE] text-xs font-semibold text-[#241610]"
+          className="lg:hidden w-8 h-8 rounded-full bg-white border border-[#DFD1BE] hover:border-[#9C3D24] flex items-center justify-center text-[#9C3D24] shadow-xs shrink-0"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-[#9C3D24]" />
-          {mobileFiltersOpen ? 'Hide Filters' : 'Filters'}
+          <SlidersHorizontal className="w-4 h-4" />
         </button>
       </div>
 
