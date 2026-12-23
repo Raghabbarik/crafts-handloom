@@ -287,6 +287,18 @@ export default function AdminConsolePage() {
     ctaText: 'Explore KalaSetu',
     ctaHref: 'https://kalasetu.vercel.app/explore',
   });
+  const [emailSenders, setEmailSenders] = useState<any[]>([]);
+  const [defaultEnvSenderEmail, setDefaultEnvSenderEmail] = useState('artisanhand2026@gmail.com');
+  const [selectedSenderId, setSelectedSenderId] = useState('');
+  const [showAddSenderForm, setShowAddSenderForm] = useState(false);
+  const [newSender, setNewSender] = useState({
+    label: '',
+    companyName: 'KalaSetu',
+    email: '',
+    appPassword: '',
+    isDefault: true,
+  });
+  const [savingSender, setSavingSender] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [telemetryData, setTelemetryData] = useState<any>(null);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
@@ -521,9 +533,25 @@ export default function AdminConsolePage() {
     }
   };
 
+  const loadEmailSenders = async () => {
+    try {
+      const res = await fetch('/api/admin-email-senders', { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data?.senders)) {
+        setEmailSenders(data.senders);
+        const def = data.senders.find((s: any) => s.isDefault) || data.senders[0];
+        if (def && !selectedSenderId) setSelectedSenderId(def.id);
+      }
+      if (data?.defaultEnvEmail) setDefaultEnvSenderEmail(data.defaultEnvEmail);
+    } catch {
+      // ignore
+    }
+  };
+
   useEffect(() => {
     loadAll(false);
     loadGallery();
+    loadEmailSenders();
     if (!activeAdmin) return;
 
     const interval = setInterval(() => {
@@ -5209,9 +5237,176 @@ export default function AdminConsolePage() {
             </div>
           )}
 
-          {/* EMAIL CAMPAIGNS TAB (Individual & Bulk Personalized Offers / Ads / Messages) */}
+          {/* EMAIL CAMPAIGNS TAB (Company Senders + Individual & Bulk Personalized Offers / Ads / Messages) */}
           {tab === 'email-campaigns' && (
-            <div className="bg-white rounded-2xl border border-zinc-200 p-5 sm:p-6 space-y-5 text-xs">
+            <div className="space-y-4 text-xs">
+              {/* Company Sender Emails & App Passwords Manager */}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-zinc-900">
+                      Company Sender Emails &amp; App Passwords
+                    </h2>
+                    <p className="text-[11px] text-zinc-500">
+                      Recipients see the selected Company Email (never your personal admin login email). Default env fallback: <strong>{defaultEnvSenderEmail}</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddSenderForm((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-[#18181B] text-amber-400 font-bold hover:bg-zinc-800"
+                  >
+                    {showAddSenderForm ? 'Close' : '+ Add Company Email'}
+                  </button>
+                </div>
+
+                {showAddSenderForm && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setSavingSender(true);
+                      setMsg('');
+                      try {
+                        const res = await fetch('/api/admin-email-senders', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify(newSender),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Could not save sender email.');
+                        setEmailSenders(data.senders || []);
+                        const def = (data.senders || []).find((s: any) => s.isDefault) || data.senders?.[0];
+                        if (def) setSelectedSenderId(def.id);
+                        setNewSender({ label: '', companyName: 'KalaSetu', email: '', appPassword: '', isDefault: false });
+                        setShowAddSenderForm(false);
+                        setMsg('Company sender email & App Password saved (encrypted)!');
+                      } catch (err: any) {
+                        setMsg(err?.message || 'Failed to save sender email');
+                      } finally {
+                        setSavingSender(false);
+                      }
+                    }}
+                    className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-zinc-50 p-3 rounded-xl border border-zinc-200 items-end"
+                  >
+                    <div>
+                      <label className="font-semibold text-zinc-700">Label</label>
+                      <input
+                        value={newSender.label}
+                        onChange={(e) => setNewSender({ ...newSender, label: e.target.value })}
+                        placeholder="e.g. Support / Offers"
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Company Display Name *</label>
+                      <input
+                        value={newSender.companyName}
+                        onChange={(e) => setNewSender({ ...newSender, companyName: e.target.value })}
+                        placeholder="KalaSetu"
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Company Email *</label>
+                      <input
+                        type="email"
+                        value={newSender.email}
+                        onChange={(e) => setNewSender({ ...newSender, email: e.target.value })}
+                        placeholder="offers@kalasetu.in"
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-zinc-700">Gmail App Password *</label>
+                      <input
+                        type="password"
+                        value={newSender.appPassword}
+                        onChange={(e) => setNewSender({ ...newSender, appPassword: e.target.value })}
+                        placeholder="16-char App Password"
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
+                        required
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1 font-semibold text-zinc-700">
+                        <input
+                          type="checkbox"
+                          checked={newSender.isDefault}
+                          onChange={(e) => setNewSender({ ...newSender, isDefault: e.target.checked })}
+                        />
+                        Default
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={savingSender}
+                        className="flex-1 py-2 px-3 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800"
+                      >
+                        {savingSender ? 'Saving...' : 'Save'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {emailSenders.length > 0 && (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {emailSenders.map((snd) => (
+                      <div
+                        key={snd.id}
+                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                          snd.isDefault ? 'bg-amber-50/70 border-amber-300' : 'bg-zinc-50 border-zinc-200'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-zinc-900 truncate">
+                            {snd.label || snd.companyName} ({snd.companyName})
+                          </div>
+                          <div className="text-[11px] text-zinc-600 truncate">{snd.email}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {snd.isDefault ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              Default
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin-email-senders', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ action: 'set-default', id: snd.id }),
+                                });
+                                const data = await res.json();
+                                if (res.ok) setEmailSenders(data.senders || []);
+                              }}
+                              className="px-2 py-0.5 rounded-lg border border-zinc-300 bg-white text-[10px] font-semibold hover:bg-zinc-100"
+                            >
+                              Set Default
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await fetch(`/api/admin-email-senders?id=${encodeURIComponent(snd.id)}`, {
+                                method: 'DELETE',
+                              });
+                              const data = await res.json();
+                              if (res.ok) setEmailSenders(data.senders || []);
+                            }}
+                            className="px-2 py-0.5 rounded-lg border border-red-200 text-red-700 text-[10px] font-semibold hover:bg-red-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white rounded-2xl border border-zinc-200 p-5 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-base font-bold text-zinc-900">Send Branded Emails (Offers, Ads &amp; Messages)</h2>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
@@ -5251,6 +5446,7 @@ export default function AdminConsolePage() {
                         heading: emailCampaign.heading || `${emailCampaign.category}: ${emailCampaign.subject}`,
                         message: emailCampaign.message,
                         imageUrl: emailCampaign.imageUrl || undefined,
+                        senderId: selectedSenderId || undefined,
                         ctaText: emailCampaign.ctaText || undefined,
                         ctaHref: emailCampaign.ctaHref || undefined,
                         recipients: targets,
@@ -5340,7 +5536,25 @@ export default function AdminConsolePage() {
                   </div>
                 )}
 
-                <div className="grid sm:grid-cols-3 gap-3">
+                <div className="grid sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="font-semibold text-zinc-700">Send From (Company Email)</label>
+                    <select
+                      value={selectedSenderId}
+                      onChange={(e) => setSelectedSenderId(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                    >
+                      {emailSenders.length === 0 ? (
+                        <option value="">KalaSetu ({defaultEnvSenderEmail})</option>
+                      ) : (
+                        emailSenders.map((snd) => (
+                          <option key={snd.id} value={snd.id}>
+                            {snd.companyName} ({snd.email})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
                   <div>
                     <label className="font-semibold text-zinc-700">Email Type</label>
                     <select
@@ -5422,6 +5636,7 @@ export default function AdminConsolePage() {
                   {sendingEmail ? 'Sending Individual Emails...' : 'Send Branded Email(s)'}
                 </button>
               </form>
+              </div>
             </div>
           )}
 

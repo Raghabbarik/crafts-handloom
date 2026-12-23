@@ -1,26 +1,19 @@
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { resolveEmailSender } from '@/lib/email-senders-store';
 
-let cachedTransporter: {
-  user: string;
-  pass: string;
-  transporter: Transporter;
-} | null = null;
+const transporterPool = new Map<string, Transporter>();
 
-export function getSmtpTransporter() {
-  const smtpUser = (process.env.SMTP_USER || process.env.ADMIN_EMAIL || 'artisanhand2026@gmail.com').trim();
-  const smtpPass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
+export function getSmtpTransporter(override?: { email?: string; appPassword?: string }) {
+  const smtpUser = (override?.email || process.env.SMTP_USER || 'artisanhand2026@gmail.com').trim();
+  const smtpPass = (override?.appPassword || process.env.SMTP_PASS || '').replace(/\s+/g, '');
   if (!smtpPass) {
-    throw new Error('SMTP_PASS is not configured in environment variables.');
+    throw new Error('SMTP_PASS (or a Company Sender App Password) is not configured.');
   }
-  if (
-    cachedTransporter &&
-    cachedTransporter.user === smtpUser &&
-    cachedTransporter.pass === smtpPass
-  ) {
-    return { transporter: cachedTransporter.transporter, smtpUser };
+  const cacheKey = `${smtpUser}:${smtpPass}`;
+  const existing = transporterPool.get(cacheKey);
+  if (existing) {
+    return { transporter: existing, smtpUser };
   }
   const transporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',
@@ -30,30 +23,8 @@ export function getSmtpTransporter() {
     maxConnections: 3,
     auth: { user: smtpUser, pass: smtpPass },
   });
-  cachedTransporter = { user: smtpUser, pass: smtpPass, transporter };
+  transporterPool.set(cacheKey, transporter);
   return { transporter, smtpUser };
-}
-
-function loadInlineLogoAttachment(): { filename: string; content: Buffer; cid: string; contentType: string } | null {
-  const candidates = [
-    path.join(process.cwd(), 'public', 'icons', 'kalasetu-logo.png'),
-    path.join(process.cwd(), 'apps', 'web', 'public', 'icons', 'kalasetu-logo.png'),
-  ];
-  for (const fp of candidates) {
-    try {
-      if (fs.existsSync(fp)) {
-        return {
-          filename: 'kalasetu-logo.png',
-          content: fs.readFileSync(fp),
-          cid: 'kalasetu-brand-logo',
-          contentType: 'image/png',
-        };
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return null;
 }
 
 export function getPublicAppUrl(): string {
@@ -84,18 +55,25 @@ export async function sendBrandedEmail(params: {
   bodyHtml: string;
   bodyText: string;
   imageUrl?: string;
+  senderId?: string;
   ctaText?: string;
   ctaHref?: string;
   isTransactional?: boolean;
 }) {
-  const { transporter, smtpUser } = getSmtpTransporter();
+  const resolvedSender = await resolveEmailSender(params.senderId).catch(() => null);
+  const companyName = resolvedSender?.companyName || 'KalaSetu';
+  const { transporter, smtpUser } = getSmtpTransporter(
+    resolvedSender
+      ? { email: resolvedSender.email, appPassword: resolvedSender.appPassword }
+      : undefined,
+  );
   const safeName = escapeHtml(params.recipientName?.trim() || 'Valued Member');
   const safeHeading = escapeHtml(params.heading);
-  const logoAttachment = loadInlineLogoAttachment();
+  const safeCompany = escapeHtml(companyName);
   const domain = smtpUser.split('@')[1] || 'gmail.com';
   const msgId = `<${crypto.randomUUID()}@${domain}>`;
   const appUrl = getPublicAppUrl();
-  const logoSrc = logoAttachment ? 'cid:kalasetu-brand-logo' : `${appUrl}/icons/kalasetu-logo.png`;
+  const logoSrc = `${appUrl}/icons/kalasetu-logo.png`;
   const rawImg = (params.imageUrl || '').trim();
   const safeImageUrl =
     rawImg && !/\.svg(\?|$)/i.test(rawImg)
@@ -206,15 +184,14 @@ export async function sendBrandedEmail(params: {
   };
 
   await transporter.sendMail({
-    from: `"KalaSetu" <${smtpUser}>`,
+    from: `"${companyName}" <${smtpUser}>`,
     sender: smtpUser,
-    replyTo: `"KalaSetu Support" <${smtpUser}>`,
+    replyTo: `"${companyName} Support" <${smtpUser}>`,
     to: params.to,
     subject: params.subject.replace(/[\r\n]+/g, ' ').trim(),
     messageId: msgId,
     text: plainText,
     html,
     headers,
-    ...(logoAttachment ? { attachments: [logoAttachment] } : {}),
   });
 }
