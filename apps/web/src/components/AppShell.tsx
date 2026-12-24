@@ -43,6 +43,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [scrolled, setScrolled] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const [navCategories, setNavCategories] = useState<FeaturedCategoryConfig[]>(
@@ -238,8 +240,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div
           className={`mx-auto flex items-center justify-between gap-2 sm:gap-4 bg-white/95 backdrop-blur-md transition-[max-width,height,padding,border-radius,box-shadow] duration-300 ease-out will-change-[max-width,height] ${
             scrolled
-              ? 'max-w-[1080px] rounded-full border border-[#241610]/15 shadow-[0_8px_24px_rgba(36,22,16,0.10)] px-3 sm:px-5 h-12'
-              : 'max-w-full border-b border-[#E7DCCB] px-3 sm:px-8 h-16'
+              ? 'max-w-[1080px] rounded-full border border-[#241610]/15 shadow-[0_8px_24px_rgba(36,22,16,0.10)] px-3 sm:px-5 h-11'
+              : 'max-w-full border-b border-[#E7DCCB] px-3 sm:px-8 h-14'
           }`}
         >
           <div className="w-full max-w-[1260px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
@@ -697,10 +699,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Floating Mobile Bottom Dock (Wider Pill + Separate Profile Circle in KalaSetu Colors) */}
+      {/* Floating Mobile Bottom Dock (Wider Pill + Separate Profile Circle in KalaSetu Colors, reveals with page) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-20px)] max-w-[400px] flex items-center justify-center gap-2.5 pb-[env(safe-area-inset-bottom)]"
+        className={`md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-20px)] max-w-[400px] flex items-center justify-center gap-2.5 pb-[env(safe-area-inset-bottom)] transition-opacity duration-300 ${
+          hydrated ? 'opacity-100' : 'opacity-0'
+        }`}
       >
         <div className="flex-1 flex items-center justify-around gap-1 bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#241610] rounded-full px-2.5 py-1.5 shadow-[0_5px_0_#241610]">
           <Link

@@ -556,17 +556,12 @@ export default function LoginPage() {
   const isSellerWizard = isSignUp && role === 'SELLER';
 
   return (
-    <div className="min-h-screen bg-[#FDFBF2] flex items-center justify-center p-4 sm:p-8">
-      <div className="relative w-full max-w-[1060px] rounded-3xl overflow-hidden border border-[#E7DCCB] shadow-lg min-h-[540px] grid lg:grid-cols-12 bg-[#241610]">
-        <img
-          src="/sample-media/hero-odisha-crafts.jpg"
-          alt="Odisha Handloom"
-          className="absolute inset-0 w-full h-full object-cover opacity-80"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#2C1E16]/90 via-[#2C1E16]/55 to-[#2C1E16]/30" />
+    <div className="min-h-[100dvh] bg-[#FDFBF2] flex items-center justify-center p-2.5 sm:p-8">
+      <div className="relative w-full max-w-[1060px] rounded-3xl overflow-hidden border border-[#E7DCCB] shadow-lg lg:min-h-[540px] grid lg:grid-cols-12 bg-[#241610]">
+        <div className="hidden lg:block absolute inset-0 bg-gradient-to-br from-[#241610] via-[#5C2515] to-[#9C3D24]" />
 
-        {/* Left Editorial Column */}
-        <div className="relative lg:col-span-6 p-7 sm:p-12 flex flex-col justify-between text-[#FAF5EC]">
+        {/* Left Editorial Column (Desktop only so phone fits in 1 screen without scrolling) */}
+        <div className="hidden lg:flex relative lg:col-span-6 p-10 xl:p-12 flex-col justify-between text-[#FAF5EC]">
           <div className="flex items-center justify-between">
             <Link href="/" className="font-serif-display text-2xl font-bold">
               KalaSetu
@@ -593,9 +588,20 @@ export default function LoginPage() {
         </div>
 
         {/* Right Form Card */}
-        <div className="relative lg:col-span-6 p-4 sm:p-8 flex items-center justify-center">
-          <div className="w-full max-w-md bg-[#FCF9F4] rounded-3xl p-6 sm:p-8 shadow-xl border border-[#E7DCCB] space-y-4">
-            <h2 className="text-xl sm:text-2xl font-bold text-center text-[#2C1E16]">
+        <div className="relative lg:col-span-6 p-2 sm:p-8 flex items-center justify-center bg-[#FCF9F4] lg:bg-transparent">
+          <div className="w-full max-w-md bg-[#FCF9F4] rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:shadow-xl lg:border border-[#E7DCCB] space-y-2.5 sm:space-y-4">
+            <div className="flex lg:hidden items-center justify-between pb-1">
+              <Link href="/" className="font-serif-display text-lg font-bold text-[#9C3D24]">
+                KalaSetu
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5EFE0] text-[#241610]"
+              >
+                <ArrowLeft className="w-3 h-3" /> Store
+              </Link>
+            </div>
+            <h2 className="text-lg sm:text-2xl font-bold text-center text-[#2C1E16]">
               {isSignUp ? 'Create your account' : 'Log in to your account'}
             </h2>
 
