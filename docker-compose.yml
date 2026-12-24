@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: kalasetu_dev_password
       POSTGRES_DB: kalasetu
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - kalasetu_pgdata:/var/lib/postgresql/data
 
@@ -16,8 +16,35 @@ services:
     image: redis:7-alpine
     container_name: kalasetu-redis
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - kalasetu_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kalasetu-backend
+    restart: unless-stopped
+    env_file:
+      - apps/web/.env.local
+    environment:
+      NODE_ENV: production
+      PORT: "3200"
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "127.0.0.1:3200:3200"
+    depends_on:
+      redis:
+        condition: service_healthy
 
 volumes:
   kalasetu_pgdata:
+  kalasetu_redisdata:

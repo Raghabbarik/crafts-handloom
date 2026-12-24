@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
+import { BestSellingAnalytics } from '@/components/BestSellingAnalytics';
 import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import {
@@ -72,6 +73,7 @@ export default function SellerHubPage() {
   const [adminMessages, setAdminMessages] = useState<any[]>([]);
   const [orderTab, setOrderTab] = useState<OrderTab>('New');
   const [viewSection, setViewSection] = useState<SellerSection>('dashboard');
+  const [sellerDashSlide, setSellerDashSlide] = useState<0 | 1>(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddProduct, setShowAddProduct] = useState(false);
@@ -1047,7 +1049,7 @@ export default function SellerHubPage() {
             </div>
           )}
 
-          {/* 1. DASHBOARD OVERVIEW (DutyDock Neo-Brutalist Pastel UI) */}
+          {/* 1. DASHBOARD OVERVIEW + BEST-SELLING ANALYTICS SLIDE */}
           {viewSection === 'dashboard' && (() => {
             const sellerProducts: any[] = seller.products || [];
             const deliveredOrders = orders.filter((o) => o.status === 'DELIVERED').length;
@@ -1056,7 +1058,38 @@ export default function SellerHubPage() {
             ).length;
             const pendingOrders = Math.max(0, orders.length - deliveredOrders - ongoingOrders);
             return (
-              <NeoDashboardOverview
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FFFDF9] rounded-full border border-[#241610] px-2.5 py-1.5 shadow-[0_2px_0_#241610]">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSellerDashSlide(0)}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                        sellerDashSlide === 0
+                          ? 'bg-[#18181B] text-[#FDE047] border-[#241610]'
+                          : 'bg-white text-[#241610] border-transparent hover:border-[#241610]'
+                      }`}
+                    >
+                      1 · Shop Overview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSellerDashSlide(1)}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                        sellerDashSlide === 1
+                          ? 'bg-[#9C3D24] text-white border-[#241610]'
+                          : 'bg-white text-[#241610] border-transparent hover:border-[#241610]'
+                      }`}
+                    >
+                      2 · Best-Selling Products
+                    </button>
+                  </div>
+                </div>
+
+                {sellerDashSlide === 1 ? (
+                  <BestSellingAnalytics orders={orders} products={sellerProducts} role="seller" />
+                ) : (
+                  <NeoDashboardOverview
                 mode="seller"
                 primaryCtaLabel="Add Product"
                 onPrimaryCta={() => {
@@ -1199,6 +1232,8 @@ export default function SellerHubPage() {
                   })),
                 ]}
               />
+                )}
+              </div>
             );
           })()}
 
@@ -1890,6 +1925,9 @@ export default function SellerHubPage() {
                   <div className="pt-8">
                     <div className="font-bold text-zinc-900">{profileForm.shopName || seller.shopName}</div>
                     <div className="text-[11px] text-zinc-500">{profileForm.makerName || seller.makerName}</div>
+                    <div className="text-[11px] text-[#9C3D24] font-semibold">
+                      {seller.email || user?.email || '—'}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1924,6 +1962,14 @@ export default function SellerHubPage() {
               />
 
               <div className="grid sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="text-zinc-600 font-medium">Registered Seller Email</label>
+                  <input
+                    value={seller.email || user?.email || '—'}
+                    readOnly
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-700 font-semibold"
+                  />
+                </div>
                 <div>
                   <label className="text-zinc-600 font-medium">Shop / Collective Name</label>
                   <input

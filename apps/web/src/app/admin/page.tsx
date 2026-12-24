@@ -8,6 +8,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  Briefcase,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -48,6 +49,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AdminBuyersSection } from '@/components/AdminBuyersSection';
 import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
+import { AdminEmployeesSection, EmployeeSubTab } from '@/components/AdminEmployeesSection';
+import { BestSellingAnalytics } from '@/components/BestSellingAnalytics';
 import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
@@ -79,6 +82,7 @@ type AdminTab =
   | 'gallery'
   | 'gift-cards'
   | 'buyers'
+  | 'employees'
   | 'sellers'
   | 'messages'
   | 'products'
@@ -112,11 +116,14 @@ export default function AdminConsolePage() {
 
   // Dashboard state
   const [tab, setTab] = useState<AdminTab>('dashboard');
-  const [dashboardSlide, setDashboardSlide] = useState<0 | 1>(0);
+  const [dashboardSlide, setDashboardSlide] = useState<0 | 1 | 2>(0);
   const [dashTouchStartX, setDashTouchStartX] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [adminMenuHover, setAdminMenuHover] = useState(false);
   const [adminMenuPinned, setAdminMenuPinned] = useState(false);
+  const [employeesSubTab, setEmployeesSubTab] = useState<EmployeeSubTab>('live');
+  const [employeesMenuHover, setEmployeesMenuHover] = useState(false);
+  const [employeesMenuPinned, setEmployeesMenuPinned] = useState(false);
   // AI Health & Performance Agent state
   const [aiAgentData, setAiAgentData] = useState<{
     config: {
@@ -925,6 +932,22 @@ export default function AdminConsolePage() {
 
   const isInAdminProfileGroup = adminProfileSubItems.some((s) => s.key === tab);
 
+  const canAccessEmployees = Boolean(
+    activeAdmin?.isPrimary ||
+      !Array.isArray(activeAdmin?.allowedSections) ||
+      activeAdmin.allowedSections.includes('*') ||
+      activeAdmin.allowedSections.includes('employees'),
+  );
+
+  const employeesSubItems: Array<{ subKey: EmployeeSubTab; label: string; icon: any; desc: string }> = [
+    { subKey: 'live', label: 'Live Employees', icon: Activity, desc: 'Real-time /employe dashboard & progress' },
+    { subKey: 'allocate', label: 'Allocate Employees & Works', icon: Users, desc: 'Create credentials, sections & tasks' },
+    { subKey: 'categories', label: 'Employee Categories', icon: Briefcase, desc: 'Manage employee roles & categories' },
+    { subKey: 'onboarding', label: 'Welcome & Policies', icon: ShieldCheck, desc: 'Company welcome, guidelines & policies' },
+  ];
+
+  const isInEmployeesGroup = tab === 'employees';
+
   const gmv = reports?.summary?.gmvInr ?? 6210;
   const totalOrders = orders.length;
   const verifiedSellers = sellers.filter((s) => s.status === 'VERIFIED').length;
@@ -933,6 +956,12 @@ export default function AdminConsolePage() {
   const activeNav =
     navItems.find((n) => n.key === tab) ||
     adminProfileSubItems.find((n) => n.key === tab) ||
+    (tab === 'employees'
+      ? (() => {
+          const activeEmpSub = employeesSubItems.find((s) => s.subKey === employeesSubTab) || employeesSubItems[0];
+          return { key: 'employees' as AdminTab, label: `Employees · ${activeEmpSub.label}`, icon: activeEmpSub.icon };
+        })()
+      : undefined) ||
     navItems[0];
   const ActiveSectionIcon = activeNav.icon;
   const sectionSubtitles: Record<AdminTab, string> = {
@@ -943,6 +972,7 @@ export default function AdminConsolePage() {
     gallery: 'Manage admin-only media and dedicated Public Gallery (/gallery) photos',
     'gift-cards': 'Issue and track KalaSetu buyer gift cards',
     buyers: 'View all registered buyers with filters & send offer/advertisement emails directly',
+    employees: 'Allocate employees, categories, work sections, onboarding policies & view live status',
     sellers: 'Review artisan applications, bank/GST details, and verify sellers',
     messages: 'Send direct announcements and verification notes to sellers',
     products: 'Inspect submitted crafts and Making Stories before publishing',
@@ -1047,6 +1077,109 @@ export default function AdminConsolePage() {
                 </button>
               );
             })}
+
+            {/* EMPLOYEES SEPARATE HOVER/EXPANDABLE GROUP (Live, Allocate, Categories, Welcome & Policies) */}
+            {canAccessEmployees && (
+            <div
+              className="pt-2 mt-2 border-t border-[#241610]/20 relative"
+              onMouseEnter={() => setEmployeesMenuHover(true)}
+              onMouseLeave={() => setEmployeesMenuHover(false)}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isInEmployeesGroup) setTab('employees');
+                  setEmployeesMenuPinned((v) => !v);
+                }}
+                title="Employees (Hover for Live Employees, Allocate Works, Categories & Policies)"
+                className={`w-full flex items-center ${
+                  sidebarOpen ? 'justify-between px-3.5' : 'justify-center px-2'
+                } py-2 rounded-full border border-[#241610] text-xs font-bold transition ${
+                  isInEmployeesGroup
+                    ? 'bg-[#FF7A59] text-white shadow-[0_2px_0_#241610]'
+                    : 'bg-white text-[#241610] hover:bg-[#F6EE3A]/60'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Briefcase className="w-4 h-4 shrink-0" />
+                  {sidebarOpen && <span className="truncate">Employees</span>}
+                </span>
+                {sidebarOpen && (
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                      employeesMenuHover || employeesMenuPinned || isInEmployeesGroup ? 'rotate-90' : 'text-[#241610]/70'
+                    }`}
+                  />
+                )}
+              </button>
+
+              {/* Inline expanded submenu when sidebar is open */}
+              {sidebarOpen && (employeesMenuHover || employeesMenuPinned || isInEmployeesGroup) && (
+                <div className="mt-1.5 ml-3 pl-2.5 border-l-2 border-[#241610]/25 space-y-1">
+                  {employeesSubItems.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const subActive = tab === 'employees' && employeesSubTab === sub.subKey;
+                    return (
+                      <button
+                        key={sub.subKey}
+                        type="button"
+                        onClick={() => {
+                          setTab('employees');
+                          setEmployeesSubTab(sub.subKey);
+                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                            setSidebarOpen(false);
+                          }
+                        }}
+                        className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-bold transition ${
+                          subActive
+                            ? 'bg-[#F6EE3A] border-[#241610] text-[#18181B]'
+                            : 'bg-white/70 border-transparent hover:border-[#241610] text-[#241610]'
+                        }`}
+                      >
+                        <SubIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{sub.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Floating flyout popover when sidebar is collapsed */}
+              {!sidebarOpen && employeesMenuHover && (
+                <div className="fixed left-[72px] bottom-28 z-50 w-64 bg-[#18181B] border border-zinc-700 rounded-2xl p-2 shadow-2xl space-y-1">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 border-b border-zinc-800">
+                    Employees &amp; Operations
+                  </div>
+                  {employeesSubItems.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const subActive = tab === 'employees' && employeesSubTab === sub.subKey;
+                    return (
+                      <button
+                        key={sub.subKey}
+                        type="button"
+                        onClick={() => {
+                          setTab('employees');
+                          setEmployeesSubTab(sub.subKey);
+                          setEmployeesMenuHover(false);
+                        }}
+                        className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${
+                          subActive
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                        }`}
+                      >
+                        <SubIcon className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold truncate">{sub.label}</div>
+                          <div className="text-[10px] text-zinc-400 truncate">{sub.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            )}
 
             {/* ADMIN PROFILE HOVER/EXPANDABLE GROUP (Contains AI Agent, Public Site Editor, System Health & APIs, Payment Controls) */}
             {adminProfileSubItems.length > 0 && (
@@ -1267,14 +1400,14 @@ export default function AdminConsolePage() {
                   if (dashTouchStartX === null) return;
                   const endX = e.changedTouches[0]?.clientX ?? dashTouchStartX;
                   const delta = endX - dashTouchStartX;
-                  if (delta < -50 && dashboardSlide === 0) setDashboardSlide(1);
-                  else if (delta > 50 && dashboardSlide === 1) setDashboardSlide(0);
+                  if (delta < -50 && dashboardSlide < 2) setDashboardSlide((s) => (s + 1) as 0 | 1 | 2);
+                  else if (delta > 50 && dashboardSlide > 0) setDashboardSlide((s) => (s - 1) as 0 | 1 | 2);
                   setDashTouchStartX(null);
                 }}
               >
                 {/* Slide Switcher Bar (Slide right→left or click tabs/arrows) */}
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FFFDF9] rounded-full border border-[#241610] px-2 py-1.5 shadow-[0_2px_0_#241610]">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setDashboardSlide(0)}
@@ -1297,12 +1430,20 @@ export default function AdminConsolePage() {
                     >
                       2 · Operations UI
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setDashboardSlide(2)}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                        dashboardSlide === 2
+                          ? 'bg-[#9C3D24] text-white border-[#241610]'
+                          : 'bg-white text-[#241610] border-transparent hover:border-[#241610]'
+                      }`}
+                    >
+                      3 · Best-Selling Products
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-2 pr-1">
-                    <span className="hidden sm:inline text-[10px] font-semibold text-zinc-500">
-                      Swipe right → left for Slide 2
-                    </span>
                     <div className="flex items-center gap-1">
                       <span
                         className={`h-2 rounded-full transition-all ${
@@ -1314,12 +1455,17 @@ export default function AdminConsolePage() {
                           dashboardSlide === 1 ? 'w-5 bg-[#FF7A59]' : 'w-2 bg-zinc-300'
                         }`}
                       />
+                      <span
+                        className={`h-2 rounded-full transition-all ${
+                          dashboardSlide === 2 ? 'w-5 bg-[#9C3D24]' : 'w-2 bg-zinc-300'
+                        }`}
+                      />
                     </div>
                     <button
                       type="button"
                       aria-label="Previous dashboard slide"
                       disabled={dashboardSlide === 0}
-                      onClick={() => setDashboardSlide(0)}
+                      onClick={() => setDashboardSlide((s) => Math.max(0, s - 1) as 0 | 1 | 2)}
                       className="w-7 h-7 rounded-full border border-[#241610] bg-white hover:bg-[#F6EE3A] flex items-center justify-center disabled:opacity-40"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -1327,8 +1473,8 @@ export default function AdminConsolePage() {
                     <button
                       type="button"
                       aria-label="Next dashboard slide"
-                      disabled={dashboardSlide === 1}
-                      onClick={() => setDashboardSlide(1)}
+                      disabled={dashboardSlide === 2}
+                      onClick={() => setDashboardSlide((s) => Math.min(2, s + 1) as 0 | 1 | 2)}
                       className="w-7 h-7 rounded-full border border-[#241610] bg-white hover:bg-[#FF7A59] hover:text-white flex items-center justify-center disabled:opacity-40"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -1336,14 +1482,14 @@ export default function AdminConsolePage() {
                   </div>
                 </div>
 
-                {/* Sliding 2-Panel Track (Right → Left smooth glide) */}
+                {/* Sliding 3-Panel Track */}
                 <div className="w-full overflow-hidden">
                   <div
-                    className="flex w-[200%] items-start transition-transform duration-500 ease-in-out"
-                    style={{ transform: dashboardSlide === 0 ? 'translateX(0%)' : 'translateX(-50%)' }}
+                    className="flex w-[300%] items-start transition-transform duration-500 ease-in-out"
+                    style={{ transform: `translateX(-${dashboardSlide * 33.3333}%)` }}
                   >
-                    {/* SLIDE 1: Statistical Charts & Live Products (Uploaded Image 1) */}
-                    <div className="w-1/2 shrink-0 pr-0.5 space-y-5 min-w-0">
+                    {/* SLIDE 1: Statistical Charts & Live Products */}
+                    <div className="w-1/3 shrink-0 pr-0.5 space-y-5 min-w-0">
                       <AdminDashboardCharts
                         orders={orders}
                         sellers={sellers}
@@ -1397,7 +1543,7 @@ export default function AdminConsolePage() {
                     </div>
 
                     {/* SLIDE 2: New Pastel Pill Operations Dashboard UI */}
-                    <div className="w-1/2 shrink-0 pl-0.5 min-w-0">
+                    <div className="w-1/3 shrink-0 px-0.5 min-w-0">
                       <NeoDashboardOverview
                         mode="admin"
                         primaryCtaLabel="Verify Sellers"
@@ -1537,6 +1683,11 @@ export default function AdminConsolePage() {
                           })),
                         ]}
                       />
+                    </div>
+
+                    {/* SLIDE 3: Best-Selling Products Analytics with Date Filters */}
+                    <div className="w-1/3 shrink-0 pl-0.5 min-w-0">
+                      <BestSellingAnalytics orders={orders} products={products} role="admin" />
                     </div>
                   </div>
                 </div>
@@ -3419,6 +3570,15 @@ export default function AdminConsolePage() {
             <AdminBuyersSection
               ads={siteSettings.ads || []}
               onMessage={(text) => setMsg(text)}
+            />
+          )}
+
+          {/* EMPLOYEES MANAGEMENT (Live Status, Allocate Employees & Works, Categories, Welcome & Policies) */}
+          {tab === 'employees' && canAccessCurrentTab && (
+            <AdminEmployeesSection
+              onToast={(text) => setMsg(text)}
+              activeSubTab={employeesSubTab}
+              onSubTabChange={setEmployeesSubTab}
             />
           )}
 

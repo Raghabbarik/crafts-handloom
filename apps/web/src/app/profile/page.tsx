@@ -735,6 +735,14 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
+                    <div>
+                      <label className="text-[#6F5E53]">Registered Email</label>
+                      <input
+                        value={user.email || '—'}
+                        readOnly
+                        className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F5EFE0]/60 border border-[#E7DCCB] text-[#6F5E53] font-semibold"
+                      />
+                    </div>
                     <ImageUploader
                       folder="buyer"
                       ownerId={user.id}

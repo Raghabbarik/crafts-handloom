@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { upsertBuyerPassword, verifyBuyerLogin } from '@/lib/buyers-store';
+import { checkRateLimit } from '@/lib/redis';
 import { BUYER_SESSION_COOKIE, isSecureRequest, signBuyerSession } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -23,11 +24,45 @@ export async function DELETE() {
 
 export async function POST(request: Request) {
   try {
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      request.headers.get('x-real-ip') ||
+      'local';
+    const ipLimit = await checkRateLimit(`rl:buyer_login_ip:${ip}`, 15, 180);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: `Too many requests. Try again in ${ipLimit.retryAfterSeconds}s.` },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(ipLimit.retryAfterSeconds),
+            'RateLimit-Limit': '15',
+            'RateLimit-Remaining': '0',
+          },
+        },
+      );
+    }
+
     const body = await request.json();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     if (!email || !password) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 });
+    }
+
+    const emailLimit = await checkRateLimit(`rl:buyer_login:${email}`, 5, 180);
+    if (!emailLimit.allowed) {
+      return NextResponse.json(
+        { error: `Too many login attempts. Please wait ${emailLimit.retryAfterSeconds}s.` },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(emailLimit.retryAfterSeconds),
+            'RateLimit-Limit': '5',
+            'RateLimit-Remaining': '0',
+          },
+        },
+      );
     }
 
     if (body.action === 'register') {

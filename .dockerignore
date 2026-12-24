@@ -1,0 +1,11 @@
+node_modules
+apps/web/node_modules
+apps/api/node_modules
+apps/web/.next
+.git
+.gitignore
+*.log
+.env
+.env.*
+apps/web/.env
+apps/web/.env.*

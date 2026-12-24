@@ -162,6 +162,26 @@ export async function checkRateLimit(
   maxRequests: number,
   windowSeconds: number,
 ): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  const client = await ensureRedis();
+  if (client && redisAvailable) {
+    try {
+      const count = await withCmdTimeout(client.incr(bucketKey), 1200);
+      if (count === 1) {
+        await withCmdTimeout(client.expire(bucketKey, windowSeconds), 1200);
+      }
+      const ttl = await withCmdTimeout(client.ttl(bucketKey), 1200);
+      const retryAfterSeconds = ttl > 0 ? ttl : windowSeconds;
+      return {
+        allowed: count <= maxRequests,
+        remaining: Math.max(0, maxRequests - count),
+        retryAfterSeconds,
+      };
+    } catch {
+      redisAvailable = false;
+      lastFailedAt = Date.now();
+    }
+  }
+
   const now = Date.now();
   const raw = await redisGet(bucketKey);
   let state: { count: number; resetAt: number } = {
@@ -188,5 +208,42 @@ export async function checkRateLimit(
     allowed: state.count <= maxRequests,
     remaining: Math.max(0, maxRequests - state.count),
     retryAfterSeconds: ttl,
+  };
+}
+
+export async function getRedisHealth(): Promise<{
+  connected: boolean;
+  mode: 'redis' | 'memory';
+  urlConfigured: boolean;
+  pingOk: boolean;
+  latencyMs: number | null;
+  memoryFallbackKeys: number;
+}> {
+  const urlConfigured = Boolean((process.env.REDIS_URL || '').trim());
+  const client = await ensureRedis();
+  if (client && redisAvailable) {
+    const start = Date.now();
+    try {
+      const pong = await withCmdTimeout(client.ping(), 1500);
+      return {
+        connected: pong === 'PONG',
+        mode: 'redis',
+        urlConfigured,
+        pingOk: pong === 'PONG',
+        latencyMs: Date.now() - start,
+        memoryFallbackKeys: memoryStore.size,
+      };
+    } catch {
+      redisAvailable = false;
+      lastFailedAt = Date.now();
+    }
+  }
+  return {
+    connected: false,
+    mode: 'memory',
+    urlConfigured,
+    pingOk: false,
+    latencyMs: null,
+    memoryFallbackKeys: memoryStore.size,
   };
 }

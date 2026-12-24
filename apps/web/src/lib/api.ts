@@ -441,10 +441,17 @@ export async function apiFetch<T = any>(
           : 'BUYER'
     ) as 'BUYER' | 'SELLER' | 'ADMIN';
 
+    const resolvedEmail =
+      profile?.email ||
+      user.email ||
+      user.user_metadata?.email ||
+      user.identities?.[0]?.identity_data?.email ||
+      null;
+
     return {
       id: user.id,
-      name: profile?.name || user.user_metadata?.name || user.email || 'KalaSetu User',
-      email: profile?.email || user.email,
+      name: profile?.name || user.user_metadata?.name || resolvedEmail || 'KalaSetu User',
+      email: resolvedEmail,
       mobile: profile?.mobile || user.user_metadata?.mobile || user.phone || null,
       role: resolvedRole,
       language: profile?.language || user.user_metadata?.language || 'en',
