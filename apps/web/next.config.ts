@@ -5,6 +5,21 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async rewrites() {
+    const backendOrigin =
+      process.env.BACKEND_PROXY_ORIGIN ||
+      (process.env.VERCEL === '1' ? 'https://reduces-gmbh-reviewed-subsequent.trycloudflare.com' : '');
+    if (!backendOrigin) return [];
+    const cleanOrigin = backendOrigin.replace(/\/$/, '');
+    return {
+      beforeFiles: [
+        {
+          source: '/api/:path*',
+          destination: `${cleanOrigin}/api/:path*`,
+        },
+      ],
+    };
+  },
   async headers() {
     return [
       {
