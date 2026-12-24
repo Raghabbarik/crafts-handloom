@@ -590,8 +590,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* 5-Column Fade-Into-Artwork Footer */}
-      <footer className="relative overflow-hidden mt-14 border-t border-[#E7DCCB] bg-gradient-to-br from-[#FBF6EB] via-[#F2E5CE] to-[#3B1E14]">
+      {/* 5-Column Fade-Into-Artwork Footer (On phone, shown ONLY on Home page) */}
+      <footer
+        className={`${
+          pathname !== '/' ? 'hidden md:block ' : ''
+        }relative overflow-hidden mt-14 border-t border-[#E7DCCB] bg-gradient-to-br from-[#FBF6EB] via-[#F2E5CE] to-[#3B1E14]`}
+      >
         {isValidLiveImageUrl(footerConfig.backgroundImage) && (
           <img
             src={footerConfig.backgroundImage}

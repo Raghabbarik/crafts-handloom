@@ -107,6 +107,7 @@ export default function ProfilePage() {
   const [err, setErr] = useState('');
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
   const loadAddresses = async () => {
     const list = await apiFetch('/addresses').catch(() => []);
@@ -361,24 +362,29 @@ export default function ProfilePage() {
         <aside className={`${mobileSectionOpen ? 'hidden lg:block' : 'block'} lg:col-span-3 space-y-4 min-w-0 w-full`}>
           <div className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F5EFE0]">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-3 min-w-0">
                 <label
-                  title="Upload Profile Photo"
-                  className="relative w-11 h-11 rounded-full bg-[#9C3D24] text-white font-bold flex items-center justify-center text-sm shrink-0 overflow-hidden cursor-pointer border border-[#E7DCCB]"
+                  title="Edit Profile Photo"
+                  className="relative w-12 h-12 rounded-full bg-[#9C3D24] text-white font-bold flex items-center justify-center text-sm shrink-0 cursor-pointer border border-[#E7DCCB]"
                 >
-                  {isValidLiveImageUrl(avatarUrl || user.avatarUrl) ? (
-                    <SkeletonImage
-                      src={(avatarUrl || user.avatarUrl) as string}
-                      alt={user.name || 'Profile'}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    (user.name || 'U').slice(0, 2).toUpperCase()
-                  )}
+                  <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                    {isValidLiveImageUrl(avatarUrl || user.avatarUrl) ? (
+                      <SkeletonImage
+                        src={(avatarUrl || user.avatarUrl) as string}
+                        alt={user.name || 'Profile'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      (user.name || 'U').slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[#241610] text-[#241610] flex items-center justify-center shadow-xs">
+                    <Camera className="w-3 h-3" />
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
-                    className="hidden"
+                    className="sr-only"
                     disabled={uploadingPhoto !== null}
                     onChange={(e) => {
                       handleDirectPhotoUpload('avatar', e.target.files?.[0]);
@@ -389,16 +395,63 @@ export default function ProfilePage() {
                 <div className="min-w-0">
                   <div className="font-bold text-xs truncate">{user.name}</div>
                   <div className="text-[11px] text-[#6F5E53] truncate">{handleSlug}</div>
+                  <label className="lg:hidden inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-[#9C3D24] cursor-pointer">
+                    <Camera className="w-3 h-3" />
+                    <span>{uploadingPhoto === 'avatar' ? 'Uploading...' : 'Edit Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={uploadingPhoto !== null}
+                      onChange={(e) => {
+                        handleDirectPhotoUpload('avatar', e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 </div>
               </div>
               <button
-                onClick={() => logout()}
+                type="button"
+                onClick={() => setConfirmLogoutOpen(true)}
                 title="Sign Out"
-                className="p-1.5 rounded-lg hover:bg-[#F5EFE0] text-[#6F5E53]"
+                className="p-2 rounded-lg hover:bg-[#F5EFE0] text-[#6F5E53] hover:text-red-700"
               >
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
+
+            {confirmLogoutOpen && (
+              <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+                <div className="w-full max-w-xs bg-[#FFFDF9] rounded-2xl border-2 border-[#241610] p-5 space-y-4 shadow-[0_6px_0_#241610]">
+                  <div className="space-y-1">
+                    <h3 className="font-bold text-sm text-[#241610]">Confirm Logout</h3>
+                    <p className="text-xs text-[#6F5E53]">
+                      Are you sure you want to logout from your KalaSetu account?
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmLogoutOpen(false)}
+                      className="px-3.5 py-2 rounded-xl border border-[#E7DCCB] bg-white text-xs font-semibold text-[#241610]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmLogoutOpen(false);
+                        logout();
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-xs font-bold"
+                    >
+                      Yes, Logout
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-4 text-xs">
               <div>

@@ -139,11 +139,11 @@ export default function HomePage() {
 
   return (
     <div className="space-y-10 pb-10">
-      {/* HERO CAROUSEL */}
+      {/* HERO CAROUSEL (Slightly smaller on phone only; desktop unchanged) */}
       {loading ? (
-        <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] bg-[#F5EDE1] animate-pulse border-b border-[#E7DCCB]" />
+        <section className="relative w-full h-[330px] sm:h-[510px] md:h-[550px] bg-[#F5EDE1] animate-pulse border-b border-[#E7DCCB]" />
       ) : (
-      <section className="relative w-full h-[430px] sm:h-[510px] md:h-[550px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
+      <section className="relative w-full h-[330px] sm:h-[510px] md:h-[550px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
         <SkeletonImage
           src={activeSlide?.image}
           alt={activeSlide?.title || 'KalaSetu Hero'}
@@ -159,20 +159,20 @@ export default function HomePage() {
         />
 
         <div className="relative h-full max-w-[1320px] mx-auto px-4 sm:px-8 flex items-center justify-between">
-          <div className="max-w-xl space-y-3.5">
-            <div className="font-serif-display italic text-2xl sm:text-3xl text-[#8F3518]">
+          <div className="max-w-xl space-y-2 sm:space-y-3.5">
+            <div className="font-serif-display italic text-xl sm:text-3xl text-[#8F3518]">
               {activeSlide.eyebrow}
             </div>
-            <h1 className="font-serif-display text-3xl sm:text-5xl font-bold text-[#2C1E16] leading-[1.12]">
+            <h1 className="font-serif-display text-2xl sm:text-5xl font-bold text-[#2C1E16] leading-[1.12]">
               {activeSlide.title}
             </h1>
-            <p className="text-xs sm:text-sm text-[#6F5E53] max-w-md leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#6F5E53] max-w-md leading-relaxed line-clamp-2 sm:line-clamp-none">
               {activeSlide.subtitle}
             </p>
-            <div className="pt-2">
+            <div className="pt-1 sm:pt-2">
               <Link
                 href={activeSlide.ctaHref || '/explore'}
-                className="inline-block px-6 py-3 rounded-lg bg-[#8F3518] text-white text-xs sm:text-sm font-semibold hover:bg-[#6F260E] shadow-sm"
+                className="inline-block px-5 py-2.5 sm:px-6 sm:py-3 rounded-lg bg-[#8F3518] text-white text-xs sm:text-sm font-semibold hover:bg-[#6F260E] shadow-sm"
               >
                 {activeSlide.ctaText || 'Browse Collection'}
               </Link>
