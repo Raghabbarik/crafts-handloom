@@ -1996,7 +1996,7 @@ export default function AdminConsolePage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   {siteSettings.featuredCategories.map((cat, idx) => (
                     <div
-                      key={`${cat.slug}-${idx}`}
+                      key={`cat-${idx}`}
                       className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5 flex flex-col justify-between gap-2 text-xs"
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -2085,10 +2085,25 @@ export default function AdminConsolePage() {
                 {/* Inline Edit Panel for Selected Category Box */}
                 {editingCatIdx !== null && siteSettings.featuredCategories[editingCatIdx] && (
                   <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200 grid sm:grid-cols-4 gap-3 text-xs items-end">
+                    <div className="sm:col-span-4 flex items-center justify-between border-b border-amber-200/80 pb-2">
+                      <div className="font-bold text-zinc-900">
+                        Editing Category #{editingCatIdx + 1}: {siteSettings.featuredCategories[editingCatIdx].label}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCatIdx(null)}
+                        className="px-2.5 py-1 rounded-lg border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 font-semibold text-[11px]"
+                      >
+                        Done / Close
+                      </button>
+                    </div>
                     <div>
                       <label className="font-semibold text-zinc-700">Category Name</label>
                       <input
                         value={siteSettings.featuredCategories[editingCatIdx].label}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.preventDefault();
+                        }}
                         onChange={(e) => {
                           const next = [...siteSettings.featuredCategories];
                           next[editingCatIdx] = { ...next[editingCatIdx], label: e.target.value };
@@ -2101,6 +2116,9 @@ export default function AdminConsolePage() {
                       <label className="font-semibold text-zinc-700">Slug</label>
                       <input
                         value={siteSettings.featuredCategories[editingCatIdx].slug}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.preventDefault();
+                        }}
                         onChange={(e) => {
                           const next = [...siteSettings.featuredCategories];
                           next[editingCatIdx] = { ...next[editingCatIdx], slug: e.target.value };
@@ -2199,6 +2217,25 @@ export default function AdminConsolePage() {
                       <div className="flex gap-2 max-w-md">
                         <input
                           value={newSubcatName}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const label = newSubcatName.trim();
+                              if (!label) return;
+                              const slug = label
+                                .toLowerCase()
+                                .replace(/[^a-z0-9]+/g, '-')
+                                .replace(/(^-|-$)/g, '');
+                              const next = [...siteSettings.featuredCategories];
+                              const currentSubs = next[editingCatIdx].subcategories || [];
+                              next[editingCatIdx] = {
+                                ...next[editingCatIdx],
+                                subcategories: [...currentSubs, { slug: slug || `sub-${Date.now()}`, label }],
+                              };
+                              setSiteSettings({ ...siteSettings, featuredCategories: next });
+                              setNewSubcatName('');
+                            }
+                          }}
                           onChange={(e) => setNewSubcatName(e.target.value)}
                           placeholder="Add subcategory (e.g. Sambalpuri Ikat)"
                           className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-300 bg-white"
@@ -5830,6 +5867,34 @@ export default function AdminConsolePage() {
                 <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
                   {activeAdmin.isPrimary ? 'SUPER ADMIN' : `SUB-ADMIN · ${activeAdmin.roleLabel || 'Limited'}`} · HttpOnly Session + 2-Step OTP
                 </span>
+              </div>
+
+              {/* Admin Profile Quick Sections (including Public Site Editor) */}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Admin Profile Controls &amp; Public Site Editor
+                </div>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {adminProfileSubItems
+                    .filter((s) => s.key !== 'admin-profile')
+                    .map((sub) => {
+                      const SubIcon = sub.icon;
+                      return (
+                        <button
+                          key={sub.key}
+                          type="button"
+                          onClick={() => setTab(sub.key)}
+                          className="flex items-start gap-2.5 p-3 rounded-xl border border-zinc-200 bg-zinc-50/70 hover:bg-amber-50 hover:border-amber-300 text-left transition"
+                        >
+                          <SubIcon className="w-4 h-4 text-[#9C3D24] shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <div className="font-bold text-zinc-900 truncate">{sub.label}</div>
+                            <div className="text-[11px] text-zinc-500 truncate">{sub.desc}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
               </div>
 
               {activeAdmin.isPrimary && !showAddAdminForm && (
