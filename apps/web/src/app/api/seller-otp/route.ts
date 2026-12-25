@@ -1,5 +1,5 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
-import { sendBrandedEmail } from '@/lib/email';
+import { NextRequest, NextResponse } from 'next/server';
+import { sendOtpEmail as sendTruKalaOtpEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
 import {
   isSecureRequest,
@@ -16,20 +16,12 @@ const OTP_COOKIE = 'ks_seller_otp';
 const OTP_TTL_SECONDS = 180; // 3 minutes
 
 async function sendOtpEmail(email: string, otp: string, recipientName = 'TruKala Seller') {
-  await sendBrandedEmail({
+  await sendTruKalaOtpEmail({
     to: email,
     recipientName,
+    otp,
     subject: `Your TruKala Seller Verification Code: ${otp}`,
-    heading: 'Seller 2-Step Verification',
-    bodyHtml: `
-      <p>Use the 6-digit verification code below to sign in to your <strong>TruKala Seller Dashboard</strong>. This code expires in <strong>3 minutes</strong>.</p>
-      <div style="font-size:30px;font-weight:bold;letter-spacing:8px;padding:16px;background:#FDFBF2;border:1px solid #E7DCCB;border-radius:10px;text-align:center;color:#241610;margin:14px 0;">
-        ${otp}
-      </div>
-      <p style="font-size:12px;color:#6F5E53;">Do not share this code with anyone.</p>
-    `,
-    bodyText: `Your TruKala Seller 2-Step Verification code is ${otp}. It expires in 3 minutes. Do not share this code with anyone.`,
-    isTransactional: true,
+    expiryMinutes: 3,
   });
 }
 

@@ -1,6 +1,29 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { resolveEmailSender } from '@/lib/email-senders-store';
+
+let cachedLogoBuffer: Buffer | null | undefined;
+function getEmbeddedLogoBuffer(): Buffer | null {
+  if (cachedLogoBuffer !== undefined) return cachedLogoBuffer;
+  const candidates = [
+    path.join(process.cwd(), 'public', 'icons', 'kalasetu-logo.png'),
+    path.join(process.cwd(), 'apps', 'web', 'public', 'icons', 'kalasetu-logo.png'),
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) {
+        cachedLogoBuffer = fs.readFileSync(p);
+        return cachedLogoBuffer;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  cachedLogoBuffer = null;
+  return null;
+}
 
 const transporterPool = new Map<string, Transporter>();
 
@@ -31,12 +54,16 @@ export function getPublicAppUrl(): string {
   const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/$/, '');
   const vercelProd = (process.env.VERCEL_PROJECT_PRODUCTION_URL || '').trim();
   const vercelUrl = (process.env.VERCEL_URL || '').trim();
-  if (configured && !(process.env.VERCEL === '1' && /localhost|127\.0\.0\.1/i.test(configured))) {
+  if (
+    configured &&
+    !/yourproject\.vercel\.app/i.test(configured) &&
+    !(process.env.VERCEL === '1' && /localhost|127\.0\.0\.1/i.test(configured))
+  ) {
     return configured;
   }
   if (vercelProd) return `https://${vercelProd.replace(/^https?:\/\//, '')}`;
   if (vercelUrl) return `https://${vercelUrl.replace(/^https?:\/\//, '')}`;
-  return configured || 'https://odishacraftshandloom.vercel.app';
+  return 'https://odishacraftshandloom.vercel.app';
 }
 
 function escapeHtml(text: string): string {
@@ -73,7 +100,8 @@ export async function sendBrandedEmail(params: {
   const domain = smtpUser.split('@')[1] || 'gmail.com';
   const msgId = `<${crypto.randomUUID()}@${domain}>`;
   const appUrl = getPublicAppUrl();
-  const logoSrc = `${appUrl}/icons/kalasetu-logo.png`;
+  const logoBuffer = getEmbeddedLogoBuffer();
+  const logoSrc = logoBuffer ? 'cid:trukala-logo' : `${appUrl}/icons/kalasetu-logo.png`;
   const rawImg = (params.imageUrl || '').trim();
   const safeImageUrl =
     rawImg && !/\.svg(\?|$)/i.test(rawImg)
@@ -156,13 +184,13 @@ export async function sendBrandedEmail(params: {
             <td align="center" style="padding:20px 24px 22px 24px;background-color:#6E111B;color:#FFFFFF;font-size:12px;line-height:1.6;">
               <div style="font-size:16px;font-weight:bold;color:#FFFFFF;">${safeCompany}</div>
               <div style="margin-top:4px;font-size:11px;color:#F5E6D3;">Traditional &amp; handmade from Odisha</div>
-              <div style="margin-top:6px;">
-                <a href="${escapeHtml(appUrl)}" style="color:#FCD33A;font-size:12px;font-weight:bold;text-decoration:underline;">${escapeHtml(appDomainLabel)}</a>
-              </div>
               ${
                 params.isTransactional
                   ? ''
-                  : `<div style="margin-top:14px;margin-bottom:14px;">
+                  : `<div style="margin-top:6px;">
+                <a href="${escapeHtml(appUrl)}" style="color:#FCD33A;font-size:12px;font-weight:bold;text-decoration:underline;">${escapeHtml(appDomainLabel)}</a>
+              </div>
+              <div style="margin-top:14px;margin-bottom:14px;">
                 <a href="https://instagram.com/kalasetu.odisha" style="display:inline-block;margin:0 5px;padding:6px 10px;border-radius:6px;background-color:#8A1C28;color:#FFFFFF;font-size:11px;font-weight:bold;text-decoration:none;">Instagram</a>
                 <a href="https://facebook.com/kalasetu.odisha" style="display:inline-block;margin:0 5px;padding:6px 10px;border-radius:6px;background-color:#8A1C28;color:#FFFFFF;font-size:11px;font-weight:bold;text-decoration:none;">Facebook</a>
                 <a href="https://youtube.com/@kalasetu" style="display:inline-block;margin:0 5px;padding:6px 10px;border-radius:6px;background-color:#8A1C28;color:#FFFFFF;font-size:11px;font-weight:bold;text-decoration:none;">YouTube</a>
@@ -222,6 +250,18 @@ export async function sendBrandedEmail(params: {
     text: plainText,
     html,
     headers,
+    ...(logoBuffer
+      ? {
+          attachments: [
+            {
+              filename: 'trukala-logo.png',
+              content: logoBuffer,
+              cid: 'trukala-logo',
+              contentDisposition: 'inline',
+            },
+          ],
+        }
+      : {}),
   });
 }
 
