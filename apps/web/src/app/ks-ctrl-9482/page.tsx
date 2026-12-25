@@ -925,12 +925,12 @@ export default function AdminConsolePage() {
     loadAll();
   };
 
-  const saveSiteSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const persistSiteSettings = async (overrideSettings?: SiteSettingsConfig, closeCatAfter = false) => {
+    const payload = overrideSettings || siteSettings;
     try {
       const saved = await apiFetch('/admin/site-settings', {
         method: 'PATCH',
-        body: JSON.stringify(siteSettings),
+        body: JSON.stringify(payload),
       });
       if (saved?.featuredCategories) {
         _setSiteSettings((prev) => ({ ...prev, ...saved }));
@@ -941,10 +941,16 @@ export default function AdminConsolePage() {
       } catch {
         // ignore
       }
-      setMsg('Public storefront updated! Category order & changes are live.');
+      if (closeCatAfter) setEditingCatIdx(null);
+      setMsg('Public storefront updated! Category & changes are saved and live.');
     } catch (err: any) {
       setMsg(err?.message || 'Failed to save public storefront settings.');
     }
+  };
+
+  const saveSiteSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await persistSiteSettings();
   };
 
   const navItems: Array<{ key: AdminTab; label: string; icon: any }> = (
@@ -2151,17 +2157,26 @@ export default function AdminConsolePage() {
                 {/* Inline Edit Panel for Selected Category Box */}
                 {editingCatIdx !== null && siteSettings.featuredCategories[editingCatIdx] && (
                   <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200 grid sm:grid-cols-4 gap-3 text-xs items-end">
-                    <div className="sm:col-span-4 flex items-center justify-between border-b border-amber-200/80 pb-2">
+                    <div className="sm:col-span-4 flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2">
                       <div className="font-bold text-zinc-900">
                         Editing Category #{editingCatIdx + 1}: {siteSettings.featuredCategories[editingCatIdx].label}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setEditingCatIdx(null)}
-                        className="px-2.5 py-1 rounded-lg border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 font-semibold text-[11px]"
-                      >
-                        Done / Close
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => persistSiteSettings(siteSettings, true)}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500 text-black hover:bg-amber-400 font-bold text-[11px]"
+                        >
+                          <Save className="w-3.5 h-3.5" /> Save Category &amp; Done
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCatIdx(null)}
+                          className="px-2.5 py-1 rounded-lg border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 font-semibold text-[11px]"
+                        >
+                          Close
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label className="font-semibold text-zinc-700">Category Name</label>
@@ -2747,6 +2762,20 @@ export default function AdminConsolePage() {
                   <Save className="w-4 h-4" /> Save &amp; Publish Changes
                 </button>
               </div>
+
+              {siteSettingsDirty && (
+                <div className="sticky bottom-3 z-30 flex items-center justify-between gap-3 rounded-2xl border-2 border-[#241610] bg-[#FEF9E6] px-4 py-2.5 shadow-xl">
+                  <span className="text-xs font-bold text-[#241610]">
+                    You have unsaved changes in Public Site Editor.
+                  </span>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold hover:bg-amber-400 shrink-0"
+                  >
+                    <Save className="w-4 h-4" /> Save &amp; Publish Changes
+                  </button>
+                </div>
+              )}
             </form>
           )}
 

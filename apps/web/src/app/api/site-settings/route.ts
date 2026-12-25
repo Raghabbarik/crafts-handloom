@@ -288,7 +288,9 @@ export async function GET(req: NextRequest) {
   const settings = normalizeSettings(await readSiteSettings(forceFresh));
   return NextResponse.json(settings, {
     headers: {
-      'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300',
+      'Cache-Control': forceFresh
+        ? 'no-store'
+        : 'public, s-maxage=120, stale-while-revalidate=300',
     },
   });
 }

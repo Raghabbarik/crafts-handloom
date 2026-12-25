@@ -139,11 +139,11 @@ export default function HomePage() {
 
   return (
     <div className="space-y-10 pb-10">
-      {/* HERO CAROUSEL (Slightly smaller on phone only; desktop unchanged) */}
+      {/* HERO CAROUSEL (Slightly smaller on phone & desktop) */}
       {loading ? (
-        <section className="relative w-full h-[330px] sm:h-[510px] md:h-[550px] bg-[#F5EDE1] animate-pulse border-b border-[#E7DCCB]" />
+        <section className="relative w-full h-[330px] sm:h-[440px] md:h-[470px] bg-[#F5EDE1] animate-pulse border-b border-[#E7DCCB]" />
       ) : (
-      <section className="relative w-full h-[330px] sm:h-[510px] md:h-[550px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
+      <section className="relative w-full h-[330px] sm:h-[440px] md:h-[470px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
         <SkeletonImage
           src={activeSlide?.image}
           alt={activeSlide?.title || 'KalaSetu Hero'}
@@ -237,28 +237,28 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SHOP BY CATEGORY (Compact Single Row on Phone, 5-Col Grid on Desktop) */}
+      {/* SHOP BY CATEGORY (All Categories in One Single Row, Compact Size on Desktop) */}
       {settings.homeSections?.showCategories !== false && (
       <section className="max-w-[1320px] mx-auto px-3 sm:px-8">
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E7DCCB] shadow-md px-3 py-3.5 sm:px-8 sm:py-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E7DCCB] shadow-md px-3 py-3 sm:px-6 sm:py-4">
           {loading ? (
-            <div className="flex flex-nowrap overflow-x-auto gap-3 md:grid md:grid-cols-5 md:gap-6">
+            <div className="flex flex-nowrap overflow-x-auto gap-3 sm:gap-4 md:gap-5 md:justify-center">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="shrink-0 w-[74px] sm:w-[92px] md:w-auto flex flex-col items-center gap-1.5 animate-pulse">
-                  <div className="w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-xl sm:rounded-2xl bg-[#F5EDE1]" />
-                  <div className="h-3 w-14 sm:w-20 rounded bg-[#F5EDE1]" />
+                <div key={i} className="shrink-0 w-[74px] sm:w-[88px] md:w-[104px] flex flex-col items-center gap-1.5 animate-pulse">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-xl sm:rounded-2xl bg-[#F5EDE1]" />
+                  <div className="h-3 w-14 sm:w-16 rounded bg-[#F5EDE1]" />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="flex flex-nowrap overflow-x-auto gap-3 pb-0.5 md:grid md:grid-cols-5 md:gap-6 md:overflow-visible text-center">
+            <div className="flex flex-nowrap overflow-x-auto gap-3 sm:gap-4 md:gap-5 md:justify-center pb-0.5 text-center">
               {settings.featuredCategories.map((cat, idx) => (
                 <Link
                   key={`${cat.slug}-${idx}`}
                   href={`/explore?category=${encodeURIComponent(cat.slug)}`}
-                  className="group shrink-0 w-[74px] sm:w-[92px] md:w-auto flex flex-col items-center gap-1.5 md:gap-2"
+                  className="group shrink-0 w-[74px] sm:w-[88px] md:w-[104px] flex flex-col items-center gap-1.5"
                 >
-                  <div className="relative w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-xl sm:rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
+                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-xl sm:rounded-2xl border border-[#E7DCCB]/80 bg-[#FAF5EC] flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-300">
                     <SkeletonImage
                       src={cat.image}
                       alt={cat.label}
@@ -266,7 +266,7 @@ export default function HomePage() {
                       fallbackLabel={cat.label.slice(0, 2).toUpperCase()}
                     />
                   </div>
-                  <div className="font-bold text-[11px] sm:text-xs md:text-sm text-[#241610] group-hover:text-[#9C3D24] transition leading-tight line-clamp-2">
+                  <div className="font-bold text-[11px] sm:text-xs text-[#241610] group-hover:text-[#9C3D24] transition leading-tight line-clamp-2">
                     {cat.label}
                   </div>
                 </Link>

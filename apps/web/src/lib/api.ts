@@ -123,7 +123,7 @@ export async function apiFetch<T = any>(
     let apiSettings: any = null;
     if (typeof window !== 'undefined') {
       try {
-        const res = await fetch('/api/site-settings', { cache: 'no-store' });
+        const res = await fetch('/api/site-settings?fresh=1', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
           if (json?.heroSlides) {
@@ -193,13 +193,22 @@ export async function apiFetch<T = any>(
     if (typeof window !== 'undefined') {
       localStorage.setItem('kalasetu_site_settings', JSON.stringify(body));
     }
-    const apiRes = await fetch('/api/site-settings', {
+    const rawRes = await fetch('/api/site-settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    })
-      .then((r) => r.json())
-      .catch(() => ({ ok: false, dbWarning: 'Failed to reach /api/site-settings' }));
+    }).catch(() => null);
+
+    if (!rawRes) {
+      throw new Error('Failed to reach /api/site-settings. Check backend connection.');
+    }
+
+    const apiRes = await rawRes.json().catch(() => ({ ok: false, error: `HTTP ${rawRes.status}` }));
+    if (!rawRes.ok || apiRes?.ok === false) {
+      throw new Error(
+        apiRes?.error || `Failed to save site settings (HTTP ${rawRes.status}). Please log in again if session expired.`,
+      );
+    }
 
     if (apiRes?.dbWarning) {
       const { error } = await supabase.from('site_settings').upsert({
