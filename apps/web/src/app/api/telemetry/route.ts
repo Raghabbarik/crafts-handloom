@@ -13,8 +13,17 @@ interface ApiMetric {
   haltCount: number; // > 1000ms
   totalMs: number;
   maxMs: number;
+  samplesMs?: number[];
+  p50Ms?: number;
+  p95Ms?: number;
   lastStatus: number;
   lastSeen: string;
+}
+
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
 }
 
 interface LiveErrorItem {
@@ -53,7 +62,18 @@ async function writeTelemetry(next: TelemetryStore) {
 
 export async function GET() {
   const store = await readTelemetry();
-  const apis = Object.values(store.apis).sort((a, b) => b.count - a.count);
+  const apis = Object.values(store.apis)
+    .map((a) => {
+      const sorted = [...(a.samplesMs || [])].sort((x, y) => x - y);
+      return {
+        ...a,
+        p50Ms: a.p50Ms ?? percentile(sorted, 50),
+        p95Ms: a.p95Ms ?? percentile(sorted, 95),
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+  const allSamples = apis.flatMap((a) => a.samplesMs || []).sort((x, y) => x - y);
+  const globalP95Ms = percentile(allSamples, 95);
   const totalRequests = apis.reduce((s, a) => s + a.count, 0);
   const totalErrors = apis.reduce((s, a) => s + a.errorCount, 0) + store.errors.filter((e) => e.type !== 'halt').length;
   const totalHalts = apis.reduce((s, a) => s + a.haltCount, 0);
@@ -63,6 +83,7 @@ export async function GET() {
       totalRequests,
       totalErrors,
       totalHalts,
+      p95Ms: globalP95Ms,
       health: totalErrors > 10 || totalHalts > 5 ? 'DEGRADED' : 'HEALTHY',
     },
     apis,
@@ -100,9 +121,12 @@ export async function POST(req: NextRequest) {
         haltCount: 0,
         totalMs: 0,
         maxMs: 0,
+        samplesMs: [],
         lastStatus: status,
         lastSeen: new Date().toISOString(),
       };
+      const nextSamples = [...(prev.samplesMs || []), durationMs].slice(-100);
+      const sortedSamples = [...nextSamples].sort((x, y) => x - y);
       store.apis[endpoint] = {
         endpoint,
         count: prev.count + 1,
@@ -110,6 +134,9 @@ export async function POST(req: NextRequest) {
         haltCount: prev.haltCount + (isHalt ? 1 : 0),
         totalMs: prev.totalMs + durationMs,
         maxMs: Math.max(prev.maxMs, durationMs),
+        samplesMs: nextSamples,
+        p50Ms: percentile(sortedSamples, 50),
+        p95Ms: percentile(sortedSamples, 95),
         lastStatus: status,
         lastSeen: new Date().toISOString(),
       };

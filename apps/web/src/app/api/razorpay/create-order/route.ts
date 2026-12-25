@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getPaymentSettings } from '@/lib/payment-settings';
+import { createTraceId, logStructured, withIdempotency } from '@/lib/resilience';
 import { BUYER_SESSION_COOKIE, verifyBuyerSessionToken } from '@/lib/security';
 import { createClient } from '@/utils/supabase/server';
 
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const traceId = createTraceId(req.headers);
     const body = await req.json();
     const amountInr = Number(body.amountInr || 0);
     if (!amountInr || amountInr <= 0) {
@@ -33,34 +35,54 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Razorpay API keys are not configured.' }, { status: 500 });
     }
 
-    const auth = Buffer.from(`${settings.razorpayKeyId}:${settings.razorpayKeySecret}`).toString('base64');
-    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/json',
+    const idemKey =
+      req.headers.get('x-idempotency-key') ||
+      String(body.idempotencyKey || '') ||
+      '';
+
+    const { data: orderPayload, replayed } = await withIdempotency(
+      idemKey ? `rzp:${user?.id || 'buyer'}:${idemKey}` : '',
+      600,
+      async () => {
+        const auth = Buffer.from(`${settings.razorpayKeyId}:${settings.razorpayKeySecret}`).toString('base64');
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            amount: Math.round(amountInr * 100),
+            currency: 'INR',
+            receipt: `ks_rcpt_${Date.now()}`,
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        const rzpData = await rzpRes.json();
+        if (!rzpRes.ok) {
+          throw new Error(rzpData?.error?.description || `Failed to create Razorpay order (${rzpRes.status})`);
+        }
+
+        return {
+          orderId: rzpData.id,
+          amount: rzpData.amount,
+          currency: rzpData.currency,
+          keyId: settings.razorpayKeyId,
+        };
       },
-      body: JSON.stringify({
-        amount: Math.round(amountInr * 100),
-        currency: 'INR',
-        receipt: `ks_rcpt_${Date.now()}`,
-      }),
+    );
+
+    logStructured('info', 'razorpay.order_created', {
+      traceId,
+      orderId: orderPayload.orderId,
+      replayed,
     });
 
-    const rzpData = await rzpRes.json();
-    if (!rzpRes.ok) {
-      return NextResponse.json(
-        { error: rzpData?.error?.description || 'Failed to create Razorpay order' },
-        { status: rzpRes.status },
-      );
-    }
-
-    return NextResponse.json({
-      orderId: rzpData.id,
-      amount: rzpData.amount,
-      currency: rzpData.currency,
-      keyId: settings.razorpayKeyId,
-    });
+    return NextResponse.json(
+      { ...orderPayload, replayed },
+      { headers: { 'x-trace-id': traceId } },
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Razorpay order creation failed' }, { status: 500 });
   }

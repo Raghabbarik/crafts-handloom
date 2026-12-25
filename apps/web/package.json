@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node scripts/free-port.js 3200 && next dev -p 3200",
     "build": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next build",
-    "start": "node scripts/free-port.js 3200 && next start -p 3200"
+    "start": "node scripts/free-port.js 3200 && next start -p 3200",
+    "test": "node scripts/integration-test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

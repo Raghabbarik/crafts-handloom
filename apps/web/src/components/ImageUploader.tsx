@@ -37,12 +37,40 @@ export function ImageUploader({
   const isPrivateUserScope = folder === 'seller' || folder === 'buyer';
   const effectiveOwnerId = ownerId || (isPrivateUserScope ? user?.id || user?.seller?.id || '' : '');
 
+  const convertToWebpIfImage = async (file: File): Promise<File> => {
+    const convertible = ['image/jpeg', 'image/jpg', 'image/png', 'image/bmp', 'image/tiff'];
+    if (!convertible.includes(file.type.toLowerCase())) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      bitmap.close?.();
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/webp', 0.84),
+      );
+      if (!blob || blob.size >= file.size) return file;
+      const baseName = file.name.replace(/\.[^.]+$/, '');
+      return new File([blob], `${baseName}.webp`, { type: 'image/webp' });
+    } catch {
+      return file;
+    }
+  };
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setErr('');
     setUploading(true);
     try {
+      const file = await convertToWebpIfImage(rawFile);
       const publicUrl = await uploadImageToSupabase(file, folder, effectiveOwnerId);
       onChange(publicUrl);
     } catch (error: any) {

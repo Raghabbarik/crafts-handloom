@@ -166,8 +166,26 @@ export async function GET(request: Request) {
     if (sort === 'price_asc') merged.sort((a, b) => Number(a.priceInr || 0) - Number(b.priceInr || 0));
     else if (sort === 'price_desc') merged.sort((a, b) => Number(b.priceInr || 0) - Number(a.priceInr || 0));
 
+    const total = merged.length;
+    const rawPage = Number(searchParams.get('page') || 0);
+    const rawLimit = Number(searchParams.get('limit') || 0);
+    const paginate = rawPage > 0 || rawLimit > 0;
+    const page = Math.max(1, rawPage || 1);
+    const limit = Math.min(100, Math.max(1, rawLimit || 24));
+    const pagedProducts = paginate ? merged.slice((page - 1) * limit, page * limit) : merged;
+
     return NextResponse.json(
-      { source: storedApproved.length > 0 ? 'merged-live' : 'cache-or-db', products: merged },
+      {
+        source: storedApproved.length > 0 ? 'merged-live' : 'cache-or-db',
+        products: pagedProducts,
+        pagination: {
+          page,
+          limit: paginate ? limit : total,
+          total,
+          totalPages: paginate ? Math.max(1, Math.ceil(total / limit)) : 1,
+          hasMore: paginate ? page * limit < total : false,
+        },
+      },
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch {

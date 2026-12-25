@@ -19,6 +19,7 @@ function ExploreInner() {
   const searchParams = useSearchParams();
 
   const [q, setQ] = useState(searchParams.get('q') || '');
+  const [debouncedQ, setDebouncedQ] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(searchParams.get('category') || 'all');
   const [subcategory, setSubcategory] = useState('');
   const [district, setDistrict] = useState(searchParams.get('district') || 'all');
@@ -73,9 +74,14 @@ function ExploreInner() {
   const resolvedCategorySlug = activeCategoryObj?.slug || category;
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  useEffect(() => {
     setVisibleCount(8);
     const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
+    if (debouncedQ.trim()) params.set('q', debouncedQ.trim());
     if (resolvedCategorySlug !== 'all') params.set('category', resolvedCategorySlug);
     if (district !== 'all') params.set('district', district);
     if (maxPrice) params.set('maxPrice', maxPrice);
@@ -98,7 +104,7 @@ function ExploreInner() {
       })
       .catch(() => undefined)
       .finally(() => setLoading(false));
-  }, [q, resolvedCategorySlug, district, maxPrice, sort]);
+  }, [debouncedQ, resolvedCategorySlug, district, maxPrice, sort]);
 
   const defaultCatObj =
     DEFAULT_SITE_SETTINGS.featuredCategories.find(
