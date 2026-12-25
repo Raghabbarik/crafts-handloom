@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   ArrowRight,
@@ -43,7 +43,7 @@ export default function HomePage() {
   const [products, setProducts] = useState<any[]>(() => homeProductsCache || []);
   const [productsLoading, setProductsLoading] = useState(false);
   const [productsLoaded, setProductsLoaded] = useState(() => Boolean(homeProductsCache));
-  const [visibleProducts, setVisibleProducts] = useState(4);
+  const [visibleProducts, setVisibleProducts] = useState(8);
   const [reviews, setReviews] = useState<any[]>(() => homeReviewsCache || []);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewsLoaded, setReviewsLoaded] = useState(() => Boolean(homeReviewsCache));
@@ -310,7 +310,7 @@ export default function HomePage() {
               </div>
               <LoadMoreSentinel
                 hasMore={visibleProducts < products.length}
-                onLoadMore={() => setVisibleProducts((n) => n + 4)}
+                onLoadMore={() => setVisibleProducts((n) => n + 8)}
                 label="Loading more new arrivals…"
               />
             </>

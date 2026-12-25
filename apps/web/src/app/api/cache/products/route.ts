@@ -137,7 +137,12 @@ export async function GET(request: Request) {
 
     let merged = Array.from(byId.values());
     if (category !== 'all') {
-      merged = merged.filter((p) => p.category === category);
+      const normCat = category.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      merged = merged.filter((p) => {
+        const pc = String(p.category || '').trim().toLowerCase();
+        const pcNorm = pc.replace(/[^a-z0-9]+/g, '-');
+        return pc === category.trim().toLowerCase() || pcNorm === normCat;
+      });
     }
     if (subcategory !== 'all') {
       merged = merged.filter(

@@ -29,7 +29,7 @@ function ExploreInner() {
     () => exploreCatsCache || DEFAULT_SITE_SETTINGS.featuredCategories,
   );
   const [products, setProducts] = useState<any[]>([]);
-  const [visibleCount, setVisibleCount] = useState(8);
+  const [visibleCount, setVisibleCount] = useState(16);
   const [loading, setLoading] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [desktopFiltersOpen, setDesktopFiltersOpen] = useState(true);
@@ -79,7 +79,7 @@ function ExploreInner() {
   }, [q]);
 
   useEffect(() => {
-    setVisibleCount(8);
+    setVisibleCount(16);
     const params = new URLSearchParams();
     if (debouncedQ.trim()) params.set('q', debouncedQ.trim());
     if (resolvedCategorySlug !== 'all') params.set('category', resolvedCategorySlug);
