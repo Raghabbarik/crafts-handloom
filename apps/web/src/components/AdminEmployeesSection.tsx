@@ -190,7 +190,7 @@ export function AdminEmployeesSection({
             <div>
               <h3 className="text-sm font-bold text-zinc-900">Live Employee Dashboard Activity</h3>
               <p className="text-[11px] text-zinc-500">
-                Shows which employees are currently live on /employe, what section they are working in, and completion progress.
+                Shows which employees are currently live on /ks-desk-7319, what section they are working in, and completion progress.
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
@@ -284,7 +284,7 @@ export function AdminEmployeesSection({
               <div>
                 <h3 className="text-sm font-bold text-zinc-900">Allocate Employees &amp; Login Credentials</h3>
                 <p className="text-[11px] text-zinc-500">
-                  Employees sign in at <strong>/employe</strong> using the Email &amp; Password allocated here.
+                  Employees sign in at <strong>/ks-desk-7319</strong> using the Email &amp; Password allocated here.
                 </p>
               </div>
               <button
@@ -323,7 +323,7 @@ export function AdminEmployeesSection({
                     city: 'Bhubaneswar',
                   });
                   setShowCreateEmp(false);
-                  onToast('Employee account allocated! They can now sign in at /employe.');
+                  onToast('Employee account allocated! They can now sign in at /ks-desk-7319.');
                 }}
                 className="bg-zinc-50 rounded-xl border border-zinc-200 p-4 space-y-3"
               >

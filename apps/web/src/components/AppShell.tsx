@@ -174,7 +174,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  if (pathname.startsWith('/admin') || pathname.startsWith('/login') || pathname.startsWith('/seller')) {
+  if (
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/ks-ctrl-9482') ||
+    pathname.startsWith('/employe') ||
+    pathname.startsWith('/ks-desk-7319') ||
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/seller')
+  ) {
     return <ErrorBoundary label="Console">{children}</ErrorBoundary>;
   }
 
