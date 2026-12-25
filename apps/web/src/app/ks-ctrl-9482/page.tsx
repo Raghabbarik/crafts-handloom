@@ -169,7 +169,22 @@ export default function AdminConsolePage() {
   const [gcAmount, setGcAmount] = useState(500);
   const [gcMessage, setGcMessage] = useState('A gift from KalaSetu — Know the hands behind it.');
   const [reports, setReports] = useState<any>(null);
-  const [siteSettings, setSiteSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
+  const [siteSettings, _setSiteSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
+  const [siteSettingsDirty, setSiteSettingsDirty] = useState(false);
+  const setSiteSettings = (
+    next: SiteSettingsConfig | ((prev: SiteSettingsConfig) => SiteSettingsConfig),
+  ) => {
+    setSiteSettingsDirty(true);
+    _setSiteSettings((prev) => {
+      const resolved = typeof next === 'function' ? next(prev) : next;
+      try {
+        sessionStorage.setItem('kalasetu_admin_site_draft', JSON.stringify(resolved));
+      } catch {
+        // ignore storage quota errors
+      }
+      return resolved;
+    });
+  };
   const [paySettings, setPaySettings] = useState({
     onlineEnabled: true,
     codEnabled: true,
@@ -515,7 +530,10 @@ export default function AdminConsolePage() {
       setGiftCards(gcs);
       setSellerMessages(sMsgs);
       if (s.length > 0 && !msgSellerId) setMsgSellerId(s[0].id);
-      if (!silent && site?.heroSlides) setSiteSettings(site);
+      const hasDraft =
+        siteSettingsDirty ||
+        (typeof window !== 'undefined' && Boolean(sessionStorage.getItem('kalasetu_admin_site_draft')));
+      if (!silent && !hasDraft && site?.heroSlides) _setSiteSettings(site);
     } catch {
       // ignore
     }
@@ -554,6 +572,38 @@ export default function AdminConsolePage() {
       // ignore
     }
   };
+
+  useEffect(() => {
+    try {
+      const rawDraft = sessionStorage.getItem('kalasetu_admin_site_draft');
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft);
+        if (parsed && Array.isArray(parsed.featuredCategories)) {
+          _setSiteSettings(parsed);
+          setSiteSettingsDirty(true);
+        }
+      }
+      const rawEditIdx = sessionStorage.getItem('kalasetu_admin_edit_cat_idx');
+      if (rawEditIdx !== null && rawEditIdx !== '') {
+        const n = Number(rawEditIdx);
+        if (Number.isInteger(n) && n >= 0) setEditingCatIdx(n);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (editingCatIdx === null) {
+        sessionStorage.removeItem('kalasetu_admin_edit_cat_idx');
+      } else {
+        sessionStorage.setItem('kalasetu_admin_edit_cat_idx', String(editingCatIdx));
+      }
+    } catch {
+      // ignore
+    }
+  }, [editingCatIdx]);
 
   useEffect(() => {
     loadAll(false);
@@ -883,7 +933,13 @@ export default function AdminConsolePage() {
         body: JSON.stringify(siteSettings),
       });
       if (saved?.featuredCategories) {
-        setSiteSettings((prev) => ({ ...prev, ...saved }));
+        _setSiteSettings((prev) => ({ ...prev, ...saved }));
+      }
+      setSiteSettingsDirty(false);
+      try {
+        sessionStorage.removeItem('kalasetu_admin_site_draft');
+      } catch {
+        // ignore
       }
       setMsg('Public storefront updated! Category order & changes are live.');
     } catch (err: any) {
