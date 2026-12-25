@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   Check,
@@ -674,6 +674,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="font-bold text-sm">Support</div>
               <div className="flex flex-col gap-1.5 text-[#6F5E53]">
                 <Link href="/about" className="hover:text-[#9C3D24]">{t('aboutUs')}</Link>
+                <Link href="/faq" className="hover:text-[#9C3D24]">FAQ</Link>
                 <Link href="/support" className="hover:text-[#9C3D24]">Help &amp; Support</Link>
                 <Link href="/orders" className="hover:text-[#9C3D24]">{t('trackOrders')}</Link>
                 <Link href="/seller" className="hover:text-[#9C3D24]">{t('sellerPortal')}</Link>

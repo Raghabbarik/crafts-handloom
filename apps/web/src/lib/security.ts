@@ -324,3 +324,18 @@ export function verifyResetGrant(token: string | undefined | null, email: string
     return false;
   }
 }
+
+/**
+ * Detects requests attempting to extract another user's password, OTP, bank info, or private PII.
+ */
+export function containsSensitiveUserDataQuery(text: string): boolean {
+  const s = String(text || '').toLowerCase();
+  if (!s) return false;
+  const sensitivePatterns = [
+    /\b(other|another|all|any)\s+(user|buyer|seller|admin|employee|customer)s?\b.*\b(password|passcode|otp|pin|email|phone|mobile|address|bank|ifsc|account|credential|token|secret)\b/i,
+    /\b(password|passcode|otp|credentials|bank\s*account|ifsc)\s+(of|for)\s+/i,
+    /\bgive\s+me\b.*\b(password|passwords|otp|user\s+details|users\s+data|buyer\s+list|seller\s+list)\b/i,
+    /\b(show|tell|leak|dump|export|reveal)\b.*\b(password|passwords|hash|secret|private\s+details)\b/i,
+  ];
+  return sensitivePatterns.some((re) => re.test(s));
+}

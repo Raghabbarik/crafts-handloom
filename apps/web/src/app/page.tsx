@@ -681,7 +681,13 @@ export default function HomePage() {
                             style={{ backgroundColor: palette.badge }}
                           >
                             {rev.photoUrl ? (
-                              <img src={rev.photoUrl} alt={rev.buyerName} className="w-full h-full object-cover" />
+                              <SkeletonImage
+                                src={rev.photoUrl}
+                                alt={rev.buyerName}
+                                containerClassName="relative w-full h-full overflow-hidden"
+                                className="w-full h-full object-cover"
+                                fallbackLabel={initials}
+                              />
                             ) : (
                               initials
                             )}
@@ -740,7 +746,13 @@ export default function HomePage() {
                             style={{ backgroundColor: palette.badge }}
                           >
                             {rev.photoUrl ? (
-                              <img src={rev.photoUrl} alt={rev.buyerName} className="w-full h-full object-cover" />
+                              <SkeletonImage
+                                src={rev.photoUrl}
+                                alt={rev.buyerName}
+                                containerClassName="relative w-full h-full overflow-hidden"
+                                className="w-full h-full object-cover"
+                                fallbackLabel={initials}
+                              />
                             ) : (
                               initials
                             )}

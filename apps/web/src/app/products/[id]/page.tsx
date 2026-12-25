@@ -110,7 +110,13 @@ export default function ProductDetailPage() {
       <div className="grid md:grid-cols-2 gap-8 items-start">
         <div className="space-y-3">
           <div className="relative aspect-[4/3] max-h-[380px] w-full rounded-2xl overflow-hidden bg-[#F5EFE0] border border-[#E7DCCB]">
-            <img src={activeImage} alt={product.name} className="w-full h-full object-cover" />
+            <SkeletonImage
+              src={activeImage}
+              alt={product.name}
+              containerClassName="relative w-full h-full overflow-hidden"
+              className="w-full h-full object-cover"
+              priority
+            />
             {product.isSample && (
               <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1E3557]/90 text-white">
                 SAMPLE PRODUCT
@@ -127,7 +133,12 @@ export default function ProductDetailPage() {
                     activeImage === img ? 'border-[#9C3D24]' : 'border-[#E7DCCB]'
                   }`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <SkeletonImage
+                    src={img}
+                    alt={`${product.name} ${idx + 1}`}
+                    containerClassName="relative w-full h-full overflow-hidden"
+                    className="w-full h-full object-cover"
+                  />
                 </button>
               ))}
             </div>
@@ -156,10 +167,12 @@ export default function ProductDetailPage() {
             href={`/makers/${seller.id}`}
             className="flex items-center gap-3 p-3 rounded-2xl bg-[#F5EFE0]/80 border border-[#E7DCCB] hover:border-[#9C3D24]"
           >
-            <img
-              src={story?.makerPhotoUrl || seller.photoUrl || '/sample-media/maker-weaver.svg'}
+            <SkeletonImage
+              src={story?.makerPhotoUrl || seller.photoUrl}
               alt={story?.makerName || seller.makerName}
-              className="w-11 h-11 rounded-full object-cover border border-[#E7DCCB]"
+              containerClassName="relative w-11 h-11 rounded-full overflow-hidden border border-[#E7DCCB] shrink-0"
+              className="w-full h-full object-cover"
+              fallbackLabel={(story?.makerName || seller.makerName || 'M').slice(0, 2).toUpperCase()}
             />
             <div className="flex-1 min-w-0">
               <div className="text-[11px] text-[#6F5E53]">{t('maker')}</div>
@@ -269,7 +282,12 @@ export default function ProductDetailPage() {
                   key={idx}
                   className="w-20 h-14 rounded-xl overflow-hidden border border-[#E7DCCB] bg-[#F5EFE0] shrink-0"
                 >
-                  <img src={photo} alt={`Step ${idx + 1}`} className="w-full h-full object-cover" />
+                  <SkeletonImage
+                    src={photo}
+                    alt={`Step ${idx + 1}`}
+                    containerClassName="relative w-full h-full overflow-hidden"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               ))}
             </div>

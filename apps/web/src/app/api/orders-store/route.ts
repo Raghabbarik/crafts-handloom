@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import { readStoredOrders, writeStoredOrders } from '@/lib/orders-store';
-import { stripDangerousKeys } from '@/lib/security';
+import { getAdminSession, stripDangerousKeys } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +11,14 @@ export async function GET(req: NextRequest) {
   const buyerEmail = (searchParams.get('buyerEmail') || '').trim().toLowerCase();
   const sellerId = (searchParams.get('sellerId') || '').trim();
   const sellerEmail = (searchParams.get('sellerEmail') || '').trim().toLowerCase();
+
+  const isAdmin = Boolean(getAdminSession(req));
+  if (!isAdmin && !buyerId && !buyerEmail && !sellerId && !sellerEmail) {
+    return NextResponse.json(
+      { error: 'Restricted: Authentication or scoped user query required.' },
+      { status: 401 },
+    );
+  }
 
   const orders = await readStoredOrders();
 

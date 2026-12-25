@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { ArrowUpRight, X } from 'lucide-react';
 import Link from 'next/link';
@@ -191,10 +191,12 @@ export default function PublicGalleryPage() {
               <X className="w-4 h-4" />
             </button>
             <div className="max-h-[75vh] overflow-hidden bg-zinc-900">
-              <img
+              <SkeletonImage
                 src={lightbox.url}
                 alt={lightbox.title}
+                containerClassName="relative w-full h-[60vh] overflow-hidden"
                 className="w-full h-full max-h-[75vh] object-contain mx-auto"
+                priority
               />
             </div>
             <div className="p-4 flex items-center justify-between gap-2 text-xs">

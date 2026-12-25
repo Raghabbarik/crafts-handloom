@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendBrandedEmail, sendSupportTicketEmail } from '@/lib/email';
 import { checkRateLimit, redisGet, redisSet } from '@/lib/redis';
-import { requireAdmin, sanitizeEmail, stripDangerousKeys } from '@/lib/security';
+import { containsSensitiveUserDataQuery, requireAdmin, sanitizeEmail, stripDangerousKeys } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
@@ -175,6 +175,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Please fill in your name, subject, and message.' },
         { status: 400 },
+      );
+    }
+    if (containsSensitiveUserDataQuery(`${subject} ${message}`)) {
+      return NextResponse.json(
+        {
+          error:
+            'Restricted: For privacy and security, TruKala cannot share other users’ passwords, OTPs, or personal details.',
+        },
+        { status: 403 },
       );
     }
     if (!email && !phone) {

@@ -4,6 +4,7 @@ import { CheckCircle2, MapPin } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ProductCard } from '@/components/ProductCard';
+import { SkeletonImage } from '@/components/SkeletonImage';
 import { apiFetch } from '@/lib/api';
 
 export default function MakerPage() {
@@ -24,10 +25,12 @@ export default function MakerPage() {
   return (
     <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-5 space-y-8">
       <div className="bg-white rounded-3xl border border-[#DFD1BE] p-6 sm:p-8 flex flex-col sm:flex-row gap-6 items-start sm:items-center">
-        <img
-          src={maker.photoUrl || '/sample-media/maker-weaver.svg'}
+        <SkeletonImage
+          src={maker.photoUrl}
           alt={maker.makerName}
-          className="w-24 h-24 rounded-full object-cover border-2 border-[#A33B20]"
+          containerClassName="relative w-24 h-24 rounded-full overflow-hidden border-2 border-[#A33B20] shrink-0"
+          className="w-full h-full object-cover"
+          fallbackLabel={(maker.makerName || 'M').slice(0, 2).toUpperCase()}
         />
         <div className="space-y-2 flex-1">
           <div className="flex flex-wrap items-center gap-2">
