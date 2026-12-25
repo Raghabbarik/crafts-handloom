@@ -1,4 +1,5 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { sendOrderConfirmationEmail } from '@/lib/email';
 import { readStoredOrders, writeStoredOrders } from '@/lib/orders-store';
 import { stripDangerousKeys } from '@/lib/security';
 
@@ -163,6 +164,34 @@ export async function POST(req: NextRequest) {
 
     const existing = await readStoredOrders();
     await writeStoredOrders([orderRecord, ...existing].slice(0, 500));
+
+    // Send Order Confirmation Email (Template 3) if buyer email is available
+    if (orderRecord.buyerEmail) {
+      const firstItem = sellerOrders[0]?.items?.[0];
+      const totalItemsCount = sellerOrders.reduce(
+        (sum, so) => sum + (so.items || []).reduce((s: number, it: any) => s + Number(it.quantity || 1), 0),
+        0,
+      );
+      const itemSummary = firstItem
+        ? `${firstItem.productName} x ${firstItem.quantity}${totalItemsCount > firstItem.quantity ? ` (+${totalItemsCount - firstItem.quantity} more)` : ''}`
+        : `${totalItemsCount} handcrafted item(s)`;
+      const addrStr = [
+        orderRecord.deliveryAddress.addressLine,
+        orderRecord.deliveryAddress.city,
+        orderRecord.deliveryAddress.state,
+        orderRecord.deliveryAddress.pincode,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      sendOrderConfirmationEmail({
+        to: orderRecord.buyerEmail,
+        recipientName: orderRecord.recipientName,
+        orderNumber: orderRecord.orderNumber,
+        itemSummary,
+        totalInr: orderRecord.totalInr,
+        deliveryAddress: addrStr || 'Verified delivery address',
+      }).catch(() => undefined);
+    }
 
     return NextResponse.json({ id: orderId, totalInr, order: orderRecord });
   } catch (err: any) {

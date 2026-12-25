@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { findAdminByCredentials, findAdminByEmail } from '@/lib/admin-accounts';
 import { sendBrandedEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet, redisTtl } from '@/lib/redis';
@@ -119,6 +119,7 @@ export async function POST(request: NextRequest) {
             </div>
           `,
           bodyText: `Your TruKala Admin 2-Step Verification code is ${otp}. It expires in 3 minutes.`,
+          isTransactional: true,
         });
       } catch (smtpErr: any) {
         return NextResponse.json(

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sendBrandedEmail } from '@/lib/email';
+import { sendBrandedEmail, sendSupportTicketEmail } from '@/lib/email';
 import { checkRateLimit, redisGet, redisSet } from '@/lib/redis';
 import { requireAdmin, sanitizeEmail, stripDangerousKeys } from '@/lib/security';
 
@@ -204,6 +204,16 @@ export async function POST(req: NextRequest) {
 
     const list = await readTickets();
     await writeTickets([ticket, ...list].slice(0, 500));
+
+    // Send Support Ticket Confirmation Email (Template 4) if email provided
+    if (ticket.email) {
+      sendSupportTicketEmail({
+        to: ticket.email,
+        recipientName: ticket.name,
+        ticketNumber: ticket.ticketCode,
+        subject: ticket.subject,
+      }).catch(() => undefined);
+    }
 
     return NextResponse.json({ ok: true, ticket });
   } catch (err: any) {

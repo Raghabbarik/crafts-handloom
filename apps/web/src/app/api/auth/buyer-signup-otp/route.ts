@@ -1,7 +1,7 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { readBuyers, upsertBuyerPassword } from '@/lib/buyers-store';
-import { sendBrandedEmail } from '@/lib/email';
+import { sendOtpEmail, sendWelcomeEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
 import {
   BUYER_SESSION_COOKIE,
@@ -103,21 +103,12 @@ export async function POST(request: NextRequest) {
       await redisSet(otpKey, otp, OTP_TTL_SECONDS);
 
       try {
-        await sendBrandedEmail({
+        await sendOtpEmail({
           to: email,
           recipientName: name,
-          subject: `TruKala Email Verification Code: ${otp}`,
-          heading: 'Verify Your TruKala Account',
-          bodyHtml: `
-            <p>Namaste <strong>${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</strong>,</p>
-            <p>Enter the 6-digit verification code below to finish creating your <strong>TruKala</strong> buyer account. This code expires in <strong>3 minutes</strong>.</p>
-            <div style="font-size:30px;font-weight:bold;letter-spacing:8px;padding:16px;background:#FDFBF2;border:1px solid #E7DCCB;border-radius:10px;text-align:center;color:#241610;margin:14px 0;">
-              ${otp}
-            </div>
-            <p style="font-size:12px;color:#6F5E53;">Do not share this code with anyone.</p>
-          `,
-          bodyText: `Your TruKala email verification OTP is ${otp}. It expires in 3 minutes. Do not share this code.`,
-          isTransactional: true,
+          otp,
+          subject: `Your TruKala login code: ${otp}`,
+          expiryMinutes: 3,
         });
       } catch (smtpErr: any) {
         return NextResponse.json(
@@ -252,6 +243,9 @@ export async function POST(request: NextRequest) {
         mobile: rec.mobile || phone,
         role: 'BUYER',
       };
+
+      // Send Welcome Email (Template 2) non-blocking
+      sendWelcomeEmail({ to: rec.email, recipientName: rec.name }).catch(() => undefined);
 
       const res = NextResponse.json({
         ok: true,
