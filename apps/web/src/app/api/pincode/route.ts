@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 
 const ODISHA_PIN3: Record<string, { district: string; city?: string }> = {
   '751': { district: 'Khordha', city: 'Bhubaneswar' },
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
       {
         signal: AbortSignal.timeout(6000),
         headers: {
-          'User-Agent': 'KalaSetu-Odisha-Marketplace/1.0',
+          'User-Agent': 'TruKala-Odisha-Marketplace/1.0',
           Accept: 'application/json',
           'Accept-Language': 'en',
         },

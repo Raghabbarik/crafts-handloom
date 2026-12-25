@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { findAdminByCredentials, findAdminByEmail } from '@/lib/admin-accounts';
 import { sendBrandedEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet, redisTtl } from '@/lib/redis';
@@ -110,15 +110,15 @@ export async function POST(request: NextRequest) {
         await sendBrandedEmail({
           to: matchedAdmin.email,
           recipientName: matchedAdmin.name,
-          subject: `KalaSetu Admin Verification Code: ${otp}`,
+          subject: `TruKala Admin Verification Code: ${otp}`,
           heading: 'Admin 2-Step Verification',
           bodyHtml: `
-            <p>Use the 6-digit verification code below to sign in to the <strong>KalaSetu Admin Console</strong>. This code expires in <strong>3 minutes</strong>.</p>
+            <p>Use the 6-digit verification code below to sign in to the <strong>TruKala Admin Console</strong>. This code expires in <strong>3 minutes</strong>.</p>
             <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:14px;background:#FDFBF2;border:1px solid #E7DCCB;border-radius:10px;text-align:center;color:#241610;margin:14px 0;">
               ${otp}
             </div>
           `,
-          bodyText: `Your KalaSetu Admin 2-Step Verification code is ${otp}. It expires in 3 minutes.`,
+          bodyText: `Your TruKala Admin 2-Step Verification code is ${otp}. It expires in 3 minutes.`,
         });
       } catch (smtpErr: any) {
         return NextResponse.json(

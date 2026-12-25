@@ -218,7 +218,7 @@ export default function ProductDetailPage() {
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-300 text-[11px] text-emerald-900 shadow-xs">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                 <span>
-                  Verified by <strong>KalaSetu</strong>
+                  Verified by <strong>TruKala</strong>
                   {story.checkedOn && (
                     <>
                       {' '}

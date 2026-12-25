@@ -28,7 +28,7 @@ export default function PublicStoryCardPage() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-[#A33B20]">
-              KalaSetu · Know the hands behind it.
+              TruKala · Know the hands behind it.
             </div>
             <h1 className="text-2xl font-bold mt-1">{story.product?.name}</h1>
           </div>
@@ -89,7 +89,7 @@ export default function PublicStoryCardPage() {
           <div className="flex items-center gap-2 p-3 rounded-xl bg-white border border-emerald-300 text-xs text-emerald-900 shadow-xs">
             <CheckCircle2 className="w-4 h-4 text-emerald-700" />
             <span>
-              Verified by <strong>KalaSetu</strong> on{' '}
+              Verified by <strong>TruKala</strong> on{' '}
               {story.checkedOn ? new Date(story.checkedOn).toLocaleDateString('en-IN') : 'verified'}
             </span>
           </div>

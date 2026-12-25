@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { readBuyers } from '@/lib/buyers-store';
 import { sendBrandedEmail } from '@/lib/email';
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const subject = String(body.subject || '').trim();
-    const heading = String(body.heading || subject || 'Message from KalaSetu').trim();
+    const heading = String(body.heading || subject || 'Message from TruKala').trim();
     const messageText = String(body.message || '').trim();
     const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : undefined;
     const senderId = body.senderId ? String(body.senderId).trim() : undefined;

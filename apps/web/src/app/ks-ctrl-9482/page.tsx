@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   Activity,
@@ -167,7 +167,7 @@ export default function AdminConsolePage() {
   const [giftCards, setGiftCards] = useState<any[]>([]);
   const [gcEmail, setGcEmail] = useState('');
   const [gcAmount, setGcAmount] = useState(500);
-  const [gcMessage, setGcMessage] = useState('A gift from KalaSetu — Know the hands behind it.');
+  const [gcMessage, setGcMessage] = useState('A gift from TruKala — Know the hands behind it.');
   const [reports, setReports] = useState<any>(null);
   const [siteSettings, _setSiteSettings] = useState<SiteSettingsConfig>(DEFAULT_SITE_SETTINGS);
   const [siteSettingsDirty, setSiteSettingsDirty] = useState(false);
@@ -260,7 +260,7 @@ export default function AdminConsolePage() {
     name: '',
     amountInr: 250,
     type: 'CREDIT' as 'CREDIT' | 'DEBIT',
-    note: 'Bonus balance from KalaSetu Admin',
+    note: 'Bonus balance from TruKala Admin',
     notifyEmail: true,
   });
   const [pushingWallet, setPushingWallet] = useState(false);
@@ -306,7 +306,7 @@ export default function AdminConsolePage() {
     heading: '',
     message: '',
     imageUrl: '',
-    ctaText: 'Explore KalaSetu',
+    ctaText: 'Explore TruKala',
     ctaHref: 'https://kalasetu.vercel.app/explore',
   });
   const [emailSenders, setEmailSenders] = useState<any[]>([]);
@@ -315,7 +315,7 @@ export default function AdminConsolePage() {
   const [showAddSenderForm, setShowAddSenderForm] = useState(false);
   const [newSender, setNewSender] = useState({
     label: '',
-    companyName: 'KalaSetu',
+    companyName: 'TruKala',
     email: '',
     appPassword: '',
     isDefault: true,
@@ -364,7 +364,7 @@ export default function AdminConsolePage() {
         th { background: #18181b; color: #fbbf24; font-weight: 700; }
         tr:nth-child(even) td { background: #fafafa; }
       </style></head><body>
-      <h2>KalaSetu — ${escHtml(title)}</h2>
+      <h2>TruKala — ${escHtml(title)}</h2>
       <p>Generated on ${new Date().toLocaleString('en-IN')} · Total records: ${rows.length}</p>
       <table>
         <thead><tr>${headers.map((h) => `<th>${escHtml(h)}</th>`).join('')}</tr></thead>
@@ -767,7 +767,7 @@ export default function AdminConsolePage() {
                 <ShieldCheck className="w-5 h-5 text-amber-400" />
               </div>
               <div>
-                <h1 className="text-xl font-bold">KalaSetu Admin Portal</h1>
+                <h1 className="text-xl font-bold">TruKala Admin Portal</h1>
                 <p className="text-xs text-zinc-400">Restricted Portal · 2-Step Email OTP</p>
               </div>
             </div>
@@ -898,7 +898,7 @@ export default function AdminConsolePage() {
       method: 'PATCH',
       body: JSON.stringify({
         status,
-        checkedBy: 'KalaSetu',
+        checkedBy: 'TruKala',
         ...(priceInr && priceInr > 0 ? { priceInr } : {}),
       }),
     });
@@ -1047,7 +1047,7 @@ export default function AdminConsolePage() {
     ads: 'Centered offer templates, one-by-one ad rotation (5m/30m) & per-user frequency caps',
     certifications: 'Add platform verification certificates, names, badges & authenticity descriptions',
     gallery: 'Manage admin-only media and dedicated Public Gallery (/gallery) photos',
-    'gift-cards': 'Issue and track KalaSetu buyer gift cards',
+    'gift-cards': 'Issue and track TruKala buyer gift cards',
     buyers: 'View all registered buyers with filters & send offer/advertisement emails directly',
     employees: 'Allocate employees, categories, work sections, onboarding policies & view live status',
     sellers: 'Review artisan applications, bank/GST details, and verify sellers',
@@ -1089,11 +1089,11 @@ export default function AdminConsolePage() {
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={siteSettings.logoUrl || '/icons/icon-192.svg'}
-                  alt="KalaSetu"
+                  alt="TruKala"
                   className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
                 />
                 <div className="truncate">
-                  <div className="font-extrabold text-[#18181B] text-sm leading-none">KalaSetu</div>
+                  <div className="font-extrabold text-[#18181B] text-sm leading-none">TruKala</div>
                   <div className="text-[10px] font-bold text-[#FF7A59] mt-0.5">
                     {activeAdmin.isPrimary ? 'Admin Console' : 'Sub-Admin Console'}
                   </div>
@@ -1114,13 +1114,13 @@ export default function AdminConsolePage() {
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                title="Open sidebar (KalaSetu)"
+                title="Open sidebar (TruKala)"
                 aria-label="Open sidebar"
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
                 <img
                   src={siteSettings.logoUrl || '/icons/icon-192.svg'}
-                  alt="KalaSetu"
+                  alt="TruKala"
                   className="w-full h-full rounded-full object-cover"
                 />
               </button>
@@ -2541,7 +2541,7 @@ export default function AdminConsolePage() {
                       { key: 'showCategories', label: 'Categories Grid' },
                       { key: 'showNewArrivals', label: 'New Arrivals' },
                       { key: 'showArtisanJourney', label: 'Artisan Journey Banner' },
-                      { key: 'showHowItWorks', label: 'How KalaSetu Works' },
+                      { key: 'showHowItWorks', label: 'How TruKala Works' },
                       { key: 'showReviews', label: 'Buyer Reviews' },
                       { key: 'showCertifications', label: 'Certifications' },
                       { key: 'showFooter', label: 'Website Footer' },
@@ -2690,7 +2690,7 @@ export default function AdminConsolePage() {
                     Website Invoice Details (Tax / Order Invoice)
                   </div>
                   <p className="text-[11px] text-zinc-500">
-                    Used on every downloadable/printable customer order invoice across KalaSetu.
+                    Used on every downloadable/printable customer order invoice across TruKala.
                   </p>
                 </div>
                 <div className="grid sm:grid-cols-3 gap-3 text-xs">
@@ -4140,7 +4140,7 @@ export default function AdminConsolePage() {
               const sellerShop =
                 p.seller?.shopName ||
                 sellers.find((s) => s.id === p.sellerId || (p.sellerEmail && s.email?.toLowerCase() === p.sellerEmail.toLowerCase()))?.shopName ||
-                'KalaSetu Artisan';
+                'TruKala Artisan';
               return (
                 <div key={p.id} className="bg-white rounded-2xl border border-zinc-200 p-3.5 space-y-2.5 flex flex-col justify-between shadow-sm">
                   <div className="flex gap-3">
@@ -4709,7 +4709,7 @@ export default function AdminConsolePage() {
                               openStoryCardPrint({
                                 productName: firstItem?.productName || matchedProd?.name || 'Odisha Handcraft',
                                 productImage: matchedProd?.images?.[0],
-                                makerName: matchedProd?.makingStory?.makerName || so.seller?.makerName || 'KalaSetu Artisan',
+                                makerName: matchedProd?.makingStory?.makerName || so.seller?.makerName || 'TruKala Artisan',
                                 makerImage: matchedProd?.makingStory?.makerPhotoUrl || so.seller?.photoUrl,
                                 village: matchedProd?.makingStory?.village || so.seller?.village,
                                 district: matchedProd?.makingStory?.district || so.seller?.district,
@@ -4742,7 +4742,7 @@ export default function AdminConsolePage() {
                                       sellerOrderId: so.id,
                                       orderNumber: so.subOrderNumber || so.id,
                                       orderDateIso: so.createdAt,
-                                      buyerName: so.order?.buyer?.name || 'KalaSetu Buyer',
+                                      buyerName: so.order?.buyer?.name || 'TruKala Buyer',
                                       buyerPhone: so.order?.buyer?.mobile || '9000000000',
                                       buyerEmail: so.order?.buyer?.email,
                                       addressLine: addr?.addressLine || 'Odisha',
@@ -5626,7 +5626,7 @@ export default function AdminConsolePage() {
                         setEmailSenders(data.senders || []);
                         const def = (data.senders || []).find((s: any) => s.isDefault) || data.senders?.[0];
                         if (def) setSelectedSenderId(def.id);
-                        setNewSender({ label: '', companyName: 'KalaSetu', email: '', appPassword: '', isDefault: false });
+                        setNewSender({ label: '', companyName: 'TruKala', email: '', appPassword: '', isDefault: false });
                         setShowAddSenderForm(false);
                         setMsg('Company sender email & App Password saved (encrypted)!');
                       } catch (err: any) {
@@ -5651,7 +5651,7 @@ export default function AdminConsolePage() {
                       <input
                         value={newSender.companyName}
                         onChange={(e) => setNewSender({ ...newSender, companyName: e.target.value })}
-                        placeholder="KalaSetu"
+                        placeholder="TruKala"
                         className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white"
                         required
                       />
@@ -5759,7 +5759,7 @@ export default function AdminConsolePage() {
               <div>
                 <h2 className="text-base font-bold text-zinc-900">Send Branded Emails (Offers, Ads &amp; Messages)</h2>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Every recipient receives an individual email with the KalaSetu Logo &amp; Name addressed personally to them.
+                  Every recipient receives an individual email with the TruKala Logo &amp; Name addressed personally to them.
                 </p>
               </div>
 
@@ -5894,7 +5894,7 @@ export default function AdminConsolePage() {
                       className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
                     >
                       {emailSenders.length === 0 ? (
-                        <option value="">KalaSetu ({defaultEnvSenderEmail})</option>
+                        <option value="">TruKala ({defaultEnvSenderEmail})</option>
                       ) : (
                         emailSenders.map((snd) => (
                           <option key={snd.id} value={snd.id}>

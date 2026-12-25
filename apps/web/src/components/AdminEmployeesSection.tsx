@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import {
@@ -51,9 +51,9 @@ export function AdminEmployeesSection({
   const [employees, setEmployees] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [onboarding, setOnboarding] = useState<any>({
-    companyName: 'KalaSetu',
+    companyName: 'TruKala',
     logoUrl: '/icons/icon-192.svg',
-    welcomeTitle: 'Welcome to KalaSetu!',
+    welcomeTitle: 'Welcome to TruKala!',
     welcomeSubtitle: '',
     guidelines: [],
     policies: [],

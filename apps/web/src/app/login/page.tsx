@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   ArrowLeft,
@@ -388,7 +388,7 @@ export default function LoginPage() {
         if (role === 'SELLER') {
           await supabase.auth.signOut();
           setMessage(
-            'Seller registration submitted! After KalaSetu Admin reviews and verifies your details, you will be able to sign in and upload products.',
+            'Seller registration submitted! After TruKala Admin reviews and verifies your details, you will be able to sign in and upload products.',
           );
           setIsSignUp(false);
           setSellerStep(1);
@@ -512,7 +512,7 @@ export default function LoginPage() {
             if (effectiveStatus !== 'VERIFIED') {
               await supabase.auth.signOut();
               throw new Error(
-                `Admin approval required (${effectiveStatus}). After KalaSetu Admin verifies your seller details, you will be able to sign in.`,
+                `Admin approval required (${effectiveStatus}). After TruKala Admin verifies your seller details, you will be able to sign in.`,
               );
             }
 
@@ -564,7 +564,7 @@ export default function LoginPage() {
         <div className="hidden lg:flex relative lg:col-span-6 p-10 xl:p-12 flex-col justify-between text-[#FAF5EC]">
           <div className="flex items-center justify-between">
             <Link href="/" className="font-serif-display text-2xl font-bold">
-              KalaSetu
+              TruKala
             </Link>
             <Link
               href="/"
@@ -592,7 +592,7 @@ export default function LoginPage() {
           <div className="w-full max-w-md bg-[#FCF9F4] rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:shadow-xl lg:border border-[#E7DCCB] space-y-2.5 sm:space-y-4">
             <div className="flex lg:hidden items-center justify-between pb-1">
               <Link href="/" className="font-serif-display text-lg font-bold text-[#9C3D24]">
-                KalaSetu
+                TruKala
               </Link>
               <Link
                 href="/"
@@ -1276,7 +1276,7 @@ export default function LoginPage() {
                     checked={agreeTerms}
                     onChange={(e) => setAgreeTerms(e.target.checked)}
                   />
-                  I agree to the KalaSetu Terms of Service and Privacy Policy
+                  I agree to the TruKala Terms of Service and Privacy Policy
                 </label>
               )}
 

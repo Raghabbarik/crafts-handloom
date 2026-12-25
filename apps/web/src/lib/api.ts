@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/client';
+﻿import { createClient } from '@/utils/supabase/client';
 import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from './sample-fallback';
 import { DEFAULT_SITE_SETTINGS } from './site-settings';
 
@@ -459,7 +459,7 @@ export async function apiFetch<T = any>(
 
     return {
       id: user.id,
-      name: profile?.name || user.user_metadata?.name || resolvedEmail || 'KalaSetu User',
+      name: profile?.name || user.user_metadata?.name || resolvedEmail || 'TruKala User',
       email: resolvedEmail,
       mobile: profile?.mobile || user.user_metadata?.mobile || user.phone || null,
       role: resolvedRole,
@@ -1234,7 +1234,7 @@ export async function apiFetch<T = any>(
         sellerId: body.sellerId || activeUser.id,
         sellerUserId: activeUser.id,
         sellerEmail: activeUser.email || '',
-        shopName: body.shopName || activeUser.shopName || 'KalaSetu Artisan Shop',
+        shopName: body.shopName || activeUser.shopName || 'TruKala Artisan Shop',
       }),
     });
     const storeJson = await storeRes.json().catch(() => ({}));
@@ -1399,7 +1399,7 @@ export async function apiFetch<T = any>(
       seller_id: body.sellerId,
       seller_name: body.sellerName,
       message: body.message,
-      sender: 'KalaSetu Admin',
+      sender: 'TruKala Admin',
       created_at: new Date().toISOString(),
     };
     const { data, error } = await supabase
@@ -1408,7 +1408,7 @@ export async function apiFetch<T = any>(
         seller_id: body.sellerId,
         seller_name: body.sellerName,
         message: body.message,
-        sender: 'KalaSetu Admin',
+        sender: 'TruKala Admin',
       })
       .select()
       .single();
@@ -1606,7 +1606,7 @@ export async function apiFetch<T = any>(
         body: JSON.stringify({
           id,
           status: body.status,
-          checkedBy: body.checkedBy || 'KalaSetu Admin',
+          checkedBy: body.checkedBy || 'TruKala Admin',
           ...(body.priceInr ? { priceInr: Number(body.priceInr) } : {}),
         }),
       }).catch(() => undefined);
@@ -1621,7 +1621,7 @@ export async function apiFetch<T = any>(
       if (body.status === 'APPROVED') {
         await supabase
           .from('making_stories')
-          .update({ checked_by: body.checkedBy || 'KalaSetu Admin', checked_on: new Date().toISOString() })
+          .update({ checked_by: body.checkedBy || 'TruKala Admin', checked_on: new Date().toISOString() })
           .eq('product_id', id);
       }
     }
@@ -1853,7 +1853,7 @@ export async function apiFetch<T = any>(
       code,
       recipient_email: String(body.recipientEmail || '').trim().toLowerCase(),
       amount_inr: Number(body.amountInr || 500),
-      message: body.message || 'Warm wishes from KalaSetu!',
+      message: body.message || 'Warm wishes from TruKala!',
       status: 'ACTIVE',
       created_at: new Date().toISOString(),
     };

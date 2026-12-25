@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 
@@ -39,7 +39,7 @@ export function IntroSplash() {
       <div className="flex items-center gap-3.5 px-6">
         <img
           src={logoSrc}
-          alt="KalaSetu"
+          alt="TruKala"
           className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#9C3D24]/30 object-cover shadow-md transition-all duration-700 ease-out ${
             phase === 'init'
               ? 'translate-x-[30vw] opacity-0 scale-90'
@@ -54,7 +54,7 @@ export function IntroSplash() {
           }`}
         >
           <div className="font-serif-display font-bold text-2xl sm:text-3xl text-[#241610] tracking-tight">
-            KalaSetu
+            TruKala
           </div>
           <div className="text-[11px] sm:text-xs font-semibold text-[#9C3D24]">
             Know the hands behind it.

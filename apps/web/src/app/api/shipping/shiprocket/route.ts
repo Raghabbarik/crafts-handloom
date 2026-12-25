@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdmin } from '@/lib/security';
 import { isShiprocketConfigured, shiprocketBookShipment } from '@/lib/shiprocket';
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       orderNumber,
       orderDateIso: body.orderDateIso,
       pickupLocation: body.pickupLocation,
-      buyerName: String(body.buyerName || 'KalaSetu Buyer'),
+      buyerName: String(body.buyerName || 'TruKala Buyer'),
       buyerPhone: String(body.buyerPhone || '9000000000'),
       buyerEmail: body.buyerEmail,
       addressLine: String(body.addressLine || 'Odisha'),

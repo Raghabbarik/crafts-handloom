@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useMemo, useState } from 'react';
 import { Award, Calendar, Filter, Package, TrendingUp } from 'lucide-react';
@@ -88,7 +88,7 @@ export function BestSellingAnalytics({ orders, products, role }: BestSellingAnal
         if (categoryFilter !== 'ALL' && cat !== categoryFilter) continue;
 
         orderMatchedItem = true;
-        const name = String(it.productName || prod?.name || 'KalaSetu Craft');
+        const name = String(it.productName || prod?.name || 'TruKala Craft');
         const key = prod?.id || name.toLowerCase();
         const qty = Math.max(1, Number(it.quantity || 1));
         const unitPrice = Number(it.unitPriceInr || it.priceInr || prod?.priceInr || 0);

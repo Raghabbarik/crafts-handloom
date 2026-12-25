@@ -1,4 +1,4 @@
-export type LangCode = 'en' | 'hi' | 'or' | 'bn';
+﻿export type LangCode = 'en' | 'hi' | 'or' | 'bn';
 
 export const LANGUAGES: Array<{ code: LangCode; label: string; native: string }> = [
   { code: 'en', label: 'English', native: 'English' },
@@ -9,7 +9,7 @@ export const LANGUAGES: Array<{ code: LangCode; label: string; native: string }>
 
 export const TRANSLATIONS: Record<LangCode, Record<string, string>> = {
   en: {
-    brand: 'KalaSetu',
+    brand: 'TruKala',
     tagline: 'Know the hands behind it.',
     home: 'Home',
     explore: 'Explore',
@@ -43,11 +43,11 @@ export const TRANSLATIONS: Record<LangCode, Record<string, string>> = {
     checked: 'Checked',
     handmadeDays: 'd handmade',
     byMaker: 'By',
-    aboutEyebrow: 'About KalaSetu · Know the hands behind it.',
+    aboutEyebrow: 'About TruKala · Know the hands behind it.',
     aboutHomeTitle: 'Connecting Odisha’s Master Weavers & Artisans Directly With You',
     aboutHomeDesc:
-      'KalaSetu is an online marketplace for authentic Odisha handloom and handicrafts where every product carries a field-checked Making Story—showing who made it, their village, natural materials, and days taken.',
-    aboutHomeCta: 'Learn How KalaSetu Works',
+      'TruKala is an online marketplace for authentic Odisha handloom and handicrafts where every product carries a field-checked Making Story—showing who made it, their village, natural materials, and days taken.',
+    aboutHomeCta: 'Learn How TruKala Works',
     viewSampleStory: 'View Sample Story Card',
     makingStory: 'The Making Story',
     maker: 'Maker',
@@ -63,10 +63,10 @@ export const TRANSLATIONS: Record<LangCode, Record<string, string>> = {
     placeOrder: 'Pay with Test Gateway',
     aboutPageTitle: 'A Checked Record for Every Odisha Handloom & Craft',
     aboutPageDesc:
-      'KalaSetu connects weavers, artisans, self-help groups, and cooperatives across Odisha directly with buyers who care where a product comes from.',
-    whyExists: 'Why KalaSetu Exists',
-    howWorks: 'How KalaSetu Works',
-    howCompares: 'How KalaSetu Compares',
+      'TruKala connects weavers, artisans, self-help groups, and cooperatives across Odisha directly with buyers who care where a product comes from.',
+    whyExists: 'Why TruKala Exists',
+    howWorks: 'How TruKala Works',
+    howCompares: 'How TruKala Compares',
   },
   hi: {
     brand: 'कलासेतु',

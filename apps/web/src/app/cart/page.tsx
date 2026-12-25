@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   Banknote,
@@ -239,7 +239,7 @@ export default function CartAndCheckoutPage() {
           key: rzpOrder.keyId || paymentConfig.razorpayKeyId,
           amount: rzpOrder.amount,
           currency: rzpOrder.currency || 'INR',
-          name: 'KalaSetu',
+          name: 'TruKala',
           description: 'Odisha Handloom & Handicrafts Order',
           order_id: rzpOrder.orderId,
           prefill: {

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
   const lat = req.nextUrl.searchParams.get('lat');
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
       {
         signal: AbortSignal.timeout(8000),
         headers: {
-          'User-Agent': 'KalaSetu-Odisha-Marketplace/1.0',
+          'User-Agent': 'TruKala-Odisha-Marketplace/1.0',
           Accept: 'application/json',
           'Accept-Language': 'en',
         },

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Heart, ShoppingBag, Star, Zap } from 'lucide-react';
 import Link from 'next/link';
@@ -78,7 +78,7 @@ export function ProductCard({ product, compact = false }: { product: any; compac
                 priceInr: product.priceInr,
                 image,
                 sellerId: seller?.id || product.sellerId,
-                shopName: seller?.shopName || 'KalaSetu Artisan',
+                shopName: seller?.shopName || 'TruKala Artisan',
                 district: product.district,
               });
               setAdded(true);
@@ -102,7 +102,7 @@ export function ProductCard({ product, compact = false }: { product: any; compac
                 priceInr: product.priceInr,
                 image,
                 sellerId: seller?.id || product.sellerId,
-                shopName: seller?.shopName || 'KalaSetu Artisan',
+                shopName: seller?.shopName || 'TruKala Artisan',
                 district: product.district,
               });
               router.push('/cart');

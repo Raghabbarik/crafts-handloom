@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendBrandedEmail } from '@/lib/email';
 import { redisGet, redisSet } from '@/lib/redis';
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     const name = body.name ? String(body.name).trim() : undefined;
     const amountRaw = Number(body.amountInr || 0);
     const txType: 'CREDIT' | 'DEBIT' = body.type === 'DEBIT' ? 'DEBIT' : 'CREDIT';
-    const note = String(body.note || (txType === 'CREDIT' ? 'Added by KalaSetu Admin' : 'Adjusted by KalaSetu Admin')).trim();
+    const note = String(body.note || (txType === 'CREDIT' ? 'Added by TruKala Admin' : 'Adjusted by TruKala Admin')).trim();
     const by = String(body.by || 'ADMIN').trim();
 
     if (by === 'ADMIN' || txType === 'DEBIT') {
@@ -189,13 +189,13 @@ export async function POST(req: NextRequest) {
       await sendBrandedEmail({
         to: email,
         recipientName: name || email.split('@')[0],
-        subject: `₹${Math.round(amountRaw)} ${txType === 'CREDIT' ? 'added to' : 'adjusted in'} your KalaSetu Wallet`,
+        subject: `₹${Math.round(amountRaw)} ${txType === 'CREDIT' ? 'added to' : 'adjusted in'} your TruKala Wallet`,
         heading:
           txType === 'CREDIT'
             ? `₹${Math.round(amountRaw)} Added to Your Balance!`
             : `Wallet Balance Updated`,
-        bodyHtml: `<p><strong>Reason:</strong> ${note}</p><p><strong>New KalaSetu Wallet Balance:</strong> ₹${nextBalance.toLocaleString('en-IN')}</p>`,
-        bodyText: `${note}. New KalaSetu Wallet balance: ₹${nextBalance}.`,
+        bodyHtml: `<p><strong>Reason:</strong> ${note}</p><p><strong>New TruKala Wallet Balance:</strong> ₹${nextBalance.toLocaleString('en-IN')}</p>`,
+        bodyText: `${note}. New TruKala Wallet balance: ₹${nextBalance}.`,
         ctaText: 'View My Balance',
         ctaHref: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3200'}/profile`,
       }).catch(() => undefined);

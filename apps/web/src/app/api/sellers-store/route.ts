@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { getPublicAppUrl, sendBrandedEmail } from '@/lib/email';
 import {
   hashSellerPassword,
@@ -16,13 +16,13 @@ async function sendActivationEmail(email: string, shopName: string, makerName: s
     await sendBrandedEmail({
       to: email,
       recipientName: makerName || shopName || 'Artisan',
-      subject: 'Your KalaSetu Seller Account is Now Activated',
-      heading: 'Welcome to KalaSetu — Your Shop Is Verified!',
+      subject: 'Your TruKala Seller Account is Now Activated',
+      heading: 'Welcome to TruKala — Your Shop Is Verified!',
       bodyHtml: `
         <p>Your seller account for <strong>${shopName}</strong> has been verified and activated by our team.</p>
         <p>Sign in with your email and password (or Continue with Google) to open your Seller Dashboard, upload your crafts, and share your Making Stories.</p>
       `,
-      bodyText: `Namaste ${makerName || 'Artisan'}, your KalaSetu seller account (${shopName}) is now activated! Sign in at ${loginUrl}.`,
+      bodyText: `Namaste ${makerName || 'Artisan'}, your TruKala seller account (${shopName}) is now activated! Sign in at ${loginUrl}.`,
       ctaText: 'Sign In to Seller Dashboard',
       ctaHref: loginUrl,
       isTransactional: true,
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
       userId: body.userId || (idx >= 0 ? list[idx].userId : null),
       email: body.email || (idx >= 0 ? list[idx].email : ''),
       phone: body.phone || (idx >= 0 ? list[idx].phone : ''),
-      shopName: body.shopName || 'KalaSetu Craft Shop',
+      shopName: body.shopName || 'TruKala Craft Shop',
       makerName: body.makerName || 'Artisan',
       bio: body.bio ?? (idx >= 0 ? list[idx].bio : ''),
       photoUrl: body.photoUrl ?? (idx >= 0 ? list[idx].photoUrl : ''),
@@ -131,7 +131,7 @@ export async function PATCH(req: NextRequest) {
         id: id || `seller-${Date.now()}`,
         userId: userId || null,
         email: email || '',
-        shopName: shopName || 'KalaSetu Craft Shop',
+        shopName: shopName || 'TruKala Craft Shop',
         makerName: makerName || 'Artisan',
         status,
         verifiedAt: new Date().toISOString(),

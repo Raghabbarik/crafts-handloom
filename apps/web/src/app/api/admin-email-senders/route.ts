@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import {
   EmailSenderAccount,
   readEmailSenders,
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
 
     const email = String(body.email || '').trim().toLowerCase();
     const appPassword = String(body.appPassword || '').replace(/\s+/g, '');
-    const companyName = String(body.companyName || 'KalaSetu').trim();
+    const companyName = String(body.companyName || 'TruKala').trim();
     const label = String(body.label || companyName || email).trim();
     const isDefault = body.isDefault === true || list.length === 0;
 

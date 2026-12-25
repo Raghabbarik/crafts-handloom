@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+﻿import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { getDataDir } from '@/lib/data-dir';
@@ -78,15 +78,15 @@ export const DEFAULT_EMPLOYEE_CATEGORIES: EmployeeCategory[] = [
 ];
 
 export const DEFAULT_ONBOARDING_CONFIG: EmployeeOnboardingConfig = {
-  companyName: 'KalaSetu',
+  companyName: 'TruKala',
   logoUrl: '/icons/icon-192.svg',
-  welcomeTitle: 'Welcome to KalaSetu!',
+  welcomeTitle: 'Welcome to TruKala!',
   welcomeSubtitle:
     'You are part of Odisha’s trusted artisan & handloom marketplace team. Every order and craft story matters.',
   guidelines: [
     'Verify all artisan details, bank passbooks, and Making Story facts before approving listings.',
     'Always mark order status updates promptly so buyers and artisans stay informed in real time.',
-    'Keep buyer and seller contact details strictly confidential and within KalaSetu operations.',
+    'Keep buyer and seller contact details strictly confidential and within TruKala operations.',
   ],
   policies: [
     'Zero tolerance for unverified or machine-made items listed as handmade.',

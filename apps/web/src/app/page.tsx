@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   ArrowRight,
@@ -146,7 +146,7 @@ export default function HomePage() {
       <section className="relative w-full h-[330px] sm:h-[440px] md:h-[470px] overflow-hidden border-b border-[#E7DCCB] bg-[#F5EDE1]">
         <SkeletonImage
           src={activeSlide?.image}
-          alt={activeSlide?.title || 'KalaSetu Hero'}
+          alt={activeSlide?.title || 'TruKala Hero'}
           containerClassName="absolute inset-0 w-full h-full overflow-hidden"
           className="w-full h-full object-cover transition-all duration-700"
           priority
@@ -354,7 +354,7 @@ export default function HomePage() {
                 Transparent Artisan Journey
               </span>
               <h2 className="font-serif-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#064E3B] drop-shadow-xs">
-                {settings.homeSections?.journeyTitle || 'Welcome to KalaSetu!'}
+                {settings.homeSections?.journeyTitle || 'Welcome to TruKala!'}
               </h2>
               <p className="text-xs sm:text-sm text-[#14532D] font-medium leading-relaxed max-w-lg mx-auto">
                 {settings.homeSections?.journeySubtitle ||
@@ -440,7 +440,7 @@ export default function HomePage() {
               Transparent Artisan Journey
             </div>
             <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#241610]">
-              How KalaSetu Works
+              How TruKala Works
             </h2>
             <p className="text-xs text-[#6F5E53]">
               Click any step to expand — from artisan verification to packed parcel &amp; delivery
@@ -583,10 +583,10 @@ export default function HomePage() {
           <div className="col-span-5 sm:col-span-4 flex justify-end">
             <SkeletonImage
               src={products?.[0]?.images?.[0] || settings.heroSlides[0]?.image}
-              alt="About KalaSetu Crafts"
+              alt="About TruKala Crafts"
               containerClassName="relative w-full max-w-[150px] sm:max-w-[260px] aspect-[4/3] rounded-xl sm:rounded-2xl border border-[#E7DCCB] shadow-sm overflow-hidden"
               className="w-full h-full object-cover"
-              fallbackLabel="KalaSetu Crafts"
+              fallbackLabel="TruKala Crafts"
             />
           </div>
         </div>

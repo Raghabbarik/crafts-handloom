@@ -1,4 +1,4 @@
-export interface HeroSlideConfig {
+﻿export interface HeroSlideConfig {
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -164,7 +164,7 @@ export const DEFAULT_AD_ROTATION: AdRotationConfig = {
 };
 
 export const DEFAULT_INVOICE_CONFIG: InvoiceConfig = {
-  companyName: 'KalaSetu',
+  companyName: 'TruKala',
   tagline: 'Know the hands behind it. · Odisha Handloom & Handicrafts',
   gstin: 'Pending GSTIN',
   pan: '',
@@ -176,19 +176,19 @@ export const DEFAULT_INVOICE_CONFIG: InvoiceConfig = {
   invoicePrefix: 'KS-INV',
   defaultHsn: '5007 / 6204',
   gstPercent: 5,
-  signatoryName: 'Authorized Signatory — KalaSetu',
+  signatoryName: 'Authorized Signatory — TruKala',
   footerNote:
     'Thank you for supporting Odisha’s master weavers & artisans · Every parcel includes a QR Making Story Card.',
 };
 
 export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
   backgroundImage: '',
-  brandName: 'KalaSetu',
+  brandName: 'TruKala',
   description:
     'Your trusted marketplace for authentic Odisha handloom and handicrafts. Every piece carries a field-checked Making Story.',
   address: 'Bhubaneswar — 751001, Odisha',
   email: 'artisanhand2026@gmail.com',
-  copyrightText: '© 2026 KalaSetu. All rights reserved.',
+  copyrightText: '© 2026 TruKala. All rights reserved.',
   overlayOpacity: 85,
 };
 
@@ -206,22 +206,22 @@ export const DEFAULT_PUBLIC_PAGES: PublicPagesConfig = {
   },
   gallery: {
     enabled: true,
-    title: 'KalaSetu Craft Gallery',
+    title: 'TruKala Craft Gallery',
     subtitle: 'A curated visual showcase of Odisha village workshops, looms, and artisan craft.',
   },
   about: {
     enabled: true,
-    eyebrow: 'About KalaSetu · Know the hands behind it.',
+    eyebrow: 'About TruKala · Know the hands behind it.',
     title: 'Bringing Verified Odisha Craft Stories to Every Home.',
     subtitle:
       'Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.',
     storyBody:
-      'KalaSetu connects rural weavers, painters, and brass artisans directly with buyers across India. Every listed craft includes maker attribution, village origin, materials used, and a printed QR Making Story card inside each parcel.',
+      'TruKala connects rural weavers, painters, and brass artisans directly with buyers across India. Every listed craft includes maker attribution, village origin, materials used, and a printed QR Making Story card inside each parcel.',
   },
   support: {
     enabled: true,
-    title: 'KalaSetu Customer Support',
-    subtitle: 'Reach us directly or submit a complaint / suggestion to the KalaSetu Admin Desk.',
+    title: 'TruKala Customer Support',
+    subtitle: 'Reach us directly or submit a complaint / suggestion to the TruKala Admin Desk.',
     phone: '+91 90000 00000',
     whatsapp: 'https://wa.me/919000000000',
     telegram: 'https://t.me/kalasetu_support',
@@ -244,11 +244,11 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionsConfig = {
   showNewArrivals: true,
   showArtisanJourney: true,
   journeyBadge: 'Transparent Artisan Journey',
-  journeyTitle: 'Welcome to KalaSetu!',
+  journeyTitle: 'Welcome to TruKala!',
   journeySubtitle:
     'Direct from verified Odisha village workshops to your home — every weave, scroll, and brassware carries a field-checked Making Story.',
   showHowItWorks: true,
-  howItWorksTitle: 'How KalaSetu Works',
+  howItWorksTitle: 'How TruKala Works',
   howItWorksSubtitle:
     'Click any step to expand — from artisan verification to packed parcel & delivery',
   showReviews: true,
@@ -283,7 +283,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsConfig = {
       eyebrow: 'Know the hands behind it.',
       title: 'Every Piece Has a Checked Story.',
       subtitle:
-        'See the maker’s name, village, natural materials, days taken, and who from KalaSetu verified it in person.',
+        'See the maker’s name, village, natural materials, days taken, and who from TruKala verified it in person.',
       image: '',
       ctaText: 'View Making Story',
       ctaHref: '/story/KS-MS-PASAPALLI-01',

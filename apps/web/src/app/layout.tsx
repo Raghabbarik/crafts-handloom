@@ -1,10 +1,10 @@
-import type { Metadata, Viewport } from 'next';
+﻿import type { Metadata, Viewport } from 'next';
 import { AppShell } from '@/components/AppShell';
 import { AppProvider } from '@/context/AppContext';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'KalaSetu — Know the hands behind it.',
+  title: 'TruKala — Know the hands behind it.',
   description: 'Marketplace for Odisha handloom and handicrafts with checked Making Stories.',
   manifest: '/manifest.json',
 };

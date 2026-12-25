@@ -34,7 +34,7 @@ export default function MakerPage() {
             <h1 className="text-2xl font-bold">{maker.makerName}</h1>
             {maker.status === 'VERIFIED' && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Verified by KalaSetu
+                <CheckCircle2 className="w-3.5 h-3.5" /> Verified by TruKala
               </span>
             )}
             {maker.isSample && (

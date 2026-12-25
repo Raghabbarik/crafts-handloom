@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { ArrowUpRight, X } from 'lucide-react';
 import Link from 'next/link';
@@ -40,7 +40,7 @@ export default function PublicGalleryPage() {
         for (const it of gal?.items || []) {
           if (isValidLiveImageUrl(it?.url) && !seen.has(it.url)) {
             seen.add(it.url);
-            list.push({ id: it.path || it.url, url: it.url, title: it.name || 'KalaSetu Craft' });
+            list.push({ id: it.path || it.url, url: it.url, title: it.name || 'TruKala Craft' });
           }
         }
         setPhotos(list);

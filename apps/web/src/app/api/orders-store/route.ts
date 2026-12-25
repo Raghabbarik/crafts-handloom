@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { readStoredOrders, writeStoredOrders } from '@/lib/orders-store';
 import { stripDangerousKeys } from '@/lib/security';
 
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
         seller: p.seller || {
           id: sid,
           email: p.sellerEmail || '',
-          shopName: p.shopName || 'KalaSetu Artisan',
+          shopName: p.shopName || 'TruKala Artisan',
           makerName: p.makingStory?.makerName || 'Artisan',
           village: p.makingStory?.village || '',
           district: p.district || 'Odisha',

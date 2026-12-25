@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendBrandedEmail } from '@/lib/email';
 import { readAiAgentMemory, recordAiCheckAndDecision } from '@/lib/ai-agent-memory';
@@ -204,7 +204,7 @@ function buildSmartChatFallback(
     return {
       status: base.status,
       healthScore: base.healthScore,
-      summary: `Hello! I'm KalaSetu's AI assistant. Ask me anything about your store — live site health, slow APIs, sellers (${metrics.sellersCount}), products (${metrics.productsCount}), orders (${metrics.ordersCount}), or marketing ideas.`,
+      summary: `Hello! I'm TruKala's AI assistant. Ask me anything about your store — live site health, slow APIs, sellers (${metrics.sellersCount}), products (${metrics.productsCount}), orders (${metrics.ordersCount}), or marketing ideas.`,
       problems: [],
       improvements: [],
     };
@@ -215,7 +215,7 @@ function buildSmartChatFallback(
     return {
       status: base.status,
       healthScore: base.healthScore,
-      summary: `Right now KalaSetu has ${metrics.sellersCount} seller(s), ${metrics.productsCount} product(s), and ${metrics.ordersCount} order(s). Tracked API calls: ${metrics.totalRequests} (avg latency ${metrics.avgResponseMs}ms).`,
+      summary: `Right now TruKala has ${metrics.sellersCount} seller(s), ${metrics.productsCount} product(s), and ${metrics.ordersCount} order(s). Tracked API calls: ${metrics.totalRequests} (avg latency ${metrics.avgResponseMs}ms).`,
       problems: [],
       improvements: [],
     };
@@ -297,7 +297,7 @@ function buildFallbackAnalysis(
 
   const summary = customPrompt
     ? `Live diagnostic check for "${customPrompt}": Health score is ${healthScore}/100 (${status}) across ${metrics.totalRequests} tracked API calls with avg latency ${metrics.avgResponseMs}ms, ${metrics.totalErrors} error(s), and ${metrics.totalHalts} slow halt(s).`
-    : `KalaSetu site health is ${status} (${healthScore}/100). Tracked ${metrics.totalRequests} API calls (avg ${metrics.avgResponseMs}ms), ${metrics.totalErrors} error(s), and ${metrics.totalHalts} halt(s). Catalog has ${metrics.productsCount} products, ${metrics.sellersCount} sellers, and ${metrics.ordersCount} orders.`;
+    : `TruKala site health is ${status} (${healthScore}/100). Tracked ${metrics.totalRequests} API calls (avg ${metrics.avgResponseMs}ms), ${metrics.totalErrors} error(s), and ${metrics.totalHalts} halt(s). Catalog has ${metrics.productsCount} products, ${metrics.sellersCount} sellers, and ${metrics.ordersCount} orders.`;
 
   return { status, healthScore, summary, problems, improvements };
 }
@@ -477,7 +477,7 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt =
       action === 'ask'
-        ? `You are KalaSetu's factual AI Admin Assistant & Site Health Agent for an Odisha handloom & handicrafts marketplace.
+        ? `You are TruKala's factual AI Admin Assistant & Site Health Agent for an Odisha handloom & handicrafts marketplace.
 Answer the admin's EXACT question directly using ONLY verified live metrics and stored context memory below. Never invent numbers, and never flip between "good" and "bad" unless the live metrics actually changed.
 - ONLY populate "problems" and "improvements" if the admin's question actually asks about website health, errors, bugs, slowness, APIs, performance, or improvements.
 - For casual questions, greetings, counts, marketing/offer copy, or general questions, answer them directly in "summary" and return EMPTY arrays: "problems": [], "improvements": [].
@@ -486,7 +486,7 @@ Respond in strict JSON ONLY (no markdown fences):
 Admin question: "${customPrompt}"
 Stored Context Memory: ${JSON.stringify(memoryContext)}
 Live metrics: ${JSON.stringify(metrics)}`
-        : `You are KalaSetu's autonomous AI Site Health & Performance Agent monitoring an Odisha handloom & handicrafts e-commerce marketplace.
+        : `You are TruKala's autonomous AI Site Health & Performance Agent monitoring an Odisha handloom & handicrafts e-commerce marketplace.
 Review the live API telemetry, errors, slow halts (>1000ms), buyer activity, AND your Stored Context Memory (past snapshots & decisions) below.
 Be strictly factual and consistent with your prior baseline unless metrics actually changed.
 Respond in strict JSON ONLY (no markdown fences):
@@ -543,8 +543,8 @@ Live metrics: ${JSON.stringify(metrics)}`;
 
         await sendBrandedEmail({
           to: targetEmail,
-          recipientName: 'KalaSetu Admin',
-          subject: `[KalaSetu AI Agent] ${status} · Health ${healthScore}/100 (${metrics.totalErrors} errors, ${metrics.totalHalts} halts)`,
+          recipientName: 'TruKala Admin',
+          subject: `[TruKala AI Agent] ${status} · Health ${healthScore}/100 (${metrics.totalErrors} errors, ${metrics.totalHalts} halts)`,
           heading: `AI Health Report: ${status} (${healthScore}/100)`,
           bodyHtml: `
             <p>${summary}</p>

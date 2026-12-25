@@ -1,4 +1,4 @@
-import fs from 'fs';
+﻿import fs from 'fs';
 import path from 'path';
 import { getDataDir } from '@/lib/data-dir';
 import { readEncryptedStore, writeEncryptedStore } from '@/lib/encrypted-store';
@@ -124,7 +124,7 @@ export async function resolveEmailSender(senderId?: string): Promise<{
     list[0];
   if (!chosen) return null;
   return {
-    companyName: chosen.companyName || 'KalaSetu',
+    companyName: chosen.companyName || 'TruKala',
     email: chosen.email,
     appPassword: chosen.appPassword,
   };

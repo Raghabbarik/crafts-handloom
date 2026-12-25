@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 
@@ -27,7 +27,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error) {
     if (typeof console !== 'undefined') {
-      console.error(`[KalaSetu ErrorBoundary${this.props.label ? `:${this.props.label}` : ''}]`, error);
+      console.error(`[TruKala ErrorBoundary${this.props.label ? `:${this.props.label}` : ''}]`, error);
     }
     if (typeof window !== 'undefined') {
       fetch('/api/telemetry', {
@@ -50,7 +50,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             {this.props.label ? `${this.props.label} could not load` : 'This section encountered an error'}
           </div>
           <p className="text-[#6F5E53]">
-            Other parts of KalaSetu continue working normally. You can retry this section below.
+            Other parts of TruKala continue working normally. You can retry this section below.
           </p>
           <button
             type="button"

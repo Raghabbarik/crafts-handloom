@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { LangCode, TRANSLATIONS } from '@/i18n/translations';
@@ -136,7 +136,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const u = session.user;
       setUser({
         id: u.id,
-        name: u.user_metadata?.name || u.email || 'KalaSetu User',
+        name: u.user_metadata?.name || u.email || 'TruKala User',
         email: u.email || null,
         mobile: u.phone || null,
         avatarUrl: u.user_metadata?.avatarUrl || null,

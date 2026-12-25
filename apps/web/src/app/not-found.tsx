@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -782,7 +782,7 @@ export default function NotFoundPage() {
             >
               <span>←</span>
               <span>
-                Back to <strong className="font-bold">KalaSetu</strong>
+                Back to <strong className="font-bold">TruKala</strong>
               </span>
             </Link>
             <button
@@ -798,7 +798,7 @@ export default function NotFoundPage() {
         <div className="bg-white/95 backdrop-blur rounded-3xl border border-zinc-300 p-5 sm:p-6 shadow-2xl max-w-md w-full space-y-4">
           <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
             <div>
-              <h2 className="text-base font-bold text-[#18181B]">KalaSetu Snake</h2>
+              <h2 className="text-base font-bold text-[#18181B]">TruKala Snake</h2>
               <p className="text-[11px] text-zinc-500">
                 Eat the circles to grow longer! Use Arrow / WASD keys.
               </p>
@@ -877,7 +877,7 @@ export default function NotFoundPage() {
               href="/"
               className="px-4 py-2 rounded-xl bg-[#18181B] text-white font-semibold hover:bg-[#9C3D24] transition"
             >
-              ← Back to KalaSetu
+              ← Back to TruKala
             </Link>
           </div>
         </div>

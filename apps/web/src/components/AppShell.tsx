@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   Check,
@@ -274,7 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
             <img
               src={siteLogo}
-              alt="KalaSetu"
+              alt="TruKala"
               className={`rounded-full border border-[#E7DCCB] object-cover shrink-0 transition-[width,height] duration-300 ease-out ${
                 scrolled ? 'w-7 h-7' : 'w-9 h-9'
               }`}
@@ -624,7 +624,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {isValidLiveImageUrl(footerConfig.backgroundImage) && (
           <img
             src={footerConfig.backgroundImage}
-            alt={footerConfig.brandName || 'KalaSetu Odisha Heritage'}
+            alt={footerConfig.brandName || 'TruKala Odisha Heritage'}
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
         )}
@@ -643,11 +643,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2">
                 <img
                   src={siteLogo}
-                  alt={footerConfig.brandName || 'KalaSetu'}
+                  alt={footerConfig.brandName || 'TruKala'}
                   className="w-8 h-8 rounded-full border border-[#E7DCCB] object-cover"
                 />
                 <strong className="font-serif-display text-base text-[#9C3D24]">
-                  {footerConfig.brandName || 'KalaSetu'}
+                  {footerConfig.brandName || 'TruKala'}
                 </strong>
               </div>
               <p className="text-[#6F5E53] leading-relaxed">
@@ -716,7 +716,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="pt-5 border-t border-white/25 flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#FDFBF2]">
-            <div>{footerConfig.copyrightText || '© 2026 KalaSetu. All rights reserved.'} · {t('tagline')}</div>
+            <div>{footerConfig.copyrightText || '© 2026 TruKala. All rights reserved.'} · {t('tagline')}</div>
             <div className="flex items-center gap-4 font-medium">
               <span>100% Handmade</span>
               <span>·</span>
@@ -728,7 +728,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Floating Mobile Bottom Dock (Wider Pill + Separate Profile Circle in KalaSetu Colors, reveals with page) */}
+      {/* Floating Mobile Bottom Dock (Wider Pill + Separate Profile Circle in TruKala Colors, reveals with page) */}
       <nav
         aria-label="Mobile Navigation"
         className={`md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-20px)] max-w-[400px] flex items-center justify-center gap-2.5 pb-[env(safe-area-inset-bottom)] transition-opacity duration-300 ${

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   CheckCircle2,
@@ -307,7 +307,7 @@ export default function SellerHubPage() {
       await apiFetch('/sellers/register', { method: 'POST', body: JSON.stringify(reg) });
       await refreshMe();
       await loadData();
-      setMsg('Registration submitted! Pending verification by KalaSetu Admin.');
+      setMsg('Registration submitted! Pending verification by TruKala Admin.');
     } catch (err: any) {
       setMsg(err.message);
     }
@@ -451,7 +451,7 @@ export default function SellerHubPage() {
     return (
       <div className="min-h-screen bg-[#FDFBF2] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white rounded-3xl border border-[#E7DCCB] p-8 text-center space-y-4 shadow-xs">
-          <h1 className="font-serif-display text-2xl font-bold text-[#241610]">KalaSetu Seller Dashboard</h1>
+          <h1 className="font-serif-display text-2xl font-bold text-[#241610]">TruKala Seller Dashboard</h1>
           <p className="text-sm text-[#6B5B50]">Sign in with your verified Seller account to access your dashboard.</p>
           <Link href="/login" className="inline-block px-6 py-3 rounded-xl bg-[#9C3D24] text-white text-sm font-semibold">
             Sign In as Seller
@@ -474,7 +474,7 @@ export default function SellerHubPage() {
       <div className="min-h-screen bg-[#FDFBF2] py-8 px-4">
         <div className="max-w-2xl mx-auto space-y-5">
           <div className="flex items-center justify-between">
-            <h1 className="font-serif-display text-2xl font-bold">Register as a KalaSetu Maker / Seller</h1>
+            <h1 className="font-serif-display text-2xl font-bold">Register as a TruKala Maker / Seller</h1>
             <Link href="/" className="text-xs font-semibold text-[#9C3D24] underline">Back to Store</Link>
           </div>
           {msg && <div className="p-3 rounded-xl bg-amber-50 text-xs">{msg}</div>}
@@ -669,7 +669,7 @@ export default function SellerHubPage() {
             Admin Approval Required
           </h1>
           <p className="text-sm text-[#6F5E53]">
-            Thank you for registering <strong>{seller.shopName}</strong>. After KalaSetu Admin verifies your seller details, you will be able to access your Seller Dashboard and upload products.
+            Thank you for registering <strong>{seller.shopName}</strong>. After TruKala Admin verifies your seller details, you will be able to access your Seller Dashboard and upload products.
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link
@@ -863,7 +863,7 @@ export default function SellerHubPage() {
     gallery: 'Your private image gallery — only your uploaded photos (separate from Admin)',
     earnings: 'Track gross sales, 15% commission, 0.5% TCS, and bank payouts',
     bank: 'Add or update your bank account & UPI details for payout settlements',
-    messages: 'Direct verification updates and instructions from KalaSetu Admin',
+    messages: 'Direct verification updates and instructions from TruKala Admin',
     profile: 'Manage your artisan shop profile, village address, GSTIN & bank details',
   };
 
@@ -894,7 +894,7 @@ export default function SellerHubPage() {
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src="/icons/icon-192.svg"
-                  alt="KalaSetu"
+                  alt="TruKala"
                   className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
                 />
                 <div className="truncate">
@@ -917,13 +917,13 @@ export default function SellerHubPage() {
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                title="Open sidebar (KalaSetu)"
+                title="Open sidebar (TruKala)"
                 aria-label="Open sidebar"
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
                 <img
                   src="/icons/icon-192.svg"
-                  alt="KalaSetu"
+                  alt="TruKala"
                   className="w-full h-full rounded-full object-cover"
                 />
               </button>
@@ -1214,7 +1214,7 @@ export default function SellerHubPage() {
                 feed={[
                   ...adminMessages.slice(0, 5).map((m: any) => ({
                     id: `m-${m.id}`,
-                    name: 'KalaSetu Admin',
+                    name: 'TruKala Admin',
                     text: m.message || 'Verification update',
                     time: m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : 'Now',
                     type: 'Messages' as const,
@@ -1571,7 +1571,7 @@ export default function SellerHubPage() {
                       />
                     </div>
                     <div className="pt-2 border-t border-zinc-200 font-semibold text-xs text-[#9C3D24]">
-                      Making Story Details (Checked by KalaSetu before publishing)
+                      Making Story Details (Checked by TruKala before publishing)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
@@ -1673,7 +1673,7 @@ export default function SellerHubPage() {
             <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
               <h3 className="text-base font-bold">Earnings &amp; Payouts ({seller.shopName})</h3>
               <p className="text-xs text-zinc-500">
-                KalaSetu deducts 15% commission and 0.5% TCS. Payouts release after the 7-day return window.
+                TruKala deducts 15% commission and 0.5% TCS. Payouts release after the 7-day return window.
               </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
@@ -1715,7 +1715,7 @@ export default function SellerHubPage() {
           {/* 5. ADMIN MESSAGES SECTION */}
           {viewSection === 'messages' && (
             <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-              <h3 className="text-base font-bold">Direct Messages from KalaSetu Admin</h3>
+              <h3 className="text-base font-bold">Direct Messages from TruKala Admin</h3>
               {adminMessages.length === 0 ? (
                 <div className="text-xs text-zinc-500 py-8 text-center">No messages from Admin yet.</div>
               ) : (
@@ -1723,7 +1723,7 @@ export default function SellerHubPage() {
                   {adminMessages.map((m: any) => (
                     <div key={m.id} className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 flex justify-between gap-3">
                       <div>
-                        <div className="font-semibold text-[#9C3D24]">{m.sender || 'KalaSetu Admin'}</div>
+                        <div className="font-semibold text-[#9C3D24]">{m.sender || 'TruKala Admin'}</div>
                         <div className="text-zinc-800 mt-0.5">{m.message}</div>
                       </div>
                       <span className="text-[10px] text-zinc-500 shrink-0">
@@ -2118,7 +2118,7 @@ export default function SellerHubPage() {
                 <div>
                   <h3 className="text-base font-bold">Add Your Bank Details</h3>
                   <p className="text-[11px] text-zinc-500">
-                    These details are visible to KalaSetu Admin during Seller Verification and used for payouts.
+                    These details are visible to TruKala Admin during Seller Verification and used for payouts.
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
@@ -2240,7 +2240,7 @@ export default function SellerHubPage() {
               </button>
             </div>
             <div className="border-2 border-dashed border-zinc-300 rounded-2xl p-4 text-xs space-y-2">
-              <div className="font-bold text-sm">KalaSetu Test Courier</div>
+              <div className="font-bold text-sm">TruKala Test Courier</div>
               <div>Sub-order: {labelPreview.subOrderNumber}</div>
               <div>Tracking: {labelPreview.shipment?.trackingNumber}</div>
               <div>From: {seller.shopName}, {seller.village}, {seller.pincode}</div>

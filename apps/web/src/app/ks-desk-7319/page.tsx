@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   ArrowLeft,
@@ -191,7 +191,7 @@ export default function EmployeePortalPage() {
               />
               <div>
                 <h1 className="text-lg font-bold">
-                  {onboardingCfg?.companyName || 'KalaSetu'} Employee Portal
+                  {onboardingCfg?.companyName || 'TruKala'} Employee Portal
                 </h1>
                 <p className="text-xs text-zinc-400">Sign in with Admin-allocated credentials</p>
               </div>
@@ -247,7 +247,7 @@ export default function EmployeePortalPage() {
 
   // 2. FIRST-TIME EMPLOYEE ONBOARDING WIZARD (Welcome -> Company Guidelines & Policies)
   if (!employee.onboarded) {
-    const companyName = onboardingCfg?.companyName || 'KalaSetu';
+    const companyName = onboardingCfg?.companyName || 'TruKala';
     const logoUrl = onboardingCfg?.logoUrl || '/icons/icon-192.svg';
     return (
       <div className="min-h-screen bg-[#FDFBF2] flex items-center justify-center p-4">
@@ -360,12 +360,12 @@ export default function EmployeePortalPage() {
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src={onboardingCfg?.logoUrl || '/icons/icon-192.svg'}
-            alt="KalaSetu"
+            alt="TruKala"
             className="w-8 h-8 rounded-full border border-[#241610] shrink-0"
           />
           <div className="truncate">
             <div className="font-bold text-sm leading-none truncate">
-              {onboardingCfg?.companyName || 'KalaSetu'} · Employee Workspace
+              {onboardingCfg?.companyName || 'TruKala'} · Employee Workspace
             </div>
             <div className="text-[11px] text-emerald-700 font-semibold mt-0.5 flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

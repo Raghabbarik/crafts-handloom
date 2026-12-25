@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect } from 'react';
 
@@ -27,7 +27,7 @@ export default function GlobalError({
     <html lang="en">
       <body className="min-h-screen flex items-center justify-center bg-[#FDFBF2] text-[#241610] p-6">
         <div className="max-w-md w-full bg-white rounded-3xl border border-[#E7DCCB] p-7 text-center space-y-4">
-          <h2 className="text-xl font-bold">KalaSetu Recovered From an Error</h2>
+          <h2 className="text-xl font-bold">TruKala Recovered From an Error</h2>
           <p className="text-xs text-[#6F5E53]">
             {error?.message || 'Click below to reload the page safely.'}
           </p>

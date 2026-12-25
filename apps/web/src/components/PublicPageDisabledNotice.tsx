@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 
 export function PublicPageDisabledNotice({ pageName }: { pageName: string }) {
@@ -12,7 +12,7 @@ export function PublicPageDisabledNotice({ pageName }: { pageName: string }) {
           {pageName} Temporarily Paused
         </h1>
         <p className="text-sm text-[#6F5E53]">
-          This section is currently hidden by KalaSetu Admin while updates are being made.
+          This section is currently hidden by TruKala Admin while updates are being made.
         </p>
         <Link
           href="/"

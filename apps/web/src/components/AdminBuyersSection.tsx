@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   CheckSquare,
@@ -194,7 +194,7 @@ export function AdminBuyersSection({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subject: subject.trim(),
-          heading: heading.trim() || `${emailKind} from KalaSetu`,
+          heading: heading.trim() || `${emailKind} from TruKala`,
           message: messageText.trim(),
           ctaText: ctaText.trim() || undefined,
           ctaHref: resolvedHref || undefined,

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { ArrowRight, CheckCircle2, MapPin, QrCode, ShieldCheck, Truck } from 'lucide-react';
 import Link from 'next/link';
@@ -24,7 +24,7 @@ export default function AboutPage() {
   }, []);
 
   if (aboutCfg.enabled === false) {
-    return <PublicPageDisabledNotice pageName="About KalaSetu" />;
+    return <PublicPageDisabledNotice pageName="About TruKala" />;
   }
 
   return (
@@ -64,7 +64,7 @@ export default function AboutPage() {
         <div className="md:col-span-5">
           <div className="w-full rounded-2xl border border-[#E7DCCB] aspect-[4/3] shadow-sm bg-gradient-to-br from-[#241610] via-[#6D2E1B] to-[#C98A1E] p-6 flex flex-col justify-end text-white">
             <div className="text-[11px] uppercase tracking-widest text-amber-200 font-semibold">Odisha Handloom &amp; Craft</div>
-            <div className="font-serif-display text-2xl font-bold mt-1">KalaSetu</div>
+            <div className="font-serif-display text-2xl font-bold mt-1">TruKala</div>
             <p className="text-xs text-white/85 mt-1">Verified makers, natural dyes, and authentic village heritage.</p>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function AboutPage() {
             {
               who: 'Maker Problem',
               title: 'Few buyers outside local markets',
-              desc: 'KalaSetu gives weavers & artisans a direct shop reaching buyers across India.',
+              desc: 'TruKala gives weavers & artisans a direct shop reaching buyers across India.',
             },
             {
               who: 'Maker Support',
@@ -93,7 +93,7 @@ export default function AboutPage() {
             {
               who: 'Authenticity',
               title: 'Fear of fake powerloom imitations',
-              desc: 'KalaSetu visits the maker in person before making any claim—removing unverifiable claims.',
+              desc: 'TruKala visits the maker in person before making any claim—removing unverifiable claims.',
             },
           ].map((item, i) => (
             <div key={i} className="bg-white rounded-2xl border border-[#E7DCCB] p-5 space-y-2">
@@ -122,7 +122,7 @@ export default function AboutPage() {
               step: '02',
               icon: CheckCircle2,
               title: 'Field Visit & Making Story',
-              desc: 'KalaSetu visits the maker, records process photos/video with written consent, and publishes.',
+              desc: 'TruKala visits the maker, records process photos/video with written consent, and publishes.',
             },
             {
               step: '03',
@@ -134,7 +134,7 @@ export default function AboutPage() {
               step: '04',
               icon: MapPin,
               title: '7-Day Window & Payout',
-              desc: 'Courier delivers with live tracking. After the 7-day return window, KalaSetu pays the seller.',
+              desc: 'Courier delivers with live tracking. After the 7-day return window, TruKala pays the seller.',
             },
           ].map((s) => (
             <div key={s.step} className="p-4 rounded-2xl bg-[#FCF9F4] border border-[#E7DCCB] space-y-2">
@@ -163,7 +163,7 @@ export default function AboutPage() {
             </thead>
             <tbody className="divide-y divide-[#F5EDE1]">
               <tr className="bg-[#FCF9F4] font-semibold">
-                <td className="py-3 pr-4 text-[#8F3518]">KalaSetu</td>
+                <td className="py-3 pr-4 text-[#8F3518]">TruKala</td>
                 <td className="py-3 pr-4">Odisha handloom &amp; handicrafts</td>
                 <td className="py-3">In-person checked Making Story + QR card on every product</td>
               </tr>

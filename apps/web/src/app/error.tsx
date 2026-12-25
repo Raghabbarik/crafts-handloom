@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { useEffect } from 'react';
@@ -29,7 +29,7 @@ export default function GlobalErrorPage({
           Something Went Wrong
         </div>
         <p className="text-xs text-[#6F5E53]">
-          KalaSetu caught an unexpected error and logged it for the Admin team.
+          TruKala caught an unexpected error and logged it for the Admin team.
         </p>
         <div className="flex items-center justify-center gap-3 pt-1">
           <button

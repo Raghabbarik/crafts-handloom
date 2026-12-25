@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Award, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
@@ -8,7 +8,7 @@ import { CertificationConfig } from '@/lib/site-settings';
 export function CertificationsStrip({
   certifications,
   title = 'Verified Platform Certifications',
-  subtitle = 'Official recognitions and authenticity standards backing KalaSetu artisans & crafts.',
+  subtitle = 'Official recognitions and authenticity standards backing TruKala artisans & crafts.',
 }: {
   certifications: CertificationConfig[];
   title?: string;

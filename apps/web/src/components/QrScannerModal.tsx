@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Camera, QrCode, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -123,7 +123,7 @@ export function QrScannerModal({
             <div>
               <h3 className="text-sm font-bold text-[#241610]">Scan Making Story QR Card</h3>
               <p className="text-[11px] text-[#6F5E53]">
-                Point your camera at the QR code inside your KalaSetu parcel
+                Point your camera at the QR code inside your TruKala parcel
               </p>
             </div>
           </div>

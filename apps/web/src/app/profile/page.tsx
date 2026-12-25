@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   ArrowLeft,
@@ -315,7 +315,7 @@ export default function ProfilePage() {
     setErr('');
     const created = await apiFetch('/wallet/create', { method: 'POST' });
     setWallet(created);
-    setMsg('Your KalaSetu Wallet is now active!');
+    setMsg('Your TruKala Wallet is now active!');
   };
 
   const handleTopup = async (amountInr: number) => {
@@ -427,7 +427,7 @@ export default function ProfilePage() {
                   <div className="space-y-1">
                     <h3 className="font-bold text-sm text-[#241610]">Confirm Logout</h3>
                     <p className="text-xs text-[#6F5E53]">
-                      Are you sure you want to logout from your KalaSetu account?
+                      Are you sure you want to logout from your TruKala account?
                     </p>
                   </div>
                   <div className="flex items-center justify-end gap-2">
@@ -1096,7 +1096,7 @@ export default function ProfilePage() {
             <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-5 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="font-bold text-lg">My KalaSetu Wallet</h2>
+                  <h2 className="font-bold text-lg">My TruKala Wallet</h2>
                   <p className="text-xs text-[#6F5E53]">
                     Create your buyer wallet, add test funds, or redeem Admin Gift Cards.
                   </p>
@@ -1161,7 +1161,7 @@ export default function ProfilePage() {
                                 {tx.created_at && (
                                   <div className="text-[10px] text-[#6F5E53]">
                                     {new Date(tx.created_at).toLocaleString()}
-                                    {tx.by === 'ADMIN' ? ' · By KalaSetu Admin' : ''}
+                                    {tx.by === 'ADMIN' ? ' · By TruKala Admin' : ''}
                                   </div>
                                 )}
                               </div>
@@ -1187,7 +1187,7 @@ export default function ProfilePage() {
           {tab === 'gifts' && (
             <div className="bg-white rounded-2xl border border-[#E7DCCB] p-6 space-y-4 shadow-xs">
               <h2 className="font-bold text-lg flex items-center gap-2">
-                <Gift className="w-5 h-5 text-[#9C3D24]" /> Rewards &amp; Gift Cards From KalaSetu Admin
+                <Gift className="w-5 h-5 text-[#9C3D24]" /> Rewards &amp; Gift Cards From TruKala Admin
               </h2>
               {giftCards.length === 0 ? (
                 <div className="text-xs text-[#6F5E53]">No gift cards received for {user.email} yet.</div>
@@ -1326,7 +1326,7 @@ export default function ProfilePage() {
                     <Bell className="w-4 h-4 text-[#9C3D24]" /> Notifications &amp; Alerts
                   </h2>
                   <p className="text-[#6F5E53] mt-0.5">
-                    Control how KalaSetu notifies you about orders, Making Stories, offers, and your wallet.
+                    Control how TruKala notifies you about orders, Making Stories, offers, and your wallet.
                   </p>
                 </div>
                 <div className="space-y-2.5">
@@ -1427,7 +1427,7 @@ export default function ProfilePage() {
                 <label className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] cursor-pointer">
                   <div>
                     <div className="font-bold text-[#241610]">Auto-apply My Balance at Checkout</div>
-                    <div className="text-[#6F5E53]">Use your KalaSetu Wallet balance automatically when placing orders.</div>
+                    <div className="text-[#6F5E53]">Use your TruKala Wallet balance automatically when placing orders.</div>
                   </div>
                   <input
                     type="checkbox"

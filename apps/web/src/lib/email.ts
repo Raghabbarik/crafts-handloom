@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+﻿import crypto from 'crypto';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { resolveEmailSender } from '@/lib/email-senders-store';
 
@@ -61,7 +61,7 @@ export async function sendBrandedEmail(params: {
   isTransactional?: boolean;
 }) {
   const resolvedSender = await resolveEmailSender(params.senderId).catch(() => null);
-  const companyName = resolvedSender?.companyName || 'KalaSetu';
+  const companyName = resolvedSender?.companyName || 'TruKala';
   const { transporter, smtpUser } = getSmtpTransporter(
     resolvedSender
       ? { email: resolvedSender.email, appPassword: resolvedSender.appPassword }
@@ -82,7 +82,7 @@ export async function sendBrandedEmail(params: {
         : rawImg
       : '';
 
-  // Clean table-based HTML matching KalaSetu website colors & bottom footer UI
+  // Clean table-based HTML matching TruKala website colors & bottom footer UI
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -101,10 +101,10 @@ export async function sendBrandedEmail(params: {
               <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td style="vertical-align:middle;padding-right:12px;">
-                    <img src="${logoSrc}" alt="KalaSetu" width="44" height="44" style="display:block;border-radius:50%;border:2px solid #FCD33A;" />
+                    <img src="${logoSrc}" alt="TruKala" width="44" height="44" style="display:block;border-radius:50%;border:2px solid #FCD33A;" />
                   </td>
                   <td style="vertical-align:middle;">
-                    <div style="color:#FFFFFF;font-size:21px;font-weight:bold;line-height:1.1;letter-spacing:0.3px;">KalaSetu</div>
+                    <div style="color:#FFFFFF;font-size:21px;font-weight:bold;line-height:1.1;letter-spacing:0.3px;">TruKala</div>
                     <div style="color:#FCD33A;font-size:11px;font-weight:bold;line-height:1.3;margin-top:2px;">Odisha Handloom &amp; Handicrafts &middot; Know the hands behind it.</div>
                   </td>
                 </tr>
@@ -150,7 +150,7 @@ export async function sendBrandedEmail(params: {
           <!-- Bottom UI matching Website Footer -->
           <tr>
             <td style="padding:16px 24px 18px 24px;border-top:2px solid #241610;background-color:#241610;font-size:11px;line-height:1.6;color:#FDFBF2;">
-              <div style="font-weight:bold;color:#FCD33A;">KalaSetu &mdash; Know the hands behind it.</div>
+              <div style="font-weight:bold;color:#FCD33A;">TruKala &mdash; Know the hands behind it.</div>
               <div style="margin-top:2px;color:#E7DCCB;">Sent to <strong>${safeName}</strong> (${escapeHtml(params.to)})</div>
               <div style="margin-top:4px;color:#D6CCC0;">Bhubaneswar &mdash; 751001, Odisha, India &middot; Reply directly to this email if you need help.</div>
             </td>
@@ -163,7 +163,7 @@ export async function sendBrandedEmail(params: {
 </html>`;
 
   const plainText = [
-    `KalaSetu — Know the hands behind it.`,
+    `TruKala — Know the hands behind it.`,
     ``,
     `Hello ${params.recipientName?.trim() || 'Valued Member'},`,
     ``,
@@ -173,7 +173,7 @@ export async function sendBrandedEmail(params: {
     params.ctaText && params.ctaHref ? `\n${params.ctaText}: ${params.ctaHref}` : '',
     ``,
     `---`,
-    `Sent exclusively to ${params.to} by KalaSetu · Bhubaneswar, Odisha, India.`,
+    `Sent exclusively to ${params.to} by TruKala · Bhubaneswar, Odisha, India.`,
     `If you did not request this email, you can safely ignore it.`,
   ]
     .filter((line) => line !== undefined)

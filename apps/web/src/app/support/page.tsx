@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   CheckCircle2,
@@ -211,7 +211,7 @@ export default function SupportPage() {
       {/* Hero Header */}
       <section className="text-center space-y-3 max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5EFE0] border border-[#E7DCCB] text-[11px] font-bold text-[#9C3D24] uppercase tracking-wider">
-          <HeadphonesIcon className="w-3.5 h-3.5" /> KalaSetu Support Center
+          <HeadphonesIcon className="w-3.5 h-3.5" /> TruKala Support Center
         </div>
         <h1 className="font-serif-display text-3xl sm:text-4xl font-bold">
           We&apos;re Here to Help You
@@ -348,7 +348,7 @@ export default function SupportPage() {
               onChange={(e) => setForm({ ...form, subject: e.target.value })}
               placeholder={
                 form.type === 'IMPROVEMENT'
-                  ? 'Idea to improve KalaSetu...'
+                  ? 'Idea to improve TruKala...'
                   : 'Briefly describe your issue...'
               }
               className="mt-1 w-full px-3 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB]"

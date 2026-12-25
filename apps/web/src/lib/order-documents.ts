@@ -1,4 +1,4 @@
-import { DEFAULT_INVOICE_CONFIG, InvoiceConfig } from '@/lib/site-settings';
+﻿import { DEFAULT_INVOICE_CONFIG, InvoiceConfig } from '@/lib/site-settings';
 
 export function openOrderInvoicePrint(order: any, invoiceCfg?: Partial<InvoiceConfig>) {
   if (typeof window === 'undefined' || !order) return;
@@ -45,7 +45,7 @@ export function openOrderInvoicePrint(order: any, invoiceCfg?: Partial<InvoiceCo
   const gstRate = Number(inv.gstPercent || 0);
   const taxableValue = gstRate > 0 ? Math.round((subtotalInr / (1 + gstRate / 100)) * 100) / 100 : subtotalInr;
   const gstAmount = gstRate > 0 ? Math.round((subtotalInr - taxableValue) * 100) / 100 : 0;
-  const sellerName = order.seller?.shopName || order.sellerOrders?.[0]?.seller?.shopName || 'Verified KalaSetu Artisan';
+  const sellerName = order.seller?.shopName || order.sellerOrders?.[0]?.seller?.shopName || 'Verified TruKala Artisan';
   const awb = order.trackingNumber || order.sellerOrders?.[0]?.trackingNumber || '';
 
   const html = `
@@ -176,9 +176,9 @@ export function openStoryCardPrint(params: {
       <div class="card">
         <div class="top">
           <div class="brand">
-            <img src="${origin}/icons/icon-192.svg" alt="KalaSetu" />
+            <img src="${origin}/icons/icon-192.svg" alt="TruKala" />
             <div>
-              <div class="title">KalaSetu Making Story Card</div>
+              <div class="title">TruKala Making Story Card</div>
               <div class="sub">Know the hands behind it. · ${esc(code)}</div>
             </div>
           </div>

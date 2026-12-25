@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { BuyerReviewItem, readReviews, writeReviews } from '@/lib/reviews-store';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     const item: BuyerReviewItem = {
       id: `rev-${Date.now()}`,
       productId: String(body.productId || 'general'),
-      productName: String(body.productName || 'KalaSetu Craft'),
+      productName: String(body.productName || 'TruKala Craft'),
       buyerName: String(body.buyerName || 'Verified Buyer').trim(),
       location: String(body.location || 'India').trim(),
       rating: Math.min(5, Math.max(1, Number(body.rating || 5))),

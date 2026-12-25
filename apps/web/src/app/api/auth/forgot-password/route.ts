@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { sendBrandedEmail } from '@/lib/email';
 import { checkRateLimit, redisDel, redisGet, redisSet } from '@/lib/redis';
 import {
@@ -21,17 +21,17 @@ const RESET_TOKEN_TTL_SECONDS = 300; // 5 minutes
 async function sendResetOtpEmail(email: string, otp: string) {
   await sendBrandedEmail({
     to: email,
-    recipientName: email.split('@')[0] || 'KalaSetu Member',
-    subject: `Your KalaSetu Password Reset Code: ${otp}`,
+    recipientName: email.split('@')[0] || 'TruKala Member',
+    subject: `Your TruKala Password Reset Code: ${otp}`,
     heading: 'Password Reset Verification',
     bodyHtml: `
-      <p>Use this 6-digit verification code to reset your <strong>KalaSetu</strong> password. This code expires in <strong>3 minutes</strong>.</p>
+      <p>Use this 6-digit verification code to reset your <strong>TruKala</strong> password. This code expires in <strong>3 minutes</strong>.</p>
       <div style="font-size:30px;font-weight:bold;letter-spacing:8px;padding:16px;background:#FDFBF2;border:1px solid #E7DCCB;border-radius:10px;text-align:center;color:#241610;margin:14px 0;">
         ${otp}
       </div>
       <p style="font-size:12px;color:#6F5E53;">If you did not request a password reset, please ignore this email.</p>
     `,
-    bodyText: `Your KalaSetu password reset OTP is ${otp}. It expires in 3 minutes. If you did not request this, ignore this email.`,
+    bodyText: `Your TruKala password reset OTP is ${otp}. It expires in 3 minutes. If you did not request this, ignore this email.`,
     isTransactional: true,
   });
 }

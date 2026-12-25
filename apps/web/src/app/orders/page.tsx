@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck, X } from 'lucide-react';
 import Link from 'next/link';
@@ -296,7 +296,7 @@ export default function BuyerOrdersPage() {
                                 makerName:
                                   item.product?.makingStory?.makerName ||
                                   so.seller?.makerName ||
-                                  'KalaSetu Artisan',
+                                  'TruKala Artisan',
                                 makerImage:
                                   item.product?.makingStory?.makerPhotoUrl ||
                                   so.seller?.photoUrl,

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { readStoredProducts, writeStoredProducts } from '@/lib/products-store';
 import { stripDangerousKeys } from '@/lib/security';
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
         id: String(body.sellerId || ''),
         userId: String(body.sellerUserId || ''),
         email: String(body.sellerEmail || '').toLowerCase(),
-        shopName: String(body.shopName || 'KalaSetu Artisan Shop'),
+        shopName: String(body.shopName || 'TruKala Artisan Shop'),
         makerName: String(body.makerName || 'Artisan'),
         village: String(body.village || ''),
         district: String(body.district || 'Odisha'),
@@ -158,7 +158,7 @@ export async function PATCH(req: NextRequest) {
         ? {
             makingStory: {
               ...(prev.makingStory || {}),
-              checkedBy: String(body.checkedBy || 'KalaSetu Admin'),
+              checkedBy: String(body.checkedBy || 'TruKala Admin'),
               checkedOn: new Date().toISOString(),
             },
           }
