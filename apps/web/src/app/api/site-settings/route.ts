@@ -99,6 +99,9 @@ async function fetchFromRemoteStores(): Promise<StoredSiteSettings> {
               const parsedFooter = JSON.parse(extras.promo_subtitle);
               if (parsedFooter && typeof parsedFooter === 'object') {
                 dbData.footer = { ...DEFAULT_FOOTER_CONFIG, ...parsedFooter };
+                if (typeof parsedFooter.logoUrl === 'string' && parsedFooter.logoUrl.trim()) {
+                  dbData.logoUrl = parsedFooter.logoUrl.trim();
+                }
               }
             } catch {
               // ignore non-json
@@ -198,7 +201,10 @@ async function writeSiteSettings(next: StoredSiteSettings): Promise<string | nul
           id: 'ads_and_trust',
           announcement_text: 'ads_and_trust',
           promo_title: String(next.heroOverlayOpacity ?? 88),
-          promo_subtitle: JSON.stringify(next.footer || DEFAULT_FOOTER_CONFIG),
+          promo_subtitle: JSON.stringify({
+            ...(next.footer || DEFAULT_FOOTER_CONFIG),
+            logoUrl: next.logoUrl || '',
+          }),
           hero_slides: next.ads || [],
           featured_categories: next.trustItems || DEFAULT_TRUST_ITEMS,
           updated_at: new Date(next.updatedAt || Date.now()).toISOString(),
@@ -249,6 +255,7 @@ function findDefaultSubs(slug: string, label: string) {
 
 function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
   return {
+    logoUrl: sanitizeImageUrl(s.logoUrl) || '/icons/icon-192.svg',
     announcementText: s.announcementText ?? '',
     promoTitle: s.promoTitle,
     promoSubtitle: s.promoSubtitle,
@@ -303,6 +310,7 @@ export async function POST(req: NextRequest) {
     const body = stripDangerousKeys(await req.json());
     const current = await readSiteSettings(true);
     const next: StoredSiteSettings = {
+      logoUrl: body.logoUrl !== undefined ? String(body.logoUrl) : current.logoUrl || '/icons/icon-192.svg',
       announcementText: body.announcementText ?? current.announcementText,
       heroSlides:
         Array.isArray(body.heroSlides) && body.heroSlides.length > 0

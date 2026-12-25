@@ -84,11 +84,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, []);
   const [footerConfig, setFooterConfig] = useState<FooterConfig>(DEFAULT_FOOTER_CONFIG);
+  const [siteLogo, setSiteLogo] = useState<string>('/icons/icon-192.svg');
   const recordedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    try {
+      const cachedLogo = localStorage.getItem('kalasetu_site_logo');
+      if (cachedLogo && isValidLiveImageUrl(cachedLogo)) {
+        setSiteLogo(cachedLogo);
+      }
+    } catch {
+      // ignore
+    }
     apiFetch('/site-settings')
       .then((s) => {
+        const resolvedLogo = s?.logoUrl || s?.footer?.logoUrl;
+        if (resolvedLogo && isValidLiveImageUrl(resolvedLogo)) {
+          setSiteLogo(resolvedLogo);
+          try {
+            localStorage.setItem('kalasetu_site_logo', resolvedLogo);
+          } catch {
+            // ignore
+          }
+        }
         if (s?.footer) {
           setFooterConfig({ ...DEFAULT_FOOTER_CONFIG, ...s.footer });
         }
@@ -255,9 +273,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Left Circular Brand Logo (shifted slightly left, smooth text collapse on scroll) */}
           <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
             <img
-              src="/icons/icon-192.svg"
+              src={siteLogo}
               alt="KalaSetu"
-              className={`rounded-full border border-[#E7DCCB] shrink-0 transition-[width,height] duration-300 ease-out ${
+              className={`rounded-full border border-[#E7DCCB] object-cover shrink-0 transition-[width,height] duration-300 ease-out ${
                 scrolled ? 'w-7 h-7' : 'w-9 h-9'
               }`}
             />
@@ -624,9 +642,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="col-span-2 lg:col-span-4 space-y-2.5 pr-2">
               <div className="flex items-center gap-2">
                 <img
-                  src="/icons/icon-192.svg"
+                  src={siteLogo}
                   alt={footerConfig.brandName || 'KalaSetu'}
-                  className="w-8 h-8 rounded-full border border-[#E7DCCB]"
+                  className="w-8 h-8 rounded-full border border-[#E7DCCB] object-cover"
                 />
                 <strong className="font-serif-display text-base text-[#9C3D24]">
                   {footerConfig.brandName || 'KalaSetu'}

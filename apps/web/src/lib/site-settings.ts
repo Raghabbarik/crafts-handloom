@@ -80,6 +80,7 @@ export interface FooterConfig {
   email: string;
   copyrightText: string;
   overlayOpacity: number;
+  logoUrl?: string;
 }
 
 export interface PublicPagesConfig {
@@ -139,6 +140,7 @@ export interface HomeSectionsConfig {
 }
 
 export interface SiteSettingsConfig {
+  logoUrl?: string;
   announcementText: string;
   heroSlides: HeroSlideConfig[];
   featuredCategories: FeaturedCategoryConfig[];

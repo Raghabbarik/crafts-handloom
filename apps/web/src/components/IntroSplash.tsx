@@ -4,8 +4,17 @@ import { useEffect, useState } from 'react';
 
 export function IntroSplash() {
   const [phase, setPhase] = useState<'init' | 'logo' | 'text' | 'exit' | 'done'>('init');
+  const [logoSrc, setLogoSrc] = useState('/icons/icon-192.svg');
 
   useEffect(() => {
+    try {
+      const savedLogo = localStorage.getItem('kalasetu_site_logo');
+      if (savedLogo && (savedLogo.startsWith('http') || savedLogo.startsWith('/'))) {
+        setLogoSrc(savedLogo);
+      }
+    } catch {
+      // ignore
+    }
     const t1 = setTimeout(() => setPhase('logo'), 40);
     const t2 = setTimeout(() => setPhase('text'), 520);
     const t3 = setTimeout(() => setPhase('exit'), 1350);
@@ -29,9 +38,9 @@ export function IntroSplash() {
     >
       <div className="flex items-center gap-3.5 px-6">
         <img
-          src="/icons/icon-192.svg"
+          src={logoSrc}
           alt="KalaSetu"
-          className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#9C3D24]/30 shadow-md transition-all duration-700 ease-out ${
+          className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#9C3D24]/30 object-cover shadow-md transition-all duration-700 ease-out ${
             phase === 'init'
               ? 'translate-x-[30vw] opacity-0 scale-90'
               : 'translate-x-0 opacity-100 scale-100'

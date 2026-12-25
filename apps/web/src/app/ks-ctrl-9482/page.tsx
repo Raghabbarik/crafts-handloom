@@ -938,6 +938,11 @@ export default function AdminConsolePage() {
       setSiteSettingsDirty(false);
       try {
         sessionStorage.removeItem('kalasetu_admin_site_draft');
+        if (saved?.logoUrl) {
+          localStorage.setItem('kalasetu_site_logo', saved.logoUrl);
+        } else if (payload?.logoUrl) {
+          localStorage.setItem('kalasetu_site_logo', payload.logoUrl);
+        }
       } catch {
         // ignore
       }
@@ -1083,7 +1088,7 @@ export default function AdminConsolePage() {
             <div className="h-16 shrink-0 px-4 flex items-center justify-between border-b-2 border-[#241610] bg-[#FFFDF9]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src="/icons/icon-192.svg"
+                  src={siteSettings.logoUrl || '/icons/icon-192.svg'}
                   alt="KalaSetu"
                   className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
                 />
@@ -1114,7 +1119,7 @@ export default function AdminConsolePage() {
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
                 <img
-                  src="/icons/icon-192.svg"
+                  src={siteSettings.logoUrl || '/icons/icon-192.svg'}
                   alt="KalaSetu"
                   className="w-full h-full rounded-full object-cover"
                 />
@@ -1783,6 +1788,51 @@ export default function AdminConsolePage() {
                 >
                   <Save className="w-4 h-4" /> Save &amp; Publish
                 </button>
+              </div>
+
+              {/* Website Logo Control (Header Bar, Footer, Admin Sidebar & Intro Splash) */}
+              <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={siteSettings.logoUrl || '/icons/icon-192.svg'}
+                      alt="Website Logo"
+                      className="w-10 h-10 rounded-full border border-[#241610]/20 bg-white object-cover shrink-0"
+                    />
+                    <div>
+                      <div className="font-bold text-zinc-900">Website Logo (Header, Footer &amp; Loading Screen)</div>
+                      <div className="text-[11px] text-zinc-500">
+                        Upload or paste a logo URL to update the brand logo across the entire website.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => persistSiteSettings(siteSettings)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 text-black font-bold hover:bg-amber-400"
+                    >
+                      <Save className="w-3.5 h-3.5" /> Save Logo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = { ...siteSettings, logoUrl: '/icons/icon-192.svg' };
+                        setSiteSettings(next);
+                        persistSiteSettings(next);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 font-semibold"
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+                </div>
+                <ImageUploader
+                  folder="admin"
+                  label="Logo Image (Upload, Gallery, or URL)"
+                  value={siteSettings.logoUrl || ''}
+                  onChange={(url) => setSiteSettings({ ...siteSettings, logoUrl: url })}
+                />
               </div>
 
               {/* Compact Top Boxes: Hero Transparency + Promo Banner */}
