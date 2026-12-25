@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   CheckCircle2,
@@ -33,6 +33,7 @@ import {
   UseCurrentLocationButton,
 } from '@/components/LocationAddressBar';
 import { useApp } from '@/context/AppContext';
+import { useSiteLogo } from '@/hooks/useSiteLogo';
 import { apiFetch } from '@/lib/api';
 import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
 import { DEFAULT_SITE_SETTINGS, FeaturedCategoryConfig } from '@/lib/site-settings';
@@ -67,6 +68,7 @@ const INDIAN_BANKS = [
 
 export default function SellerHubPage() {
   const { user, refreshMe, logout } = useApp();
+  const siteLogo = useSiteLogo();
   const [seller, setSeller] = useState<any>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [payouts, setPayouts] = useState<any[]>([]);
@@ -741,9 +743,11 @@ export default function SellerHubPage() {
       <div className="min-h-screen bg-[#121214] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#9C3D24]/30 border border-[#9C3D24] flex items-center justify-center">
-              <Store className="w-5 h-5 text-amber-400" />
-            </div>
+            <img
+              src={siteLogo}
+              alt="TruKala"
+              className="w-10 h-10 rounded-full border border-[#9C3D24] bg-white object-cover shrink-0"
+            />
             <div>
               <h1 className="text-lg font-bold">Seller OTP Verification</h1>
               <p className="text-[11px] text-zinc-400">
@@ -893,7 +897,7 @@ export default function SellerHubPage() {
             <div className="h-16 px-4 flex items-center justify-between border-b-2 border-[#241610]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src="/icons/icon-192.svg"
+                  src={siteLogo}
                   alt="TruKala"
                   className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
                 />
@@ -922,7 +926,7 @@ export default function SellerHubPage() {
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
                 <img
-                  src="/icons/icon-192.svg"
+                  src={siteLogo}
                   alt="TruKala"
                   className="w-full h-full rounded-full object-cover"
                 />

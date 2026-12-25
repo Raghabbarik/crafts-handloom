@@ -3,6 +3,34 @@ import fs from 'fs';
 import path from 'path';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { resolveEmailSender } from '@/lib/email-senders-store';
+import { redisGet } from '@/lib/redis';
+
+let cachedRemoteLogo: { url: string; buffer: Buffer; expiresAt: number } | null = null;
+async function getLiveEmailLogoBuffer(): Promise<Buffer | null> {
+  try {
+    const rawSettings = await redisGet('kalasetu:site_settings').catch(() => null);
+    if (rawSettings) {
+      const parsed = JSON.parse(rawSettings);
+      const url = String(parsed?.logoUrl || parsed?.footer?.logoUrl || '').trim();
+      if (url && /^https?:\/\//i.test(url) && !/\.svg(\?|$)/i.test(url)) {
+        if (cachedRemoteLogo && cachedRemoteLogo.url === url && Date.now() < cachedRemoteLogo.expiresAt) {
+          return cachedRemoteLogo.buffer;
+        }
+        const res = await fetch(url, { signal: AbortSignal.timeout(3000) }).catch(() => null);
+        if (res && res.ok) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (buf.length > 0 && buf.length < 1_500_000) {
+            cachedRemoteLogo = { url, buffer: buf, expiresAt: Date.now() + 5 * 60_000 };
+            return buf;
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return getEmbeddedLogoBuffer();
+}
 
 let cachedLogoBuffer: Buffer | null | undefined;
 function getEmbeddedLogoBuffer(): Buffer | null {
@@ -100,7 +128,7 @@ export async function sendBrandedEmail(params: {
   const domain = smtpUser.split('@')[1] || 'gmail.com';
   const msgId = `<${crypto.randomUUID()}@${domain}>`;
   const appUrl = getPublicAppUrl();
-  const logoBuffer = getEmbeddedLogoBuffer();
+  const logoBuffer = await getLiveEmailLogoBuffer();
   const logoSrc = logoBuffer ? 'cid:trukala-logo' : `${appUrl}/icons/kalasetu-logo.png`;
   const rawImg = (params.imageUrl || '').trim();
   const safeImageUrl =

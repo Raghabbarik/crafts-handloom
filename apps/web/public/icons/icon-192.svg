@@ -1,7 +1,6 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="36" fill="#A33B20"/>
-  <rect x="18" y="18" width="156" height="156" rx="26" fill="none" stroke="#FAF5EC" stroke-width="6" stroke-dasharray="14 8"/>
-  <path d="M56 128 C72 80, 120 80, 136 128" fill="none" stroke="#C98A1E" stroke-width="10" stroke-linecap="round"/>
-  <circle cx="96" cy="70" r="16" fill="#FAF5EC"/>
-  <text x="96" y="158" text-anchor="middle" fill="#FAF5EC" font-family="sans-serif" font-weight="bold" font-size="22">TruKala</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="96" fill="#FBF6EA"/>
+  <circle cx="96" cy="96" r="88" fill="#FBF6EA" stroke="#6E111B" stroke-width="6"/>
+  <text x="96" y="106" text-anchor="middle" fill="#6E111B" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-weight="bold">T</text>
+  <text x="96" y="142" text-anchor="middle" fill="#6E111B" font-family="Arial, sans-serif" font-size="22" font-weight="bold" letter-spacing="1.5">TRUKALA</text>
 </svg>

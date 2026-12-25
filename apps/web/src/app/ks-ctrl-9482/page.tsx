@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   Activity,
@@ -55,6 +55,7 @@ import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
+import { useSiteLogo } from '@/hooks/useSiteLogo';
 import { apiFetch } from '@/lib/api';
 import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
 import {
@@ -101,6 +102,7 @@ type AdminTab =
 
 export default function AdminConsolePage() {
   const { user, refreshMe, logout } = useApp();
+  const liveSiteLogo = useSiteLogo();
   const supabase = createClient();
 
   // Admin Login Form state (Step 1: Email + Password -> Step 2: 3-min Redis Email OTP)
@@ -763,9 +765,11 @@ export default function AdminConsolePage() {
         <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5 text-amber-400" />
-              </div>
+              <img
+                src={liveSiteLogo}
+                alt="TruKala Logo"
+                className="w-10 h-10 rounded-full border border-amber-500/40 bg-white object-cover shrink-0"
+              />
               <div>
                 <h1 className="text-xl font-bold">TruKala Admin Portal</h1>
                 <p className="text-xs text-zinc-400">Restricted Portal · 2-Step Email OTP</p>
@@ -1088,7 +1092,7 @@ export default function AdminConsolePage() {
             <div className="h-16 shrink-0 px-4 flex items-center justify-between border-b-2 border-[#241610] bg-[#FFFDF9]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src={siteSettings.logoUrl || '/icons/icon-192.svg'}
+                  src={siteSettings.logoUrl && siteSettings.logoUrl !== '/icons/icon-192.svg' ? siteSettings.logoUrl : liveSiteLogo}
                   alt="TruKala"
                   className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
                 />
@@ -1119,7 +1123,7 @@ export default function AdminConsolePage() {
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
                 <img
-                  src={siteSettings.logoUrl || '/icons/icon-192.svg'}
+                  src={siteSettings.logoUrl && siteSettings.logoUrl !== '/icons/icon-192.svg' ? siteSettings.logoUrl : liveSiteLogo}
                   alt="TruKala"
                   className="w-full h-full rounded-full object-cover"
                 />

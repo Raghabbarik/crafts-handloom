@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   ArrowLeft,
@@ -17,8 +17,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
+import { useSiteLogo } from '@/hooks/useSiteLogo';
 
 export default function EmployeePortalPage() {
+  const siteLogo = useSiteLogo();
   const [loading, setLoading] = useState(true);
   const [employee, setEmployee] = useState<any>(null);
   const [onboardingCfg, setOnboardingCfg] = useState<any>(null);
@@ -185,7 +187,11 @@ export default function EmployeePortalPage() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <img
-                src={onboardingCfg?.logoUrl || '/icons/icon-192.svg'}
+                src={
+                  onboardingCfg?.logoUrl && onboardingCfg.logoUrl !== '/icons/icon-192.svg'
+                    ? onboardingCfg.logoUrl
+                    : siteLogo
+                }
                 alt="Company Logo"
                 className="w-10 h-10 rounded-full border border-amber-400/50 bg-white object-cover"
               />
@@ -211,7 +217,7 @@ export default function EmployeePortalPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="employee@kalasetu.in"
+                placeholder="employee@trukala.in"
                 className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-[#121214] border border-[#2E2E34] text-white focus:outline-none focus:border-amber-400"
                 required
               />
@@ -248,7 +254,10 @@ export default function EmployeePortalPage() {
   // 2. FIRST-TIME EMPLOYEE ONBOARDING WIZARD (Welcome -> Company Guidelines & Policies)
   if (!employee.onboarded) {
     const companyName = onboardingCfg?.companyName || 'TruKala';
-    const logoUrl = onboardingCfg?.logoUrl || '/icons/icon-192.svg';
+    const logoUrl =
+      onboardingCfg?.logoUrl && onboardingCfg.logoUrl !== '/icons/icon-192.svg'
+        ? onboardingCfg.logoUrl
+        : siteLogo;
     return (
       <div className="min-h-screen bg-[#FDFBF2] flex items-center justify-center p-4">
         <div className="w-full max-w-xl bg-white rounded-3xl border-2 border-[#241610] p-6 sm:p-8 shadow-[0_8px_0_#241610] space-y-6">
@@ -359,9 +368,13 @@ export default function EmployeePortalPage() {
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7DCCB] px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src={onboardingCfg?.logoUrl || '/icons/icon-192.svg'}
+            src={
+              onboardingCfg?.logoUrl && onboardingCfg.logoUrl !== '/icons/icon-192.svg'
+                ? onboardingCfg.logoUrl
+                : siteLogo
+            }
             alt="TruKala"
-            className="w-8 h-8 rounded-full border border-[#241610] shrink-0"
+            className="w-8 h-8 rounded-full border border-[#241610] shrink-0 object-cover"
           />
           <div className="truncate">
             <div className="font-bold text-sm leading-none truncate">
