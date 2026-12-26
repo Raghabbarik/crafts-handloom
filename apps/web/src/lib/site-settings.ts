@@ -1,4 +1,4 @@
-﻿export interface HeroSlideConfig {
+export interface HeroSlideConfig {
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -120,6 +120,11 @@ export interface PublicPagesConfig {
     title: string;
     subtitle: string;
   };
+  faq?: {
+    enabled: boolean;
+    title: string;
+    subtitle: string;
+  };
 }
 
 export interface HomeSectionsConfig {
@@ -136,6 +141,7 @@ export interface HomeSectionsConfig {
   reviewsTitle: string;
   reviewsSubtitle: string;
   showCertifications: boolean;
+  showFaq?: boolean;
   showFooter: boolean;
 }
 
@@ -237,6 +243,11 @@ export const DEFAULT_PUBLIC_PAGES: PublicPagesConfig = {
     title: 'Your Craft Cart',
     subtitle: 'Review your selected handcrafted pieces before checkout.',
   },
+  faq: {
+    enabled: true,
+    title: 'Frequently Asked Questions',
+    subtitle: 'Clear answers about verified Odisha crafts, delivery timelines, Making Story QR cards, and returns.',
+  },
 };
 
 export const DEFAULT_HOME_SECTIONS: HomeSectionsConfig = {
@@ -255,6 +266,7 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionsConfig = {
   reviewsTitle: 'What Our Customers Say',
   reviewsSubtitle: 'Verified reviews from buyers across India',
   showCertifications: true,
+  showFaq: true,
   showFooter: true,
 };
 

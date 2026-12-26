@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CertificationsStrip } from '@/components/CertificationsStrip';
 import { CurvedYellowRibbon } from '@/components/CurvedYellowRibbon';
+import { FaqShowcaseSection } from '@/components/FaqShowcaseSection';
 import { OrangeCloudWave } from '@/components/OrangeCloudWave';
 import { ProductCard } from '@/components/ProductCard';
 import { QrScannerModal } from '@/components/QrScannerModal';
@@ -789,6 +790,12 @@ export default function HomePage() {
       {settings.homeSections?.showCertifications !== false && (
       <ScrollSection skeletonHeight="h-28">
         <CertificationsStrip certifications={settings.certifications || []} />
+      </ScrollSection>
+      )}
+
+      {settings.homeSections?.showFaq !== false && (
+      <ScrollSection skeletonHeight="h-64">
+        <FaqShowcaseSection compact />
       </ScrollSection>
       )}
 
