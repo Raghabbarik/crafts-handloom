@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { LangCode, TRANSLATIONS } from '@/i18n/translations';
@@ -189,7 +189,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const res = await origFetch(input, init);
         const durationMs = Math.round(performance.now() - start);
         const endpoint = urlStr.replace(window.location.origin, '').split('?')[0];
-        if (endpoint.startsWith('/api/')) {
+        // Skip background-tab sleeps (>30s on OK responses) so fake latency spikes don't skew health metrics
+        const skipOutlier = res.ok && (document.hidden || durationMs > 30000);
+        if (endpoint.startsWith('/api/') && !skipOutlier) {
           origFetch('/api/telemetry', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

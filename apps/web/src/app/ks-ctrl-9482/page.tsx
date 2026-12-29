@@ -1080,7 +1080,7 @@ export default function AdminConsolePage() {
     reviews: 'Approve, hide, feature on Home, or delete buyer product reviews',
     'buyer-analytics': 'See top-selling products and where buyers spend the most time',
     support: 'Manage user complaints, improvement messages (Pending / In Process / Solved) & social links',
-    'system-health': 'Live API traffic, slow halts (>1s), component crashes, and API failures',
+    'system-health': 'Live API traffic, slow halts (>5s), component crashes, and API failures',
     'email-campaigns': 'Send individual or bulk personalized emails for offers, ads & updates',
     whatsapp: 'Connect your OpenMessage/OpenWA gateway to message buyers, sellers & admins on WhatsApp',
     'payment-settings': 'Control Razorpay online payments, API keys, and Cash on Delivery',
@@ -5495,7 +5495,7 @@ export default function AdminConsolePage() {
                   <div className="text-lg font-bold mt-1">{telemetryData?.summary?.totalRequests ?? 0}</div>
                 </div>
                 <div className="bg-white rounded-2xl border border-zinc-200 p-4">
-                  <div className="text-zinc-500">Slow Halts (&gt;1s)</div>
+                  <div className="text-zinc-500">Slow Halts (&gt;5s)</div>
                   <div className="text-lg font-bold text-amber-700 mt-1">{telemetryData?.summary?.totalHalts ?? 0}</div>
                 </div>
                 <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex items-center justify-between">
@@ -6942,7 +6942,7 @@ export default function AdminConsolePage() {
                         { l: 'Requests', v: sec?.totalRequests ?? 0, c: 'text-zinc-900' },
                         { l: 'Avg / p95 Latency', v: `${sec?.avgResponseMs ?? 0} / ${sec?.p95Ms ?? 0}ms`, c: 'text-zinc-900' },
                         { l: 'Errors', v: sec?.totalErrors ?? 0, c: 'text-red-700' },
-                        { l: 'Slow Halts (>1s)', v: sec?.totalHalts ?? 0, c: 'text-amber-700' },
+                        { l: 'Slow Halts (>5s)', v: sec?.totalHalts ?? 0, c: 'text-amber-700' },
                       ].map((k) => (
                         <div key={k.l} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
                           <div className="text-[10px] font-semibold text-zinc-500 uppercase">{k.l}</div>
@@ -7043,19 +7043,26 @@ export default function AdminConsolePage() {
               {/* Live Website Performance & Activity KPIs */}
               <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                 {[
-                  {
-                    label: 'AI Health Score',
-                    value: aiAgentData.reports[0]?.healthScore
-                      ? `${aiAgentData.reports[0].healthScore}/100`
-                      : aiAgentData.metrics?.totalErrors > 0
-                        ? `${Math.max(20, 100 - aiAgentData.metrics.totalErrors * 8)}/100`
-                        : '100/100',
-                    tone: 'text-emerald-700',
-                  },
+                  (() => {
+                    const liveScore =
+                      typeof aiAgentData.metrics?.healthScore === 'number'
+                        ? aiAgentData.metrics.healthScore
+                        : aiAgentData.reports[0]?.healthScore ?? 100;
+                    return {
+                      label: 'AI Health Score',
+                      value: `${liveScore}/100`,
+                      tone:
+                        liveScore >= 85
+                          ? 'text-emerald-700'
+                          : liveScore >= 55
+                            ? 'text-amber-700'
+                            : 'text-red-700',
+                    };
+                  })(),
                   { label: 'API Requests', value: aiAgentData.metrics?.totalRequests ?? 0, tone: 'text-zinc-900' },
                   { label: 'Avg Latency', value: `${aiAgentData.metrics?.avgResponseMs ?? 0}ms`, tone: 'text-zinc-900' },
                   { label: 'Live Errors', value: aiAgentData.metrics?.totalErrors ?? 0, tone: 'text-red-700' },
-                  { label: 'Slow Halts (>1s)', value: aiAgentData.metrics?.totalHalts ?? 0, tone: 'text-amber-700' },
+                  { label: 'Slow Halts (>5s)', value: aiAgentData.metrics?.totalHalts ?? 0, tone: 'text-amber-700' },
                   {
                     label: 'Catalog / Orders',
                     value: `${aiAgentData.metrics?.productsCount ?? 0} / ${aiAgentData.metrics?.ordersCount ?? 0}`,

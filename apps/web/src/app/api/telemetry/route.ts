@@ -103,7 +103,7 @@ interface ApiMetric {
   endpoint: string;
   count: number;
   errorCount: number;
-  haltCount: number; // > 1000ms
+  haltCount: number; // > 5000ms
   totalMs: number;
   maxMs: number;
   samplesMs?: number[];
@@ -168,8 +168,12 @@ export async function GET() {
   const allSamples = apis.flatMap((a) => a.samplesMs || []).sort((x, y) => x - y);
   const globalP95Ms = percentile(allSamples, 95);
   const totalRequests = apis.reduce((s, a) => s + a.count, 0);
-  const totalErrors = apis.reduce((s, a) => s + a.errorCount, 0) + store.errors.filter((e) => e.type !== 'halt').length;
+  const totalErrors =
+    apis.reduce((s, a) => s + a.errorCount, 0) +
+    store.errors.filter((e) => e.type === 'component_error' || e.type === 'runtime_error').length;
   const totalHalts = apis.reduce((s, a) => s + a.haltCount, 0);
+  const errorRate = totalRequests > 0 ? totalErrors / totalRequests : 0;
+  const haltRate = totalRequests > 0 ? totalHalts / totalRequests : 0;
 
   return NextResponse.json({
     summary: {
@@ -177,7 +181,7 @@ export async function GET() {
       totalErrors,
       totalHalts,
       p95Ms: globalP95Ms,
-      health: totalErrors > 10 || totalHalts > 5 ? 'DEGRADED' : 'HEALTHY',
+      health: errorRate >= 0.05 || haltRate >= 0.1 ? 'DEGRADED' : 'HEALTHY',
     },
     apis,
     errors: store.errors.slice(0, 60),
@@ -194,18 +198,23 @@ export async function POST(req: NextRequest) {
       if (endpoint === '/api/telemetry') {
         return NextResponse.json({ ok: true });
       }
-      const durationMs = Math.max(0, Number(body.durationMs || 0));
+      const durationMs = Math.max(0, Math.round(Number(body.durationMs || 0)));
       const status = Number(body.status || 200);
       // Treat 401/403 as expected auth rejections rather than server crashes
       const isErr = status >= 400 && status !== 401 && status !== 403;
-      // External SMTP / LLM / upload endpoints naturally take >1s
+      // Ignore extreme background-tab/sleep outliers (>30s on successful responses) so avg latency stays accurate
+      if (!isErr && durationMs > 30000) {
+        return NextResponse.json({ ok: true, ignoredOutlier: true });
+      }
+      // External SMTP / LLM / upload endpoints naturally take longer than normal APIs
       const isSlowExternal =
         endpoint.startsWith('/api/admin-otp') ||
         endpoint.startsWith('/api/seller-otp') ||
         endpoint.startsWith('/api/admin-email') ||
         endpoint.startsWith('/api/ai-agent') ||
         endpoint.startsWith('/api/upload');
-      const isHalt = durationMs > (isSlowExternal ? 6000 : 1000);
+      const haltThresholdMs = isSlowExternal ? 10000 : 5000;
+      const isHalt = durationMs > haltThresholdMs;
 
       const prev = store.apis[endpoint] || {
         endpoint,

@@ -151,18 +151,18 @@ function scoreSeverity(err: any): { severity: IssueSeverity; rank: number; impac
       impact: 'API error affecting user, seller, or admin operation',
     };
   }
-  if (ms >= 3000) {
+  if (ms >= 8000) {
     return {
       severity: 'HIGH',
       rank: 2,
       impact: `Severe slowdown (${ms}ms) risking timeout`,
     };
   }
-  if (type === 'halt' || ms >= 1500) {
+  if (type === 'halt' || ms >= 5000) {
     return {
       severity: 'MEDIUM',
       rank: 3,
-      impact: 'Noticeable slow response exceeding 1s SLA',
+      impact: 'Slow response exceeding 5s SLA',
     };
   }
   return {
@@ -170,6 +170,45 @@ function scoreSeverity(err: any): { severity: IssueSeverity; rank: number; impac
     rank: 4,
     impact: 'Minor warning to monitor',
   };
+}
+
+function computeRateHealth(params: {
+  totalRequests: number;
+  totalErrors: number;
+  totalHalts: number;
+  avgResponseMs: number;
+}): { healthScore: number; status: 'HEALTHY' | 'WARNING' | 'CRITICAL' } {
+  const { totalRequests, totalErrors, totalHalts, avgResponseMs } = params;
+  if (totalRequests === 0) {
+    const score = Math.max(20, 100 - Math.min(60, totalErrors * 10));
+    return {
+      healthScore: score,
+      status: totalErrors >= 3 ? 'CRITICAL' : totalErrors > 0 ? 'WARNING' : 'HEALTHY',
+    };
+  }
+  const errorRate = totalErrors / totalRequests; // e.g. 0.005 = 0.5%
+  const haltRate = totalHalts / totalRequests; // >5s rate
+  // Fair rate-based penalties so large traffic volumes don't stay stuck at 15/100 forever
+  const errorPenalty = Math.min(55, Math.round(errorRate * 600)); // 1% errors = -6, 5% = -30, 9%+ = -55
+  const haltPenalty = Math.min(25, Math.round(haltRate * 150)); // 1% >5s = -2, 10% = -15
+  const latencyPenalty =
+    avgResponseMs > 5000
+      ? 20
+      : avgResponseMs > 3000
+        ? 12
+        : avgResponseMs > 1500
+          ? 6
+          : avgResponseMs > 800
+            ? 2
+            : 0;
+  const healthScore = Math.max(10, Math.min(100, 100 - errorPenalty - haltPenalty - latencyPenalty));
+  const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' =
+    healthScore < 55 || errorRate >= 0.05
+      ? 'CRITICAL'
+      : healthScore < 85 || errorRate >= 0.01 || avgResponseMs > 3000
+        ? 'WARNING'
+        : 'HEALTHY';
+  return { healthScore, status };
 }
 
 function buildSectionMetrics(
@@ -180,7 +219,10 @@ function buildSectionMetrics(
 ): SectionHealthMetrics {
   const totalRequests = sectionApis.reduce((s: number, a: any) => s + Number(a.count || 0), 0);
   const apiErrors = sectionApis.reduce((s: number, a: any) => s + Number(a.errorCount || 0), 0);
-  const runtimeErrors = sectionErrors.filter((e: any) => e.type !== 'halt').length;
+  // Count only non-API client/component crashes here so api_error events are NOT double-counted
+  const runtimeErrors = sectionErrors.filter(
+    (e: any) => e.type === 'component_error' || e.type === 'runtime_error',
+  ).length;
   const totalErrors = apiErrors + runtimeErrors;
   const totalHalts = sectionApis.reduce((s: number, a: any) => s + Number(a.haltCount || 0), 0);
   const avgResponseMs =
@@ -228,14 +270,12 @@ function buildSectionMetrics(
     )
     .slice(0, 30);
 
-  const penalty = Math.min(60, totalErrors * 8) + Math.min(25, totalHalts * 4);
-  const healthScore = Math.max(15, 100 - penalty);
-  const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' =
-    totalErrors >= 5 || healthScore < 55
-      ? 'CRITICAL'
-      : totalErrors > 0 || totalHalts > 0 || healthScore < 85
-        ? 'WARNING'
-        : 'HEALTHY';
+  const { healthScore, status } = computeRateHealth({
+    totalRequests,
+    totalErrors,
+    totalHalts,
+    avgResponseMs,
+  });
 
   return {
     key,
@@ -330,13 +370,22 @@ async function gatherLiveMetrics() {
   const apis = Object.values(telemetry.apis || {}).sort((a: any, b: any) => b.count - a.count);
   const totalRequests = apis.reduce((s: number, a: any) => s + Number(a.count || 0), 0);
   const apiErrors = apis.reduce((s: number, a: any) => s + Number(a.errorCount || 0), 0);
-  const runtimeErrors = (telemetry.errors || []).filter((e: any) => e.type !== 'halt').length;
+  // Only add client/runtime crashes so api_error entries aren't double-counted
+  const runtimeErrors = (telemetry.errors || []).filter(
+    (e: any) => e.type === 'component_error' || e.type === 'runtime_error',
+  ).length;
   const totalErrors = apiErrors + runtimeErrors;
   const totalHalts = apis.reduce((s: number, a: any) => s + Number(a.haltCount || 0), 0);
   const avgResponseMs =
     totalRequests > 0
       ? Math.round(apis.reduce((s: number, a: any) => s + Number(a.totalMs || 0), 0) / totalRequests)
       : 0;
+  const overallHealth = computeRateHealth({
+    totalRequests,
+    totalErrors,
+    totalHalts,
+    avgResponseMs,
+  });
 
   const slowestApis = [...apis]
     .map((a: any) => ({
@@ -396,6 +445,8 @@ async function gatherLiveMetrics() {
   const adminSubAdmin = buildSectionMetrics('admin_subadmin', 'Admin & Sub-Admin Console', adminSubAdminApis, adminSubAdminErrors);
 
   return {
+    healthScore: overallHealth.healthScore,
+    status: overallHealth.status,
     totalRequests,
     totalErrors,
     totalHalts,
@@ -471,42 +522,41 @@ function buildFallbackAnalysis(
   problems: string[];
   improvements: string[];
 } {
-  const penalty = Math.min(60, metrics.totalErrors * 8) + Math.min(25, metrics.totalHalts * 4);
-  const healthScore = Math.max(15, 100 - penalty);
-  const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' =
-    metrics.totalErrors >= 5 || healthScore < 55
-      ? 'CRITICAL'
-      : metrics.totalErrors > 0 || metrics.totalHalts > 0 || healthScore < 85
-        ? 'WARNING'
-        : 'HEALTHY';
+  const { healthScore, status } = computeRateHealth({
+    totalRequests: metrics.totalRequests,
+    totalErrors: metrics.totalErrors,
+    totalHalts: metrics.totalHalts,
+    avgResponseMs: metrics.avgResponseMs,
+  });
 
   const problems: string[] = [];
   if (metrics.totalErrors > 0) {
-    problems.push(`Detected ${metrics.totalErrors} API/runtime error event(s) in telemetry.`);
+    const rate = metrics.totalRequests > 0 ? ((metrics.totalErrors / metrics.totalRequests) * 100).toFixed(2) : '0';
+    problems.push(`Detected ${metrics.totalErrors} unique API/runtime error event(s) (${rate}% error rate).`);
   }
   if (metrics.totalHalts > 0) {
-    problems.push(`Detected ${metrics.totalHalts} slow response halt(s) exceeding 1000ms.`);
+    problems.push(`Detected ${metrics.totalHalts} slow response halt(s) exceeding 5000ms (5s SLA).`);
   }
   for (const err of metrics.recentErrors.slice(0, 3)) {
     problems.push(`[${err.type}] ${err.source}: ${err.message}`);
   }
   if (problems.length === 0) {
-    problems.push('No active API errors, slow halts, or component crashes detected right now.');
+    problems.push('No active API errors, slow halts (>5s), or component crashes detected right now.');
   }
 
   const improvements: string[] = [];
   const NON_CACHEABLE_PREFIXES = ['/api/admin-otp', '/api/seller-otp', '/api/admin-email', '/api/ai-agent', '/api/upload'];
   const cacheableSlow = metrics.slowestApis.find(
-    (a) => a.maxMs > 1000 && !NON_CACHEABLE_PREFIXES.some((p) => a.endpoint.startsWith(p)),
+    (a) => a.maxMs > 5000 && !NON_CACHEABLE_PREFIXES.some((p) => a.endpoint.startsWith(p)),
   );
   if (cacheableSlow) {
     improvements.push(
-      `Cache or optimize ${cacheableSlow.endpoint} (peak ${cacheableSlow.maxMs}ms) using Redis TTL caching.`,
+      `Cache or optimize ${cacheableSlow.endpoint} (peak ${cacheableSlow.maxMs}ms) using Redis/in-memory TTL caching.`,
     );
   }
   if (metrics.slowestApis.some((a) => NON_CACHEABLE_PREFIXES.some((p) => a.endpoint.startsWith(p)))) {
     improvements.push(
-      'External SMTP/AI endpoints (/api/admin-otp, /api/admin-email, /api/ai-agent) naturally take >1s — do NOT cache OTPs; keep rate limits enabled.',
+      'External SMTP/AI endpoints (/api/admin-otp, /api/admin-email, /api/ai-agent) naturally take longer — do NOT cache OTPs; keep rate limits enabled.',
     );
   }
   if (metrics.mostTimeSpent.length > 0) {
@@ -593,7 +643,8 @@ async function callGemini(promptText: string): Promise<{ text: string | null; no
           contents: [{ parts: [{ text: promptText }] }],
           generationConfig: {
             temperature: 0.15,
-            maxOutputTokens: 900,
+            maxOutputTokens: 1600,
+            responseMimeType: 'application/json',
           },
         }),
         signal: AbortSignal.timeout(12000),
@@ -629,6 +680,15 @@ function parseAiJson(raw: string) {
   try {
     return JSON.parse(cleaned);
   } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1));
+      } catch {
+        return null;
+      }
+    }
     return null;
   }
 }
@@ -774,7 +834,7 @@ Admin question: "${customPrompt}"
 Stored Context Memory: ${JSON.stringify(memoryContext)}
 Live metrics: ${JSON.stringify(metrics)}`
         : `You are TruKala's autonomous AI Site Health & Performance Agent monitoring an Odisha handloom & handicrafts e-commerce marketplace.
-Review the live API telemetry, errors, slow halts (>1000ms), buyer activity, AND your Stored Context Memory (past snapshots & decisions) below.
+Review the live API telemetry, errors, slow halts (>5000ms), buyer activity, AND your Stored Context Memory (past snapshots & decisions) below.
 Be strictly factual and consistent with your prior baseline unless metrics actually changed.
 Respond in strict JSON ONLY (no markdown fences):
 {"status":"HEALTHY|WARNING|CRITICAL","healthScore":0-100,"summary":"2-sentence factual summary comparing with previous checks if available","problems":["specific error or problem 1","..."],"improvements":["concrete improvement 1","..."]}
@@ -796,14 +856,20 @@ Live metrics: ${JSON.stringify(metrics)}`;
     const scopedIssues = scopedSection
       ? scopedSection.prioritizedIssues.slice(0, 6).map((i) => `[${i.severity}] ${i.source}: ${i.message}`)
       : [];
-    const summary =
-      typeof parsed?.summary === 'string' && parsed.summary.trim()
+    const parsedSummary =
+      typeof parsed?.summary === 'string' && parsed.summary.trim() && !parsed.summary.trim().startsWith('{')
         ? parsed.summary.trim()
-        : aiRes.text && !parsed
-          ? aiRes.text.trim().slice(0, 1200)
-          : scopedSection
-            ? `${scopedSection.label} is ${scopedSection.status} (${scopedSection.healthScore}/100) with ${scopedSection.totalErrors} error(s), ${scopedSection.totalHalts} slow halt(s), and p95 latency ${scopedSection.p95Ms}ms across ${scopedSection.totalRequests} requests.`
-            : fallback.summary;
+        : '';
+    const plainAiText =
+      aiRes.text && !parsed && !aiRes.text.trim().startsWith('{') && !aiRes.text.trim().startsWith('```')
+        ? aiRes.text.trim().slice(0, 1200)
+        : '';
+    const summary =
+      parsedSummary ||
+      plainAiText ||
+      (scopedSection
+        ? `${scopedSection.label} is ${scopedSection.status} (${scopedSection.healthScore}/100) with ${scopedSection.totalErrors} unique error(s), ${scopedSection.totalHalts} slow halt(s) (>5s), and p95 latency ${scopedSection.p95Ms}ms across ${scopedSection.totalRequests} requests.`
+        : fallback.summary);
     const problems: string[] = Array.isArray(parsed?.problems) && !scopedSection
       ? parsed.problems.map(String).filter(Boolean)
       : scopedSection
