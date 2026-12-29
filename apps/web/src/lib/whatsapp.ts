@@ -2,6 +2,7 @@ import { redisGet, redisSet } from '@/lib/redis';
 
 const WHATSAPP_CONFIG_KEY = 'kalasetu:whatsapp_config';
 const TTL_1_YEAR = 60 * 60 * 24 * 365;
+let memWhatsAppConfig: Partial<WhatsAppConfig> | null = null;
 
 export interface WhatsAppConfig {
   enabled: boolean;
@@ -51,11 +52,12 @@ export function formatWhatsAppChatId(phoneOrChatId: string): string {
 }
 
 export async function readWhatsAppConfig(): Promise<WhatsAppConfig> {
-  let stored: Partial<WhatsAppConfig> = {};
+  let stored: Partial<WhatsAppConfig> = memWhatsAppConfig ? { ...memWhatsAppConfig } : {};
   try {
     const raw = await redisGet(WHATSAPP_CONFIG_KEY);
     if (raw) {
       stored = JSON.parse(raw);
+      memWhatsAppConfig = stored;
     }
   } catch {
     // ignore
@@ -89,6 +91,7 @@ export async function readWhatsAppConfig(): Promise<WhatsAppConfig> {
 }
 
 export async function writeWhatsAppConfig(next: WhatsAppConfig): Promise<void> {
+  memWhatsAppConfig = { ...next };
   await redisSet(WHATSAPP_CONFIG_KEY, JSON.stringify(next), TTL_1_YEAR).catch(() => undefined);
 }
 
