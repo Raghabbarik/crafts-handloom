@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sendBrandedEmail, sendSupportTicketEmail } from '@/lib/email';
 import { checkRateLimit, redisGet, redisSet } from '@/lib/redis';
 import { containsSensitiveUserDataQuery, requireAdmin, sanitizeEmail, stripDangerousKeys } from '@/lib/security';
+import { sendSupportWhatsAppNotifications } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -223,6 +224,14 @@ export async function POST(req: NextRequest) {
         subject: ticket.subject,
       }).catch(() => undefined);
     }
+
+    sendSupportWhatsAppNotifications({
+      ticketCode: ticket.ticketCode,
+      name: ticket.name,
+      phone: ticket.phone,
+      subject: ticket.subject,
+      type: ticket.type,
+    }).catch(() => undefined);
 
     return NextResponse.json({ ok: true, ticket });
   } catch (err: any) {

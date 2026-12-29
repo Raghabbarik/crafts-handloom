@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import { readStoredOrders, writeStoredOrders } from '@/lib/orders-store';
 import { getAdminSession, stripDangerousKeys } from '@/lib/security';
+import { sendOrderWhatsAppNotifications } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -198,6 +199,42 @@ export async function POST(req: NextRequest) {
         itemSummary,
         totalInr: orderRecord.totalInr,
         deliveryAddress: addrStr || 'Verified delivery address',
+      }).catch(() => undefined);
+    }
+
+    // Send WhatsApp order notifications to Buyer, Seller(s), and Admin(s) (non-blocking)
+    {
+      const firstItem = sellerOrders[0]?.items?.[0];
+      const totalItemsCount = sellerOrders.reduce(
+        (sum, so) => sum + (so.items || []).reduce((s: number, it: any) => s + Number(it.quantity || 1), 0),
+        0,
+      );
+      const itemSummary = firstItem
+        ? `${firstItem.productName} x ${firstItem.quantity}${totalItemsCount > firstItem.quantity ? ` (+${totalItemsCount - firstItem.quantity} more)` : ''}`
+        : `${totalItemsCount} handcrafted item(s)`;
+      const addrStr = [
+        orderRecord.deliveryAddress.addressLine,
+        orderRecord.deliveryAddress.city,
+        orderRecord.deliveryAddress.state,
+        orderRecord.deliveryAddress.pincode,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      sendOrderWhatsAppNotifications({
+        orderNumber: orderRecord.orderNumber,
+        buyerName: orderRecord.recipientName,
+        buyerPhone: orderRecord.recipientMobile,
+        itemSummary,
+        totalInr: orderRecord.totalInr,
+        deliveryAddress: addrStr || 'Verified delivery address',
+        sellerPhones: sellerOrders
+          .map((so) => ({
+            phone: String(so.seller?.phone || so.seller?.mobile || ''),
+            shopName: String(so.seller?.shopName || 'TruKala Seller'),
+            subOrderNumber: so.subOrderNumber,
+            amountInr: so.amountInr,
+          }))
+          .filter((s) => Boolean(s.phone)),
       }).catch(() => undefined);
     }
 

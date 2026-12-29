@@ -50,6 +50,7 @@ import { useEffect, useState } from 'react';
 import { AdminBuyersSection } from '@/components/AdminBuyersSection';
 import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
 import { AdminEmployeesSection, EmployeeSubTab } from '@/components/AdminEmployeesSection';
+import { AdminWhatsAppSection } from '@/components/AdminWhatsAppSection';
 import { BestSellingAnalytics } from '@/components/BestSellingAnalytics';
 import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { ImageUploader } from '@/components/ImageUploader';
@@ -96,6 +97,7 @@ type AdminTab =
   | 'payouts'
   | 'payment-settings'
   | 'email-campaigns'
+  | 'whatsapp'
   | 'system-health'
   | 'buyer-analytics'
   | 'support'
@@ -1000,6 +1002,7 @@ export default function AdminConsolePage() {
       { key: 'admin-profile', label: 'Admin Profile', icon: UserPlus, desc: 'Active session & admin accounts' },
       { key: 'certifications', label: 'Certifications', icon: Award, desc: 'Platform verification certificates & badges' },
       { key: 'ai-agent', label: 'AI Health & Agent', icon: Bot, desc: 'Performance, improvements & Gemini email alerts' },
+      { key: 'whatsapp', label: 'WhatsApp Gateway', icon: MessageSquare, desc: 'OpenWA alerts for buyers, sellers & admins' },
       { key: 'site-editor', label: 'Public Site Editor', icon: Edit3, desc: 'Hero slides, categories & footer editor' },
       { key: 'system-health', label: 'System Health & APIs', icon: Activity, desc: 'Live API calls, halts & error logs' },
       { key: 'payment-settings', label: 'Payment Controls', icon: CreditCard, desc: 'Razorpay & Cash on Delivery controls' },
@@ -1073,6 +1076,7 @@ export default function AdminConsolePage() {
     support: 'Manage user complaints, improvement messages (Pending / In Process / Solved) & social links',
     'system-health': 'Live API traffic, slow halts (>1s), component crashes, and API failures',
     'email-campaigns': 'Send individual or bulk personalized emails for offers, ads & updates',
+    whatsapp: 'Connect your OpenMessage/OpenWA gateway to message buyers, sellers & admins on WhatsApp',
     'payment-settings': 'Control Razorpay online payments, API keys, and Cash on Delivery',
     'admin-profile': 'View your admin profile and create new Admin login credentials (with 2-step OTP)',
     'ai-agent': 'Gemini AI monitor for site performance, activity, errors, improvements & automated email alerts',
@@ -5829,6 +5833,11 @@ export default function AdminConsolePage() {
           )}
 
           {/* EMAIL CAMPAIGNS TAB (Company Senders + Individual & Bulk Personalized Offers / Ads / Messages) */}
+          {/* WHATSAPP GATEWAY (OpenMessage / OpenWA) */}
+          {tab === 'whatsapp' && (
+            <AdminWhatsAppSection onToast={(text) => setMsg(text)} />
+          )}
+
           {tab === 'email-campaigns' && (
             <div className="space-y-4 text-xs">
               {/* Company Sender Emails & App Passwords Manager */}
@@ -6800,24 +6809,25 @@ export default function AdminConsolePage() {
                 </div>
               </div>
 
-              {/* SEPARATE HEALTH SUB-SECTIONS: ALL vs USER & SELLER vs ADMIN & SUB-ADMIN */}
-              <div className="flex flex-wrap items-center gap-2 bg-white rounded-2xl border border-zinc-200 p-2">
+              {/* SEPARATE HEALTH SLIDES: ALL vs USER & SELLER vs ADMIN & SUB-ADMIN */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-zinc-200 p-2">
+                <div className="flex flex-wrap items-center gap-2">
                 {[
                   {
                     key: 'all' as const,
-                    label: 'All Systems Overview',
+                    label: '1. All Systems Overview',
                     badge: `${aiAgentData.metrics?.totalErrors ?? 0} err · ${aiAgentData.metrics?.totalHalts ?? 0} slow`,
                     score: aiAgentData.reports[0]?.healthScore ?? 100,
                   },
                   {
                     key: 'user_seller' as const,
-                    label: 'User & Seller Health',
+                    label: '2. User & Seller Health',
                     badge: `${aiAgentData.metrics?.userSeller?.totalErrors ?? 0} err · ${aiAgentData.metrics?.userSeller?.totalHalts ?? 0} slow`,
                     score: aiAgentData.metrics?.userSeller?.healthScore ?? 100,
                   },
                   {
                     key: 'admin_subadmin' as const,
-                    label: 'Admin & Sub-Admin Health',
+                    label: '3. Admin & Sub-Admin Health',
                     badge: `${aiAgentData.metrics?.adminSubAdmin?.totalErrors ?? 0} err · ${aiAgentData.metrics?.adminSubAdmin?.totalHalts ?? 0} slow`,
                     score: aiAgentData.metrics?.adminSubAdmin?.healthScore ?? 100,
                   },
@@ -6849,6 +6859,41 @@ export default function AdminConsolePage() {
                     </button>
                   );
                 })}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Previous slide"
+                    onClick={() => {
+                      const order: Array<'all' | 'user_seller' | 'admin_subadmin'> = [
+                        'all',
+                        'user_seller',
+                        'admin_subadmin',
+                      ];
+                      const idx = order.indexOf(aiSubSection);
+                      setAiSubSection(order[(idx - 1 + order.length) % order.length]);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-bold text-zinc-700"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next slide"
+                    onClick={() => {
+                      const order: Array<'all' | 'user_seller' | 'admin_subadmin'> = [
+                        'all',
+                        'user_seller',
+                        'admin_subadmin',
+                      ];
+                      const idx = order.indexOf(aiSubSection);
+                      setAiSubSection(order[(idx + 1) % order.length]);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-bold text-zinc-700"
+                  >
+                    Next <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               {/* FOCUSED DEEP-DIVE PRIORITY PANEL WHEN USER/SELLER OR ADMIN/SUB-ADMIN IS SELECTED */}
@@ -6986,6 +7031,9 @@ export default function AdminConsolePage() {
                 );
               })()}
 
+              {/* SLIDE 1 ONLY: All Systems Overview (KPIs, Alert Emails, AI Messages & Memory) */}
+              {aiSubSection === 'all' && (
+              <div className="space-y-5">
               {/* Live Website Performance & Activity KPIs */}
               <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                 {[
@@ -7467,6 +7515,8 @@ export default function AdminConsolePage() {
                     </div>
                   </div>
                 </div>
+              )}
+              </div>
               )}
             </div>
           )}

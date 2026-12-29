@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendBrandedEmail } from '@/lib/email';
 import { redisDel, redisGet, redisSet } from '@/lib/redis';
+import { notifyAdminsWhatsApp, readWhatsAppConfig } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,6 +85,14 @@ async function maybeSendAutoAlert(params: {
         bodyText: `[${severity}] ${sectionLabel} · ${params.source}: ${params.message}`,
         isTransactional: true,
       }).catch(() => undefined);
+    }
+
+    // Also notify Admins via WhatsApp if enabled
+    const waCfg = await readWhatsAppConfig().catch(() => null);
+    if (waCfg?.enabled && waCfg.autoAiAlerts) {
+      await notifyAdminsWhatsApp(
+        `⚠️ *[${severity} Alert] ${sectionLabel}*\nSource: ${params.source}\n${params.message}`,
+      ).catch(() => undefined);
     }
   } catch {
     // non-fatal
