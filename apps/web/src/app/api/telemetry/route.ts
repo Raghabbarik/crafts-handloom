@@ -1,10 +1,94 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sendBrandedEmail } from '@/lib/email';
 import { redisDel, redisGet, redisSet } from '@/lib/redis';
 
 export const dynamic = 'force-dynamic';
 
 const KEY = 'kalasetu:telemetry';
+const AI_CONFIG_KEY = 'kalasetu:ai_agent_config';
 const TTL_7_DAYS = 60 * 60 * 24 * 7;
+
+function getSectionLabel(source: string): string {
+  const s = String(source || '').toLowerCase();
+  if (
+    s.startsWith('/api/admin') ||
+    s.startsWith('/api/site-settings') ||
+    s.startsWith('/api/employees') ||
+    s.startsWith('/api/ai-agent') ||
+    s.startsWith('/api/telemetry') ||
+    s.startsWith('/api/health') ||
+    s.startsWith('/api/payment-settings') ||
+    s.startsWith('/api/analytics') ||
+    s.includes('/ks-ctrl-') ||
+    s.includes('/ks-desk-') ||
+    s.includes('/admin')
+  ) {
+    return 'Admin & Sub-Admin Console';
+  }
+  return 'User & Seller Storefront';
+}
+
+async function maybeSendAutoAlert(params: {
+  source: string;
+  kind: 'api_error' | 'halt' | 'component_error' | 'runtime_error';
+  message: string;
+  status?: number;
+}) {
+  try {
+    const rawCfg = await redisGet(AI_CONFIG_KEY);
+    if (!rawCfg) return;
+    const cfg = JSON.parse(rawCfg);
+    if (!cfg?.autoEmailEnabled) return;
+
+    const list: string[] = Array.isArray(cfg.alertEmails)
+      ? cfg.alertEmails
+      : cfg.alertEmail
+        ? [String(cfg.alertEmail)]
+        : [];
+    const recipients = Array.from(
+      new Set(list.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))),
+    );
+    if (recipients.length === 0) return;
+
+    // 5-minute cooldown per source+kind so live spikes alert immediately without inbox flooding
+    const cdKey = `kalasetu:ai_auto_cd:${params.kind}:${params.source.replace(/[^a-z0-9_-]/gi, '_')}`;
+    const cooled = await redisGet(cdKey);
+    if (cooled) return;
+    await redisSet(cdKey, '1', 300).catch(() => undefined);
+
+    const sectionLabel = getSectionLabel(params.source);
+    const severity =
+      params.kind === 'component_error' || params.kind === 'runtime_error' || (params.status && params.status >= 500)
+        ? 'CRITICAL'
+        : params.kind === 'api_error'
+          ? 'HIGH'
+          : 'MEDIUM';
+
+    for (const to of recipients) {
+      await sendBrandedEmail({
+        to,
+        recipientName: 'TruKala Admin',
+        subject: `[Auto Alert · ${severity}] ${sectionLabel}: ${params.source}`,
+        heading: `${severity} Alert — ${sectionLabel}`,
+        bodyHtml: `
+          <p>TruKala AI Health Monitor automatically detected a problem:</p>
+          <div style="background:#FBF4E4;border:1px solid #6E111B;border-radius:10px;padding:14px 16px;margin:12px 0;">
+            <div><strong>Section:</strong> ${sectionLabel}</div>
+            <div><strong>Type:</strong> ${params.kind}</div>
+            <div><strong>Source:</strong> ${params.source}</div>
+            ${params.status ? `<div><strong>HTTP Status:</strong> ${params.status}</div>` : ''}
+            <div><strong>Details:</strong> ${params.message}</div>
+          </div>
+          <p style="font-size:12px;color:#6F5E53;">Further alerts for this endpoint are paused for 5 minutes to avoid duplicates.</p>
+        `,
+        bodyText: `[${severity}] ${sectionLabel} · ${params.source}: ${params.message}`,
+        isTransactional: true,
+      }).catch(() => undefined);
+    }
+  } catch {
+    // non-fatal
+  }
+}
 
 interface ApiMetric {
   endpoint: string;
@@ -142,27 +226,42 @@ export async function POST(req: NextRequest) {
       };
 
       if (isErr || isHalt) {
+        const msgText = isErr
+          ? `HTTP ${status}: ${body.message || 'API request failed'}`
+          : `Slow response / halt (${durationMs}ms)`;
         store.errors.unshift({
           id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           type: isErr ? 'api_error' : 'halt',
           source: endpoint,
           status,
-          message: isErr
-            ? `HTTP ${status}: ${body.message || 'API request failed'}`
-            : `Slow response / halt (${durationMs}ms)`,
+          message: msgText,
           at: new Date().toISOString(),
         });
         store.errors = store.errors.slice(0, 100);
+        void maybeSendAutoAlert({
+          source: endpoint,
+          kind: isErr ? 'api_error' : 'halt',
+          status,
+          message: msgText,
+        });
       }
     } else {
+      const errType = body.type === 'component_error' ? 'component_error' : 'runtime_error';
+      const errSource = String(body.source || 'Client UI');
+      const errMsg = String(body.message || 'Unknown error');
       store.errors.unshift({
         id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        type: body.type === 'component_error' ? 'component_error' : 'runtime_error',
-        source: String(body.source || 'Client UI'),
-        message: String(body.message || 'Unknown error'),
+        type: errType,
+        source: errSource,
+        message: errMsg,
         at: new Date().toISOString(),
       });
       store.errors = store.errors.slice(0, 100);
+      void maybeSendAutoAlert({
+        source: errSource,
+        kind: errType,
+        message: errMsg,
+      });
     }
 
     await writeTelemetry(store);

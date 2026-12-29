@@ -65,12 +65,15 @@ import {
 import {
   AdvertisementConfig,
   DEFAULT_AD_ROTATION,
+  DEFAULT_FAQ_HIGHLIGHTS,
+  DEFAULT_FAQ_ITEMS,
   DEFAULT_FOOTER_CONFIG,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_INVOICE_CONFIG,
   DEFAULT_PUBLIC_PAGES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TRUST_ITEMS,
+  FaqItemConfig,
   SiteSettingsConfig,
 } from '@/lib/site-settings';
 import { createClient } from '@/utils/supabase/client';
@@ -127,10 +130,13 @@ export default function AdminConsolePage() {
   const [employeesMenuHover, setEmployeesMenuHover] = useState(false);
   const [employeesMenuPinned, setEmployeesMenuPinned] = useState(false);
   // AI Health & Performance Agent state
+  const [aiSubSection, setAiSubSection] = useState<'all' | 'user_seller' | 'admin_subadmin'>('all');
+  const [newAlertEmail, setNewAlertEmail] = useState('');
   const [aiAgentData, setAiAgentData] = useState<{
     config: {
       autoEmailEnabled: boolean;
       alertEmail: string;
+      alertEmails?: string[];
       errorThreshold: number;
       haltThreshold: number;
       geminiConfigured: boolean;
@@ -142,6 +148,7 @@ export default function AdminConsolePage() {
     config: {
       autoEmailEnabled: true,
       alertEmail: 'rraghabbarik@gmail.com',
+      alertEmails: ['rraghabbarik@gmail.com'],
       errorThreshold: 1,
       haltThreshold: 2,
       geminiConfigured: true,
@@ -2526,6 +2533,236 @@ export default function AdminConsolePage() {
                 </div>
               </div>
 
+              {/* FAQ PAGE & HOMEPAGE FAQ EDITOR */}
+              {(() => {
+                const faqState = {
+                  ...DEFAULT_PUBLIC_PAGES.faq!,
+                  ...(siteSettings.pages?.faq || {}),
+                  highlights:
+                    Array.isArray(siteSettings.pages?.faq?.highlights) &&
+                    siteSettings.pages!.faq!.highlights!.length > 0
+                      ? siteSettings.pages!.faq!.highlights!
+                      : DEFAULT_FAQ_HIGHLIGHTS,
+                  items:
+                    Array.isArray(siteSettings.pages?.faq?.items) &&
+                    siteSettings.pages!.faq!.items!.length > 0
+                      ? siteSettings.pages!.faq!.items!
+                      : DEFAULT_FAQ_ITEMS,
+                };
+                const updateFaq = (patch: Partial<typeof faqState>) => {
+                  setSiteSettings({
+                    ...siteSettings,
+                    pages: {
+                      ...DEFAULT_PUBLIC_PAGES,
+                      ...(siteSettings.pages || {}),
+                      faq: { ...faqState, ...patch },
+                    },
+                  });
+                };
+                return (
+                  <div className="bg-orange-50/40 rounded-xl border border-orange-200 p-4 space-y-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-zinc-900">FAQ Page Editor (/faq &amp; Homepage)</div>
+                        <p className="text-[11px] text-zinc-500">
+                          Edit the FAQ heading, left coral highlight cards, and right accordion Q&amp;As directly from Admin.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <label className="flex items-center gap-1.5 font-semibold text-zinc-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={faqState.enabled !== false}
+                            onChange={(e) => updateFaq({ enabled: e.target.checked })}
+                          />
+                          Enable /faq Page
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => persistSiteSettings(siteSettings)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FF6B35] text-white font-bold hover:bg-[#E55825]"
+                        >
+                          <Save className="w-3.5 h-3.5" /> Save FAQ &amp; Publish
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-semibold text-zinc-700">FAQ Title</label>
+                        <input
+                          value={faqState.title}
+                          onChange={(e) => updateFaq({ title: e.target.value })}
+                          className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-semibold text-zinc-700">FAQ Subtitle</label>
+                        <input
+                          value={faqState.subtitle}
+                          onChange={(e) => updateFaq({ subtitle: e.target.value })}
+                          className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Left Highlight Cards Editor */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="font-bold text-zinc-800">
+                          Left Highlight Cards ({faqState.highlights.length})
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateFaq({
+                              highlights: [
+                                ...faqState.highlights,
+                                { q: 'New highlight question?', a: 'Short helpful answer shown in the coral card.' },
+                              ],
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white font-semibold text-[11px]"
+                        >
+                          + Add Highlight Card
+                        </button>
+                      </div>
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {faqState.highlights.map((card: FaqItemConfig, idx: number) => (
+                          <div key={`faq-hl-${idx}`} className="bg-white rounded-xl border border-orange-200 p-2.5 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-bold text-[#FF6B35]">Card #{idx + 1}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateFaq({
+                                    highlights: faqState.highlights.filter((_: any, i: number) => i !== idx),
+                                  })
+                                }
+                                className="text-[10px] font-bold text-red-600 hover:underline"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                            <input
+                              value={card.q}
+                              onChange={(e) => {
+                                const next = [...faqState.highlights];
+                                next[idx] = { ...next[idx], q: e.target.value };
+                                updateFaq({ highlights: next });
+                              }}
+                              placeholder="Card Question"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 text-xs font-semibold"
+                            />
+                            <textarea
+                              rows={2}
+                              value={card.a}
+                              onChange={(e) => {
+                                const next = [...faqState.highlights];
+                                next[idx] = { ...next[idx], a: e.target.value };
+                                updateFaq({ highlights: next });
+                              }}
+                              placeholder="Short Answer"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 text-[11px]"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Right Accordion Q&A Items Editor */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="font-bold text-zinc-800">
+                          Accordion Questions &amp; Answers ({faqState.items.length})
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateFaq({
+                              items: [
+                                ...faqState.items,
+                                { q: 'New FAQ question?', a: 'Write the detailed answer here.' },
+                              ],
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white font-semibold text-[11px]"
+                        >
+                          + Add FAQ Item
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {faqState.items.map((item: FaqItemConfig, idx: number) => (
+                          <div key={`faq-item-${idx}`} className="bg-white rounded-xl border border-zinc-200 p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold text-zinc-500">FAQ #{idx + 1}</span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => {
+                                    const next = [...faqState.items];
+                                    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                    updateFaq({ items: next });
+                                  }}
+                                  className="px-1.5 py-0.5 rounded border border-zinc-300 text-[10px] disabled:opacity-30"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === faqState.items.length - 1}
+                                  onClick={() => {
+                                    const next = [...faqState.items];
+                                    [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                    updateFaq({ items: next });
+                                  }}
+                                  className="px-1.5 py-0.5 rounded border border-zinc-300 text-[10px] disabled:opacity-30"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateFaq({
+                                      items: faqState.items.filter((_: any, i: number) => i !== idx),
+                                    })
+                                  }
+                                  className="text-[10px] font-bold text-red-600 hover:underline"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                            <input
+                              value={item.q}
+                              onChange={(e) => {
+                                const next = [...faqState.items];
+                                next[idx] = { ...next[idx], q: e.target.value };
+                                updateFaq({ items: next });
+                              }}
+                              placeholder="Question"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 text-xs font-semibold"
+                            />
+                            <textarea
+                              rows={2}
+                              value={item.a}
+                              onChange={(e) => {
+                                const next = [...faqState.items];
+                                next[idx] = { ...next[idx], a: e.target.value };
+                                updateFaq({ items: next });
+                              }}
+                              placeholder="Answer"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 text-[11px]"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* ALL PUBLIC PAGES & HOME SECTIONS CONTROL */}
               <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-4 space-y-4">
                 <div>
@@ -2548,6 +2785,7 @@ export default function AdminConsolePage() {
                       { key: 'showHowItWorks', label: 'How TruKala Works' },
                       { key: 'showReviews', label: 'Buyer Reviews' },
                       { key: 'showCertifications', label: 'Certifications' },
+                      { key: 'showFaq', label: 'FAQ Section' },
                       { key: 'showFooter', label: 'Website Footer' },
                     ].map((sec) => {
                       const hs = { ...DEFAULT_HOME_SECTIONS, ...(siteSettings.homeSections || {}) };
@@ -6472,7 +6710,7 @@ export default function AdminConsolePage() {
                   </div>
                   <h2 className="text-lg font-bold">Website Performance, Activity &amp; AI Messages</h2>
                   <p className="text-[11px] text-zinc-200 max-w-2xl">
-                    Reads live API telemetry, errors, slow halts (&gt;1s), and buyer activity. Generates improvement recommendations and emails alerts directly to your admin inbox.
+                    Separate health inspection for <strong>User &amp; Seller</strong> vs <strong>Admin &amp; Sub-Admin</strong>, with priority-ranked issues and multi-email auto/manual alerts.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -6486,7 +6724,7 @@ export default function AdminConsolePage() {
                         const res = await fetch('/api/ai-agent', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ action: 'analyze', sendEmail: false }),
+                          body: JSON.stringify({ action: 'analyze', scope: aiSubSection, sendEmail: false }),
                         });
                         const data = await res.json();
                         if (data?.ok) {
@@ -6497,8 +6735,8 @@ export default function AdminConsolePage() {
                             memory: data.memory || prev.memory,
                           }));
                           setMsg(
-                            `AI Audit complete! Score: ${data.report?.healthScore}/100 (${data.report?.status})${
-                              data.emailSent ? ` · Alert emailed to ${data.report?.emailTo}` : ''
+                            `Manual AI Check complete (${aiSubSection})! Score: ${data.report?.healthScore}/100 (${data.report?.status})${
+                              data.emailSent ? ` · Auto-emailed to ${data.report?.emailTo}` : ''
                             }`,
                           );
                         } else {
@@ -6511,7 +6749,7 @@ export default function AdminConsolePage() {
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold border border-white/20 disabled:opacity-60"
                   >
                     <Bot className="w-4 h-4" />
-                    {aiRunning ? 'Analyzing...' : 'Run AI Audit'}
+                    {aiRunning ? 'Analyzing...' : 'Manual Check (No Email)'}
                   </button>
                   <button
                     type="button"
@@ -6520,13 +6758,18 @@ export default function AdminConsolePage() {
                       setAiRunning(true);
                       setMsg('');
                       try {
+                        const list =
+                          aiAgentData.config.alertEmails && aiAgentData.config.alertEmails.length > 0
+                            ? aiAgentData.config.alertEmails
+                            : [aiAgentData.config.alertEmail].filter(Boolean);
                         const res = await fetch('/api/ai-agent', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             action: 'analyze',
+                            scope: aiSubSection,
                             sendEmail: true,
-                            emailTo: aiAgentData.config.alertEmail,
+                            alertEmails: list,
                           }),
                         });
                         const data = await res.json();
@@ -6539,7 +6782,7 @@ export default function AdminConsolePage() {
                           }));
                           setMsg(
                             data.emailSent
-                              ? `AI report emailed directly to ${data.report?.emailTo || aiAgentData.config.alertEmail}!`
+                              ? `Report emailed directly to ${data.report?.emailTo || list.join(', ')}!`
                               : `Audit finished, email failed: ${data.emailError || 'Check SMTP config'}`,
                           );
                         } else {
@@ -6552,10 +6795,196 @@ export default function AdminConsolePage() {
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold disabled:opacity-60"
                   >
                     <Mail className="w-4 h-4" />
-                    Run Audit &amp; Email Report
+                    Manual Check &amp; Email All
                   </button>
                 </div>
               </div>
+
+              {/* SEPARATE HEALTH SUB-SECTIONS: ALL vs USER & SELLER vs ADMIN & SUB-ADMIN */}
+              <div className="flex flex-wrap items-center gap-2 bg-white rounded-2xl border border-zinc-200 p-2">
+                {[
+                  {
+                    key: 'all' as const,
+                    label: 'All Systems Overview',
+                    badge: `${aiAgentData.metrics?.totalErrors ?? 0} err · ${aiAgentData.metrics?.totalHalts ?? 0} slow`,
+                    score: aiAgentData.reports[0]?.healthScore ?? 100,
+                  },
+                  {
+                    key: 'user_seller' as const,
+                    label: 'User & Seller Health',
+                    badge: `${aiAgentData.metrics?.userSeller?.totalErrors ?? 0} err · ${aiAgentData.metrics?.userSeller?.totalHalts ?? 0} slow`,
+                    score: aiAgentData.metrics?.userSeller?.healthScore ?? 100,
+                  },
+                  {
+                    key: 'admin_subadmin' as const,
+                    label: 'Admin & Sub-Admin Health',
+                    badge: `${aiAgentData.metrics?.adminSubAdmin?.totalErrors ?? 0} err · ${aiAgentData.metrics?.adminSubAdmin?.totalHalts ?? 0} slow`,
+                    score: aiAgentData.metrics?.adminSubAdmin?.healthScore ?? 100,
+                  },
+                ].map((sec) => {
+                  const active = aiSubSection === sec.key;
+                  return (
+                    <button
+                      key={sec.key}
+                      type="button"
+                      onClick={() => setAiSubSection(sec.key)}
+                      className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition ${
+                        active
+                          ? 'bg-[#18181B] text-amber-300 border-[#18181B]'
+                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <span>{sec.label}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          sec.score < 60
+                            ? 'bg-red-100 text-red-800'
+                            : sec.score < 85
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {sec.score}/100 · {sec.badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* FOCUSED DEEP-DIVE PRIORITY PANEL WHEN USER/SELLER OR ADMIN/SUB-ADMIN IS SELECTED */}
+              {aiSubSection !== 'all' && (() => {
+                const sec =
+                  aiSubSection === 'user_seller'
+                    ? aiAgentData.metrics?.userSeller
+                    : aiAgentData.metrics?.adminSubAdmin;
+                const issues = sec?.prioritizedIssues || [];
+                const apis = sec?.slowestApis || [];
+                return (
+                  <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
+                      <div>
+                        <h3 className="text-sm font-bold text-zinc-900">
+                          {aiSubSection === 'user_seller'
+                            ? 'User & Seller Storefront — Priority Diagnostics'
+                            : 'Admin & Sub-Admin Console — Priority Diagnostics'}
+                        </h3>
+                        <p className="text-[11px] text-zinc-500">
+                          Problems are automatically sorted <strong>CRITICAL → HIGH → MEDIUM → LOW</strong> so you fix the most important issues first.
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                          sec?.status === 'CRITICAL'
+                            ? 'bg-red-100 text-red-800'
+                            : sec?.status === 'WARNING'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {sec?.status || 'HEALTHY'} · {sec?.healthScore ?? 100}/100
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      {[
+                        { l: 'Health Score', v: `${sec?.healthScore ?? 100}/100`, c: 'text-emerald-700' },
+                        { l: 'Requests', v: sec?.totalRequests ?? 0, c: 'text-zinc-900' },
+                        { l: 'Avg / p95 Latency', v: `${sec?.avgResponseMs ?? 0} / ${sec?.p95Ms ?? 0}ms`, c: 'text-zinc-900' },
+                        { l: 'Errors', v: sec?.totalErrors ?? 0, c: 'text-red-700' },
+                        { l: 'Slow Halts (>1s)', v: sec?.totalHalts ?? 0, c: 'text-amber-700' },
+                      ].map((k) => (
+                        <div key={k.l} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                          <div className="text-[10px] font-semibold text-zinc-500 uppercase">{k.l}</div>
+                          <div className={`text-lg font-bold mt-0.5 ${k.c}`}>{k.v}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid lg:grid-cols-2 gap-4">
+                      {/* Prioritized Problems (Most Important First) */}
+                      <div className="space-y-2">
+                        <div className="font-bold text-zinc-800 text-xs">
+                          Priority Issues ({issues.length}) — Fix Top Items First
+                        </div>
+                        {issues.length === 0 ? (
+                          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                            No active errors or slow halts in this section.
+                          </div>
+                        ) : (
+                          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                            {issues.map((it: any) => (
+                              <div key={it.id} className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                      it.severity === 'CRITICAL'
+                                        ? 'bg-red-600 text-white'
+                                        : it.severity === 'HIGH'
+                                          ? 'bg-orange-500 text-white'
+                                          : it.severity === 'MEDIUM'
+                                            ? 'bg-amber-200 text-amber-900'
+                                            : 'bg-zinc-200 text-zinc-700'
+                                    }`}
+                                  >
+                                    {it.severity}
+                                  </span>
+                                  <span className="text-[10px] text-zinc-400">
+                                    {it.at ? new Date(it.at).toLocaleString() : ''}
+                                  </span>
+                                </div>
+                                <div className="font-bold text-zinc-900 text-[11px] break-all">{it.source}</div>
+                                <div className="text-[11px] text-zinc-700">{it.message}</div>
+                                <div className="text-[10px] text-zinc-500 italic">Impact: {it.impact}</div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Endpoint Latency Table */}
+                      <div className="space-y-2">
+                        <div className="font-bold text-zinc-800 text-xs">
+                          API Endpoints in This Section ({apis.length})
+                        </div>
+                        {apis.length === 0 ? (
+                          <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-500 text-xs">
+                            No endpoint traffic recorded in this section yet.
+                          </div>
+                        ) : (
+                          <div className="overflow-x-auto border border-zinc-200 rounded-xl">
+                            <table className="w-full text-[11px]">
+                              <thead className="bg-zinc-100 text-zinc-600 uppercase text-[10px]">
+                                <tr>
+                                  <th className="text-left px-2.5 py-2">Endpoint</th>
+                                  <th className="text-right px-2 py-2">Avg/p95</th>
+                                  <th className="text-right px-2 py-2">Err</th>
+                                  <th className="text-right px-2 py-2">Slow</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-zinc-100">
+                                {apis.map((ep: any) => (
+                                  <tr key={ep.endpoint} className="hover:bg-zinc-50">
+                                    <td className="px-2.5 py-2 font-mono text-[10px] break-all">{ep.endpoint}</td>
+                                    <td className="px-2.5 py-2 text-right whitespace-nowrap">
+                                      {ep.avgMs}/{ep.p95Ms}ms
+                                    </td>
+                                    <td className={`px-2.5 py-2 text-right font-bold ${ep.errorCount > 0 ? 'text-red-600' : 'text-zinc-400'}`}>
+                                      {ep.errorCount}
+                                    </td>
+                                    <td className={`px-2.5 py-2 text-right font-bold ${ep.haltCount > 0 ? 'text-amber-600' : 'text-zinc-400'}`}>
+                                      {ep.haltCount}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Live Website Performance & Activity KPIs */}
               <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
@@ -6639,20 +7068,93 @@ export default function AdminConsolePage() {
                     />
                     Auto-send email alert on errors / halts
                   </label>
-                  <div>
-                    <label className="font-semibold text-zinc-600">Alert Email Recipient</label>
-                    <input
-                      type="email"
-                      value={aiAgentData.config.alertEmail}
-                      onChange={(e) =>
-                        setAiAgentData((prev) => ({
-                          ...prev,
-                          config: { ...prev.config, alertEmail: e.target.value },
-                        }))
-                      }
-                      className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-                      required
-                    />
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-zinc-600">
+                      Alert Email Recipients (Auto &amp; Manual Reports)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="email"
+                        value={newAlertEmail}
+                        onChange={(e) => setNewAlertEmail(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const clean = newAlertEmail.trim().toLowerCase();
+                            if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return;
+                            const curr =
+                              aiAgentData.config.alertEmails && aiAgentData.config.alertEmails.length > 0
+                                ? aiAgentData.config.alertEmails
+                                : [aiAgentData.config.alertEmail].filter(Boolean);
+                            if (!curr.includes(clean)) {
+                              const nextList = [...curr, clean];
+                              setAiAgentData((prev) => ({
+                                ...prev,
+                                config: { ...prev.config, alertEmails: nextList, alertEmail: nextList[0] },
+                              }));
+                            }
+                            setNewAlertEmail('');
+                          }
+                        }}
+                        placeholder="Add admin email & click +"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clean = newAlertEmail.trim().toLowerCase();
+                          if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+                            setMsg('Enter a valid email address to add.');
+                            return;
+                          }
+                          const curr =
+                            aiAgentData.config.alertEmails && aiAgentData.config.alertEmails.length > 0
+                              ? aiAgentData.config.alertEmails
+                              : [aiAgentData.config.alertEmail].filter(Boolean);
+                          if (!curr.includes(clean)) {
+                            const nextList = [...curr, clean];
+                            setAiAgentData((prev) => ({
+                              ...prev,
+                              config: { ...prev.config, alertEmails: nextList, alertEmail: nextList[0] },
+                            }));
+                          }
+                          setNewAlertEmail('');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#9C3D24] text-white font-bold hover:bg-[#7D2E19]"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {(aiAgentData.config.alertEmails && aiAgentData.config.alertEmails.length > 0
+                        ? aiAgentData.config.alertEmails
+                        : [aiAgentData.config.alertEmail].filter(Boolean)
+                      ).map((em) => (
+                        <span
+                          key={em}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-zinc-800"
+                        >
+                          {em}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const curr =
+                                aiAgentData.config.alertEmails && aiAgentData.config.alertEmails.length > 0
+                                  ? aiAgentData.config.alertEmails
+                                  : [aiAgentData.config.alertEmail].filter(Boolean);
+                              const nextList = curr.filter((x) => x !== em);
+                              setAiAgentData((prev) => ({
+                                ...prev,
+                                config: { ...prev.config, alertEmails: nextList, alertEmail: nextList[0] || '' },
+                              }));
+                            }}
+                            className="text-red-600 font-bold hover:text-red-800"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -6816,9 +7318,34 @@ export default function AdminConsolePage() {
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] text-zinc-400">
-                              {new Date(rep.createdAt).toLocaleString()}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch('/api/ai-agent', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      action: 'send-report',
+                                      reportId: rep.id,
+                                      alertEmails: aiAgentData.config.alertEmails,
+                                    }),
+                                  });
+                                  const d = await res.json();
+                                  setMsg(
+                                    d.emailSent
+                                      ? `Report sent to ${(d.emailRecipients || []).join(', ')}`
+                                      : `Failed to email report: ${d.emailError || 'SMTP error'}`,
+                                  );
+                                }}
+                                className="px-2 py-0.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-900"
+                              >
+                                Email All
+                              </button>
+                              <span className="text-[10px] text-zinc-400">
+                                {new Date(rep.createdAt).toLocaleString()}
+                              </span>
+                            </div>
                           </div>
 
                           {rep.prompt && (

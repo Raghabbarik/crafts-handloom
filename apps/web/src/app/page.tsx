@@ -793,9 +793,15 @@ export default function HomePage() {
       </ScrollSection>
       )}
 
-      {settings.homeSections?.showFaq !== false && (
+      {settings.homeSections?.showFaq !== false && settings.pages?.faq?.enabled !== false && (
       <ScrollSection skeletonHeight="h-64">
-        <FaqShowcaseSection compact />
+        <FaqShowcaseSection
+          compact
+          title={settings.pages?.faq?.title}
+          subtitle={settings.pages?.faq?.subtitle}
+          highlights={settings.pages?.faq?.highlights}
+          items={settings.pages?.faq?.items}
+        />
       </ScrollSection>
       )}
 

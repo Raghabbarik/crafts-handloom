@@ -83,6 +83,11 @@ export interface FooterConfig {
   logoUrl?: string;
 }
 
+export interface FaqItemConfig {
+  q: string;
+  a: string;
+}
+
 export interface PublicPagesConfig {
   explore: {
     enabled: boolean;
@@ -124,6 +129,8 @@ export interface PublicPagesConfig {
     enabled: boolean;
     title: string;
     subtitle: string;
+    highlights?: FaqItemConfig[];
+    items?: FaqItemConfig[];
   };
 }
 
@@ -204,6 +211,48 @@ export const DEFAULT_TRUST_ITEMS = [
   'DIRECT VILLAGE DELIVERY',
 ];
 
+export const DEFAULT_FAQ_HIGHLIGHTS: FaqItemConfig[] = [
+  {
+    q: 'How does TruKala verify every craft?',
+    a: 'Every artisan workshop is field-verified and each piece includes a Making Story with a scannable QR card.',
+  },
+  {
+    q: 'What makes TruKala different from other marketplaces?',
+    a: 'We connect you directly with Odisha’s village weavers and artisans with zero middlemen and full maker attribution.',
+  },
+  {
+    q: 'How can I track or scan my craft order?',
+    a: 'Track live shipments in Orders and scan the parcel QR Making Story card to meet the maker behind your piece.',
+  },
+];
+
+export const DEFAULT_FAQ_ITEMS: FaqItemConfig[] = [
+  {
+    q: 'How do you verify handmade authenticity and craft origin?',
+    a: 'Every listed craft includes verified maker details, village origin, materials used, and crafting duration. Each parcel ships with a QR Making Story Card linking directly to the artisan’s story.',
+  },
+  {
+    q: 'Do you deliver all across India, and how long does it take?',
+    a: 'Yes, we ship pan-India from Odisha village workshops. Ready-to-ship orders dispatch in 1–2 business days and typically arrive in 4–7 business days.',
+  },
+  {
+    q: 'What is the return and replacement policy?',
+    a: 'We offer a 7-day return window for damaged, defective, or mismatched items. You can submit a return request directly from your Orders page or contact TruKala Support.',
+  },
+  {
+    q: 'How is pricing determined for handloom & handicrafts?',
+    a: 'Prices reflect authentic raw materials (Sambalpuri cotton, tussar silk, natural dyes, bell metal) and fair artisan wages, without middleman markups.',
+  },
+  {
+    q: 'Are online payments and user accounts secure?',
+    a: 'Yes. Online payments run through Razorpay with idempotency protection, passwords are salted and hashed on the server, and personal data is never shared with other users.',
+  },
+  {
+    q: 'How can artisans or weavers join TruKala as sellers?',
+    a: 'Odisha weavers, painters, and handicraft makers can apply from the Seller / Artisan tab on the Login page. After verification, they can list products and manage orders in the Seller Hub.',
+  },
+];
+
 export const DEFAULT_PUBLIC_PAGES: PublicPagesConfig = {
   explore: {
     enabled: true,
@@ -247,6 +296,8 @@ export const DEFAULT_PUBLIC_PAGES: PublicPagesConfig = {
     enabled: true,
     title: 'Frequently Asked Questions',
     subtitle: 'Clear answers about verified Odisha crafts, delivery timelines, Making Story QR cards, and returns.',
+    highlights: DEFAULT_FAQ_HIGHLIGHTS,
+    items: DEFAULT_FAQ_ITEMS,
   },
 };
 

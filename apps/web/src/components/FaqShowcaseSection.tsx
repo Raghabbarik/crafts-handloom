@@ -3,71 +3,38 @@
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-
-export interface FaqHighlightCard {
-  q: string;
-  a: string;
-}
-
-export interface FaqAccordionItem {
-  q: string;
-  a: string;
-}
-
-const HIGHLIGHT_CARDS: FaqHighlightCard[] = [
-  {
-    q: 'How does TruKala verify every craft?',
-    a: 'Every artisan workshop is field-verified and each piece includes a Making Story with a scannable QR card.',
-  },
-  {
-    q: 'What makes TruKala different from other marketplaces?',
-    a: 'We connect you directly with Odisha’s village weavers and artisans with zero middlemen and full maker attribution.',
-  },
-  {
-    q: 'How can I track or scan my craft order?',
-    a: 'Track live shipments in Orders and scan the parcel QR Making Story card to meet the maker behind your piece.',
-  },
-];
-
-const ACCORDION_ITEMS: FaqAccordionItem[] = [
-  {
-    q: 'How do you verify handmade authenticity and craft origin?',
-    a: 'Every listed craft includes verified maker details, village origin, materials used, and crafting duration. Each parcel ships with a QR Making Story Card linking directly to the artisan’s story.',
-  },
-  {
-    q: 'Do you deliver all across India, and how long does it take?',
-    a: 'Yes, we ship pan-India from Odisha village workshops. Ready-to-ship orders dispatch in 1–2 business days and typically arrive in 4–7 business days.',
-  },
-  {
-    q: 'What is the return and replacement policy?',
-    a: 'We offer a 7-day return window for damaged, defective, or mismatched items. You can submit a return request directly from your Orders page or contact TruKala Support.',
-  },
-  {
-    q: 'How is pricing determined for handloom & handicrafts?',
-    a: 'Prices reflect authentic raw materials (Sambalpuri cotton, tussar silk, natural dyes, bell metal) and fair artisan wages, without middleman markups.',
-  },
-  {
-    q: 'Are online payments and user accounts secure?',
-    a: 'Yes. Online payments run through Razorpay with idempotency protection, passwords are salted and hashed on the server, and personal data is never shared with other users.',
-  },
-  {
-    q: 'How can artisans or weavers join TruKala as sellers?',
-    a: 'Odisha weavers, painters, and handicraft makers can apply from the Seller / Artisan tab on the Login page. After verification, they can list products and manage orders in the Seller Hub.',
-  },
-];
+import {
+  DEFAULT_FAQ_HIGHLIGHTS,
+  DEFAULT_FAQ_ITEMS,
+  FaqItemConfig,
+} from '@/lib/site-settings';
 
 export function FaqShowcaseSection({
   title = 'Frequently Asked Questions',
   subtitle = 'Clear answers about verified Odisha crafts, delivery timelines, Making Story QR cards, and returns.',
+  highlights,
+  items,
   compact = false,
 }: {
   title?: string;
   subtitle?: string;
+  highlights?: FaqItemConfig[];
+  items?: FaqItemConfig[];
   compact?: boolean;
 }) {
-  const [selectedCard, setSelectedCard] = useState<number>(1);
-  const [openIdx, setOpenIdx] = useState<number | null>(2);
-  const featured = HIGHLIGHT_CARDS[selectedCard] || HIGHLIGHT_CARDS[0];
+  const highlightCards =
+    Array.isArray(highlights) && highlights.length > 0 ? highlights : DEFAULT_FAQ_HIGHLIGHTS;
+  const accordionItems =
+    Array.isArray(items) && items.length > 0 ? items : DEFAULT_FAQ_ITEMS;
+
+  const [selectedCard, setSelectedCard] = useState<number>(
+    highlightCards.length > 1 ? 1 : 0,
+  );
+  const [openIdx, setOpenIdx] = useState<number | null>(
+    accordionItems.length > 2 ? 2 : accordionItems.length > 0 ? 0 : null,
+  );
+  const safeSelected = Math.min(selectedCard, Math.max(0, highlightCards.length - 1));
+  const featured = highlightCards[safeSelected] || highlightCards[0];
 
   return (
     <section
@@ -86,10 +53,10 @@ export function FaqShowcaseSection({
         </div>
 
         <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          {/* Left Column: 3 Highlight Summary Cards */}
+          {/* Left Column: Highlight Summary Cards */}
           <div className="lg:col-span-4 space-y-3.5">
-            {HIGHLIGHT_CARDS.map((card, idx) => {
-              const active = selectedCard === idx;
+            {highlightCards.map((card, idx) => {
+              const active = safeSelected === idx;
               return (
                 <button
                   key={idx}
@@ -129,22 +96,22 @@ export function FaqShowcaseSection({
 
           {/* Right Column: Featured Header + Clean Accordion List */}
           <div className="lg:col-span-8 bg-white rounded-3xl border border-[#EFE5D8] shadow-[0_10px_30px_rgba(36,22,16,0.05)] p-5 sm:p-7 space-y-5">
-            {/* Top Featured Highlight Answer */}
-            <div className="flex items-start gap-3.5 pb-4 border-b border-[#EFE5D8]">
-              <span className="w-8 h-8 rounded-lg bg-[#FFF0EA] text-[#FF6B35] flex items-center justify-center shrink-0 mt-0.5">
-                <ArrowUpRight className="w-4 h-4" />
-              </span>
-              <div className="space-y-1">
-                <div className="text-sm sm:text-base font-extrabold text-[#18181B]">
-                  {featured.q}
+            {featured && (
+              <div className="flex items-start gap-3.5 pb-4 border-b border-[#EFE5D8]">
+                <span className="w-8 h-8 rounded-lg bg-[#FFF0EA] text-[#FF6B35] flex items-center justify-center shrink-0 mt-0.5">
+                  <ArrowUpRight className="w-4 h-4" />
+                </span>
+                <div className="space-y-1">
+                  <div className="text-sm sm:text-base font-extrabold text-[#18181B]">
+                    {featured.q}
+                  </div>
+                  <p className="text-xs text-[#6F5E53] leading-relaxed">{featured.a}</p>
                 </div>
-                <p className="text-xs text-[#6F5E53] leading-relaxed">{featured.a}</p>
               </div>
-            </div>
+            )}
 
-            {/* Accordion Rows */}
             <div className="divide-y divide-[#EFE5D8]">
-              {ACCORDION_ITEMS.map((item, idx) => {
+              {accordionItems.map((item, idx) => {
                 const isOpen = openIdx === idx;
                 return (
                   <div key={idx} className="py-3.5 first:pt-1 last:pb-1">

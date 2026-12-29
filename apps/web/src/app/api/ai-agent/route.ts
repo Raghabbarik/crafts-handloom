@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendBrandedEmail } from '@/lib/email';
 import { readAiAgentMemory, recordAiCheckAndDecision } from '@/lib/ai-agent-memory';
@@ -16,14 +16,52 @@ const TTL_30_DAYS = 60 * 60 * 24 * 30;
 interface AgentConfig {
   autoEmailEnabled: boolean;
   alertEmail: string;
+  alertEmails: string[];
   errorThreshold: number;
   haltThreshold: number;
+}
+
+type IssueSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+interface PrioritizedIssue {
+  id: string;
+  severity: IssueSeverity;
+  priorityRank: number; // 1 = highest
+  type: string;
+  source: string;
+  status?: number;
+  message: string;
+  impact: string;
+  at: string;
+}
+
+interface SectionHealthMetrics {
+  key: 'user_seller' | 'admin_subadmin';
+  label: string;
+  healthScore: number;
+  status: 'HEALTHY' | 'WARNING' | 'CRITICAL';
+  totalRequests: number;
+  totalErrors: number;
+  totalHalts: number;
+  avgResponseMs: number;
+  p95Ms: number;
+  slowestApis: Array<{
+    endpoint: string;
+    count: number;
+    avgMs: number;
+    maxMs: number;
+    p95Ms: number;
+    errorCount: number;
+    haltCount: number;
+  }>;
+  prioritizedIssues: PrioritizedIssue[];
 }
 
 interface AgentReport {
   id: string;
   createdAt: string;
   kind: 'audit' | 'chat';
+  scope?: 'all' | 'user_seller' | 'admin_subadmin';
   prompt?: string;
   status: 'HEALTHY' | 'WARNING' | 'CRITICAL';
   healthScore: number;
@@ -34,16 +72,185 @@ interface AgentReport {
   aiNote?: string;
   emailSent: boolean;
   emailTo?: string;
+  emailRecipients?: string[];
   emailError?: string;
 }
 
+const DEFAULT_ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'rraghabbarik@gmail.com';
 let memConfig: AgentConfig = {
   autoEmailEnabled: true,
-  alertEmail: process.env.ADMIN_EMAIL || 'rraghabbarik@gmail.com',
+  alertEmail: DEFAULT_ADMIN_EMAIL,
+  alertEmails: DEFAULT_ADMIN_EMAIL ? [DEFAULT_ADMIN_EMAIL] : [],
   errorThreshold: 1,
   haltThreshold: 2,
 };
 let memReports: AgentReport[] = [];
+
+function normalizeEmailList(input: unknown, fallbackEmail = ''): string[] {
+  const raw: string[] = [];
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      if (typeof item === 'string') raw.push(item);
+    }
+  } else if (typeof input === 'string') {
+    raw.push(...input.split(/[,;\n]+/));
+  }
+  if (fallbackEmail) raw.push(fallbackEmail);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const e of raw) {
+    const clean = e.trim().toLowerCase();
+    if (clean && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function classifySource(source: string): 'admin_subadmin' | 'user_seller' {
+  const s = String(source || '').toLowerCase();
+  if (
+    s.startsWith('/api/admin') ||
+    s.startsWith('/api/site-settings') ||
+    s.startsWith('/api/employees') ||
+    s.startsWith('/api/ai-agent') ||
+    s.startsWith('/api/telemetry') ||
+    s.startsWith('/api/health') ||
+    s.startsWith('/api/payment-settings') ||
+    s.startsWith('/api/analytics') ||
+    s.includes('/ks-ctrl-') ||
+    s.includes('/ks-desk-') ||
+    s.includes('/admin') ||
+    s.includes('sub-admin') ||
+    s.includes('subadmin')
+  ) {
+    return 'admin_subadmin';
+  }
+  return 'user_seller';
+}
+
+function scoreSeverity(err: any): { severity: IssueSeverity; rank: number; impact: string } {
+  const status = Number(err.status || 0);
+  const type = String(err.type || '');
+  const msg = String(err.message || '').toLowerCase();
+  const msMatch = msg.match(/\((\d+)ms\)/);
+  const ms = msMatch ? Number(msMatch[1]) : 0;
+
+  if (status >= 500 || type === 'component_error' || type === 'runtime_error') {
+    return {
+      severity: 'CRITICAL',
+      rank: 1,
+      impact: status >= 500 ? 'Server crash / failed request blocking workflow' : 'UI crash interrupting active session',
+    };
+  }
+  if (type === 'api_error' || status >= 400) {
+    return {
+      severity: 'HIGH',
+      rank: 2,
+      impact: 'API error affecting user, seller, or admin operation',
+    };
+  }
+  if (ms >= 3000) {
+    return {
+      severity: 'HIGH',
+      rank: 2,
+      impact: `Severe slowdown (${ms}ms) risking timeout`,
+    };
+  }
+  if (type === 'halt' || ms >= 1500) {
+    return {
+      severity: 'MEDIUM',
+      rank: 3,
+      impact: 'Noticeable slow response exceeding 1s SLA',
+    };
+  }
+  return {
+    severity: 'LOW',
+    rank: 4,
+    impact: 'Minor warning to monitor',
+  };
+}
+
+function buildSectionMetrics(
+  key: 'user_seller' | 'admin_subadmin',
+  label: string,
+  sectionApis: any[],
+  sectionErrors: any[],
+): SectionHealthMetrics {
+  const totalRequests = sectionApis.reduce((s: number, a: any) => s + Number(a.count || 0), 0);
+  const apiErrors = sectionApis.reduce((s: number, a: any) => s + Number(a.errorCount || 0), 0);
+  const runtimeErrors = sectionErrors.filter((e: any) => e.type !== 'halt').length;
+  const totalErrors = apiErrors + runtimeErrors;
+  const totalHalts = sectionApis.reduce((s: number, a: any) => s + Number(a.haltCount || 0), 0);
+  const avgResponseMs =
+    totalRequests > 0
+      ? Math.round(sectionApis.reduce((s: number, a: any) => s + Number(a.totalMs || 0), 0) / totalRequests)
+      : 0;
+  const allSamples = sectionApis.flatMap((a: any) => (Array.isArray(a.samplesMs) ? a.samplesMs : [])).sort((x: number, y: number) => x - y);
+  const p95Ms =
+    allSamples.length > 0
+      ? allSamples[Math.min(allSamples.length - 1, Math.max(0, Math.ceil(0.95 * allSamples.length) - 1))]
+      : sectionApis.reduce((m: number, a: any) => Math.max(m, Number(a.p95Ms || a.maxMs || 0)), 0);
+
+  const slowestApis = [...sectionApis]
+    .map((a: any) => ({
+      endpoint: a.endpoint,
+      count: Number(a.count || 0),
+      avgMs: a.count > 0 ? Math.round(a.totalMs / a.count) : 0,
+      maxMs: Number(a.maxMs || 0),
+      p95Ms: Number(a.p95Ms || a.maxMs || 0),
+      errorCount: Number(a.errorCount || 0),
+      haltCount: Number(a.haltCount || 0),
+    }))
+    .sort((a, b) => b.errorCount - a.errorCount || b.maxMs - a.maxMs)
+    .slice(0, 10);
+
+  const prioritizedIssues: PrioritizedIssue[] = sectionErrors
+    .map((e: any, idx: number) => {
+      const sev = scoreSeverity(e);
+      return {
+        id: e.id || `${key}-err-${idx}`,
+        severity: sev.severity,
+        priorityRank: sev.rank,
+        type: String(e.type || 'api_error'),
+        source: String(e.source || 'unknown'),
+        status: e.status,
+        message: String(e.message || 'Unknown issue'),
+        impact: sev.impact,
+        at: String(e.at || new Date().toISOString()),
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.priorityRank - b.priorityRank ||
+        new Date(b.at).getTime() - new Date(a.at).getTime(),
+    )
+    .slice(0, 30);
+
+  const penalty = Math.min(60, totalErrors * 8) + Math.min(25, totalHalts * 4);
+  const healthScore = Math.max(15, 100 - penalty);
+  const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' =
+    totalErrors >= 5 || healthScore < 55
+      ? 'CRITICAL'
+      : totalErrors > 0 || totalHalts > 0 || healthScore < 85
+        ? 'WARNING'
+        : 'HEALTHY';
+
+  return {
+    key,
+    label,
+    healthScore,
+    status,
+    totalRequests,
+    totalErrors,
+    totalHalts,
+    avgResponseMs,
+    p95Ms,
+    slowestApis,
+    prioritizedIssues,
+  };
+}
 
 function getSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -60,7 +267,16 @@ async function readConfig(): Promise<AgentConfig> {
     const raw = await redisGet(CONFIG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { ...memConfig, ...parsed };
+      const alertEmails = normalizeEmailList(
+        parsed.alertEmails,
+        parsed.alertEmail || memConfig.alertEmail,
+      );
+      return {
+        ...memConfig,
+        ...parsed,
+        alertEmails,
+        alertEmail: alertEmails[0] || memConfig.alertEmail,
+      };
     }
   } catch {
     // ignore
@@ -171,6 +387,14 @@ async function gatherLiveMetrics() {
     }
   }
 
+  const userSellerApis = apis.filter((a: any) => classifySource(a.endpoint) === 'user_seller');
+  const adminSubAdminApis = apis.filter((a: any) => classifySource(a.endpoint) === 'admin_subadmin');
+  const userSellerErrors = (telemetry.errors || []).filter((e: any) => classifySource(e.source) === 'user_seller');
+  const adminSubAdminErrors = (telemetry.errors || []).filter((e: any) => classifySource(e.source) === 'admin_subadmin');
+
+  const userSeller = buildSectionMetrics('user_seller', 'User & Seller Storefront', userSellerApis, userSellerErrors);
+  const adminSubAdmin = buildSectionMetrics('admin_subadmin', 'Admin & Sub-Admin Console', adminSubAdminApis, adminSubAdminErrors);
+
   return {
     totalRequests,
     totalErrors,
@@ -178,6 +402,8 @@ async function gatherLiveMetrics() {
     avgResponseMs,
     slowestApis,
     recentErrors,
+    userSeller,
+    adminSubAdmin,
     mostTimeSpent,
     ordersCount,
     productsCount,
@@ -442,12 +668,17 @@ export async function POST(req: NextRequest) {
 
     if (action === 'save-config') {
       const prev = await readConfig();
+      const alertEmails = normalizeEmailList(
+        body.alertEmails !== undefined ? body.alertEmails : prev.alertEmails,
+        String(body.alertEmail || '').trim() || (Array.isArray(body.alertEmails) ? '' : prev.alertEmail),
+      );
       const next: AgentConfig = {
         autoEmailEnabled:
           typeof body.autoEmailEnabled === 'boolean'
             ? body.autoEmailEnabled
             : prev.autoEmailEnabled,
-        alertEmail: String(body.alertEmail || prev.alertEmail || '').trim(),
+        alertEmails: alertEmails.length > 0 ? alertEmails : prev.alertEmails,
+        alertEmail: alertEmails[0] || prev.alertEmail || DEFAULT_ADMIN_EMAIL,
         errorThreshold: Math.max(1, Number(body.errorThreshold || prev.errorThreshold || 1)),
         haltThreshold: Math.max(1, Number(body.haltThreshold || prev.haltThreshold || 2)),
       };
@@ -461,12 +692,68 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (action === 'send-report') {
+      const [config, reports] = await Promise.all([readConfig(), readReports()]);
+      const target = reports.find((r) => r.id === body.reportId) || reports[0];
+      if (!target) {
+        return NextResponse.json({ ok: false, error: 'No report found to email.' }, { status: 404 });
+      }
+      const recipients = normalizeEmailList(
+        body.emailToList || body.alertEmails || config.alertEmails,
+        String(body.emailTo || '').trim() || config.alertEmail,
+      );
+      if (recipients.length === 0) {
+        return NextResponse.json({ ok: false, error: 'Add at least one alert email first.' }, { status: 400 });
+      }
+      const sentTo: string[] = [];
+      const errors: string[] = [];
+      const problemsHtml = (target.problems || []).map((p) => `<li style="margin-bottom:6px;">${p}</li>`).join('');
+      const improvementsHtml = (target.improvements || []).map((imp) => `<li style="margin-bottom:6px;">${imp}</li>`).join('');
+      for (const to of recipients) {
+        try {
+          await sendBrandedEmail({
+            to,
+            recipientName: 'TruKala Admin',
+            subject: `[TruKala AI Report] ${target.status} · Health ${target.healthScore}/100`,
+            heading: `AI Health Report: ${target.status} (${target.healthScore}/100)`,
+            bodyHtml: `
+              <p>${target.summary}</p>
+              <h3 style="color:#9C3D24;font-size:14px;margin:14px 0 6px;">Detected Problems &amp; Errors</h3>
+              <ul style="padding-left:18px;margin:0 0 12px;">${problemsHtml || '<li>None</li>'}</ul>
+              <h3 style="color:#166534;font-size:14px;margin:14px 0 6px;">Recommended Improvements</h3>
+              <ul style="padding-left:18px;margin:0;">${improvementsHtml || '<li>None</li>'}</ul>
+            `,
+            bodyText: `${target.summary}\n\nProblems:\n- ${(target.problems || []).join('\n- ')}\n\nImprovements:\n- ${(target.improvements || []).join('\n- ')}`,
+            isTransactional: true,
+          });
+          sentTo.push(to);
+        } catch (err: any) {
+          errors.push(`${to}: ${err?.message || 'SMTP error'}`);
+        }
+      }
+      return NextResponse.json({
+        ok: sentTo.length > 0,
+        emailSent: sentTo.length > 0,
+        emailRecipients: sentTo,
+        emailError: errors.length > 0 ? errors.join('; ') : undefined,
+      });
+    }
+
+    const scope: 'all' | 'user_seller' | 'admin_subadmin' =
+      body.scope === 'user_seller' || body.scope === 'admin_subadmin' ? body.scope : 'all';
+
     const [config, metrics, memory] = await Promise.all([
       readConfig(),
       gatherLiveMetrics(),
       readAiAgentMemory(),
     ]);
     const customPrompt = action === 'ask' ? String(body.prompt || '').trim() : undefined;
+    const scopedSection =
+      scope === 'user_seller'
+        ? metrics.userSeller
+        : scope === 'admin_subadmin'
+          ? metrics.adminSubAdmin
+          : null;
 
     const memoryContext = {
       baseline: memory.baseline,
@@ -502,81 +789,97 @@ Live metrics: ${JSON.stringify(metrics)}`;
       : buildFallbackAnalysis(metrics, customPrompt);
 
     // Always compute healthScore & status deterministically on the server from actual live metrics
-    // so the score never randomly fluctuates between 95 and 75 across different questions!
-    const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' = fallback.status;
-    const healthScore = fallback.healthScore;
+    const status: 'HEALTHY' | 'WARNING' | 'CRITICAL' = scopedSection
+      ? scopedSection.status
+      : fallback.status;
+    const healthScore = scopedSection ? scopedSection.healthScore : fallback.healthScore;
+    const scopedIssues = scopedSection
+      ? scopedSection.prioritizedIssues.slice(0, 6).map((i) => `[${i.severity}] ${i.source}: ${i.message}`)
+      : [];
     const summary =
       typeof parsed?.summary === 'string' && parsed.summary.trim()
         ? parsed.summary.trim()
         : aiRes.text && !parsed
           ? aiRes.text.trim().slice(0, 1200)
-          : fallback.summary;
-    const problems: string[] = Array.isArray(parsed?.problems)
+          : scopedSection
+            ? `${scopedSection.label} is ${scopedSection.status} (${scopedSection.healthScore}/100) with ${scopedSection.totalErrors} error(s), ${scopedSection.totalHalts} slow halt(s), and p95 latency ${scopedSection.p95Ms}ms across ${scopedSection.totalRequests} requests.`
+            : fallback.summary;
+    const problems: string[] = Array.isArray(parsed?.problems) && !scopedSection
       ? parsed.problems.map(String).filter(Boolean)
-      : isAsk
-        ? fallback.problems
+      : scopedSection
+        ? scopedIssues.length > 0
+          ? scopedIssues
+          : [`No active errors or slow halts in ${scopedSection.label}.`]
         : fallback.problems;
     const improvements: string[] = Array.isArray(parsed?.improvements)
       ? parsed.improvements.map(String).filter(Boolean)
-      : isAsk
-        ? fallback.improvements
-        : fallback.improvements;
+      : fallback.improvements;
 
-    const targetEmail = String(body.emailTo || config.alertEmail || process.env.ADMIN_EMAIL || '').trim();
+    const recipients = normalizeEmailList(
+      body.emailToList || body.alertEmails || config.alertEmails,
+      String(body.emailTo || '').trim() || config.alertEmail || process.env.ADMIN_EMAIL || '',
+    );
     const shouldEmail =
       Boolean(body.sendEmail) ||
       (action === 'analyze' &&
         config.autoEmailEnabled &&
         (status === 'CRITICAL' ||
-          metrics.totalErrors >= config.errorThreshold ||
-          metrics.totalHalts >= config.haltThreshold));
+          (scopedSection ? scopedSection.totalErrors : metrics.totalErrors) >= config.errorThreshold ||
+          (scopedSection ? scopedSection.totalHalts : metrics.totalHalts) >= config.haltThreshold));
 
     let emailSent = false;
     let emailError: string | undefined;
+    const sentRecipients: string[] = [];
+    const sendErrors: string[] = [];
 
-    if (shouldEmail && targetEmail) {
-      try {
-        const problemsHtml = problems.map((p) => `<li style="margin-bottom:6px;">${p}</li>`).join('');
-        const improvementsHtml = improvements
-          .map((imp) => `<li style="margin-bottom:6px;">${imp}</li>`)
-          .join('');
+    if (shouldEmail && recipients.length > 0) {
+      const problemsHtml = problems.map((p) => `<li style="margin-bottom:6px;">${p}</li>`).join('');
+      const improvementsHtml = improvements
+        .map((imp) => `<li style="margin-bottom:6px;">${imp}</li>`)
+        .join('');
+      const scopeLabel = scopedSection ? scopedSection.label : 'All Systems';
 
-        await sendBrandedEmail({
-          to: targetEmail,
-          recipientName: 'TruKala Admin',
-          subject: `[TruKala AI Agent] ${status} · Health ${healthScore}/100 (${metrics.totalErrors} errors, ${metrics.totalHalts} halts)`,
-          heading: `AI Health Report: ${status} (${healthScore}/100)`,
-          bodyHtml: `
-            <p>${summary}</p>
-            <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;">
-              <tr>
-                <td style="padding:8px;border:1px solid #E7DCCB;"><strong>API Requests:</strong> ${metrics.totalRequests}</td>
-                <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Avg Latency:</strong> ${metrics.avgResponseMs}ms</td>
-              </tr>
-              <tr>
-                <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Errors:</strong> ${metrics.totalErrors}</td>
-                <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Slow Halts:</strong> ${metrics.totalHalts}</td>
-              </tr>
-            </table>
-            <h3 style="color:#9C3D24;font-size:14px;margin:14px 0 6px;">Detected Problems &amp; Errors</h3>
-            <ul style="padding-left:18px;margin:0 0 12px;">${problemsHtml}</ul>
-            <h3 style="color:#166534;font-size:14px;margin:14px 0 6px;">Recommended Improvements</h3>
-            <ul style="padding-left:18px;margin:0;">${improvementsHtml}</ul>
-          `,
-          bodyText: `${summary}\n\nProblems:\n- ${problems.join('\n- ')}\n\nImprovements:\n- ${improvements.join('\n- ')}`,
-          ctaText: 'Open Admin AI Agent',
-          ctaHref: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3200'}/admin`,
-        });
-        emailSent = true;
-      } catch (err: any) {
-        emailError = err?.message || 'Failed to send email alert.';
+      for (const to of recipients) {
+        try {
+          await sendBrandedEmail({
+            to,
+            recipientName: 'TruKala Admin',
+            subject: `[TruKala AI · ${scopeLabel}] ${status} · Health ${healthScore}/100`,
+            heading: `${scopeLabel}: ${status} (${healthScore}/100)`,
+            bodyHtml: `
+              <p>${summary}</p>
+              <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;">
+                <tr>
+                  <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Requests:</strong> ${scopedSection ? scopedSection.totalRequests : metrics.totalRequests}</td>
+                  <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Avg / p95:</strong> ${scopedSection ? `${scopedSection.avgResponseMs}ms / ${scopedSection.p95Ms}ms` : `${metrics.avgResponseMs}ms`}</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Errors:</strong> ${scopedSection ? scopedSection.totalErrors : metrics.totalErrors}</td>
+                  <td style="padding:8px;border:1px solid #E7DCCB;"><strong>Slow Halts:</strong> ${scopedSection ? scopedSection.totalHalts : metrics.totalHalts}</td>
+                </tr>
+              </table>
+              <h3 style="color:#9C3D24;font-size:14px;margin:14px 0 6px;">Priority Problems &amp; Errors</h3>
+              <ul style="padding-left:18px;margin:0 0 12px;">${problemsHtml}</ul>
+              <h3 style="color:#166534;font-size:14px;margin:14px 0 6px;">Recommended Improvements</h3>
+              <ul style="padding-left:18px;margin:0;">${improvementsHtml}</ul>
+            `,
+            bodyText: `${summary}\n\nProblems:\n- ${problems.join('\n- ')}\n\nImprovements:\n- ${improvements.join('\n- ')}`,
+            isTransactional: true,
+          });
+          sentRecipients.push(to);
+        } catch (err: any) {
+          sendErrors.push(`${to}: ${err?.message || 'SMTP error'}`);
+        }
       }
+      emailSent = sentRecipients.length > 0;
+      if (sendErrors.length > 0) emailError = sendErrors.join('; ');
     }
 
     const report: AgentReport = {
       id: `ai-${Date.now()}`,
       createdAt: new Date().toISOString(),
       kind: action === 'ask' ? 'chat' : 'audit',
+      scope,
       ...(customPrompt ? { prompt: customPrompt } : {}),
       status,
       healthScore,
@@ -586,7 +889,7 @@ Live metrics: ${JSON.stringify(metrics)}`;
       aiSource: aiRes.text ? 'gemini' : 'diagnostic-engine',
       ...(aiRes.note ? { aiNote: aiRes.note } : {}),
       emailSent,
-      ...(emailSent ? { emailTo: targetEmail } : {}),
+      ...(emailSent ? { emailTo: sentRecipients.join(', '), emailRecipients: sentRecipients } : {}),
       ...(emailError ? { emailError } : {}),
     };
 

@@ -5,6 +5,8 @@ import { requireAdmin, stripDangerousKeys } from '@/lib/security';
 import {
   DEFAULT_AD_ROTATION,
   DEFAULT_FOOTER_CONFIG,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_PUBLIC_PAGES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TRUST_ITEMS,
   SiteSettingsConfig,
@@ -98,9 +100,23 @@ async function fetchFromRemoteStores(): Promise<StoredSiteSettings> {
             try {
               const parsedFooter = JSON.parse(extras.promo_subtitle);
               if (parsedFooter && typeof parsedFooter === 'object') {
-                dbData.footer = { ...DEFAULT_FOOTER_CONFIG, ...parsedFooter };
-                if (typeof parsedFooter.logoUrl === 'string' && parsedFooter.logoUrl.trim()) {
-                  dbData.logoUrl = parsedFooter.logoUrl.trim();
+                const { pages: savedPages, homeSections: savedHomeSections, logoUrl: savedLogo, ...footerOnly } = parsedFooter;
+                dbData.footer = { ...DEFAULT_FOOTER_CONFIG, ...footerOnly };
+                if (typeof savedLogo === 'string' && savedLogo.trim()) {
+                  dbData.logoUrl = savedLogo.trim();
+                }
+                if (savedPages && typeof savedPages === 'object') {
+                  dbData.pages = {
+                    ...DEFAULT_PUBLIC_PAGES,
+                    ...savedPages,
+                    faq: {
+                      ...DEFAULT_PUBLIC_PAGES.faq!,
+                      ...(savedPages.faq || {}),
+                    },
+                  };
+                }
+                if (savedHomeSections && typeof savedHomeSections === 'object') {
+                  dbData.homeSections = { ...DEFAULT_HOME_SECTIONS, ...savedHomeSections };
                 }
               }
             } catch {
@@ -204,6 +220,8 @@ async function writeSiteSettings(next: StoredSiteSettings): Promise<string | nul
           promo_subtitle: JSON.stringify({
             ...(next.footer || DEFAULT_FOOTER_CONFIG),
             logoUrl: next.logoUrl || '',
+            pages: next.pages || DEFAULT_PUBLIC_PAGES,
+            homeSections: next.homeSections || DEFAULT_HOME_SECTIONS,
           }),
           hero_slides: next.ads || [],
           featured_categories: next.trustItems || DEFAULT_TRUST_ITEMS,
@@ -278,6 +296,26 @@ function normalizeSettings(s: SiteSettingsConfig): SiteSettingsConfig {
       ...(s.footer || {}),
       backgroundImage: sanitizeImageUrl(s.footer?.backgroundImage),
     },
+    pages: {
+      ...DEFAULT_PUBLIC_PAGES,
+      ...(s.pages || {}),
+      faq: {
+        ...DEFAULT_PUBLIC_PAGES.faq!,
+        ...(s.pages?.faq || {}),
+        highlights:
+          Array.isArray(s.pages?.faq?.highlights) && s.pages!.faq!.highlights!.length > 0
+            ? s.pages!.faq!.highlights
+            : DEFAULT_PUBLIC_PAGES.faq!.highlights,
+        items:
+          Array.isArray(s.pages?.faq?.items) && s.pages!.faq!.items!.length > 0
+            ? s.pages!.faq!.items
+            : DEFAULT_PUBLIC_PAGES.faq!.items,
+      },
+    },
+    homeSections: {
+      ...DEFAULT_HOME_SECTIONS,
+      ...(s.homeSections || {}),
+    },
     heroSlides: (s.heroSlides || []).map((sl) => ({ ...sl, image: sanitizeImageUrl(sl.image) })),
     featuredCategories: (s.featuredCategories || []).map((c) => ({
       ...c,
@@ -337,6 +375,23 @@ export async function POST(req: NextRequest) {
       footer: body.footer
         ? { ...DEFAULT_FOOTER_CONFIG, ...(current.footer || {}), ...body.footer }
         : current.footer || DEFAULT_FOOTER_CONFIG,
+      pages: body.pages
+        ? {
+            ...DEFAULT_PUBLIC_PAGES,
+            ...(current.pages || {}),
+            ...body.pages,
+            faq: body.pages.faq
+              ? {
+                  ...DEFAULT_PUBLIC_PAGES.faq!,
+                  ...(current.pages?.faq || {}),
+                  ...body.pages.faq,
+                }
+              : current.pages?.faq || DEFAULT_PUBLIC_PAGES.faq,
+          }
+        : current.pages || DEFAULT_PUBLIC_PAGES,
+      homeSections: body.homeSections
+        ? { ...DEFAULT_HOME_SECTIONS, ...(current.homeSections || {}), ...body.homeSections }
+        : current.homeSections || DEFAULT_HOME_SECTIONS,
       updatedAt: Date.now(),
     };
     const dbWarning = await writeSiteSettings(next);
