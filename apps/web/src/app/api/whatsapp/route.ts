@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: 'Phone number and message text are required.' }, { status: 400 });
       }
       const res = await sendWhatsAppText({ to, text, recipientName, mode: 'single', force: true });
-      return NextResponse.json(res, { status: res.ok ? 200 : 502 });
+      return NextResponse.json(res, { status: res.ok ? 200 : 424 });
     }
 
     if (action === 'send-bulk') {
@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
         textTemplate,
         delayBetweenMessages: Number(body.delayMs || 3500),
       });
-      return NextResponse.json(res, { status: res.ok ? 200 : 502 });
+      return NextResponse.json(res, { status: res.ok ? 200 : 424 });
     }
 
     return NextResponse.json({ ok: false, error: 'Invalid WhatsApp action.' }, { status: 400 });

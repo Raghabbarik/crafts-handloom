@@ -282,7 +282,13 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
             text: personalized,
           }),
         });
-        const d = await res.json().catch(() => ({}));
+        const raw = await res.text().catch(() => '');
+        let d: any = {};
+        try {
+          d = raw ? JSON.parse(raw) : {};
+        } catch {
+          d = {};
+        }
         if (res.ok && d.ok) {
           const okMsg = `Sent to ${r.name} (+${r.phone.length === 10 ? `91${r.phone}` : r.phone})!`;
           setActionStatus({ ok: true, text: okMsg });
@@ -290,7 +296,8 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
           setManualPhone('');
           loadData();
         } else {
-          const errMsg = `Send failed: ${d.error || `HTTP ${res.status}`}`;
+          const snippet = raw ? raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+          const errMsg = `Send failed: ${d.error || snippet || `HTTP ${res.status}`}`;
           setActionStatus({ ok: false, text: errMsg });
           onToast(errMsg);
           loadData();
@@ -306,14 +313,21 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
             delayMs: bulkDelay,
           }),
         });
-        const d = await res.json().catch(() => ({}));
+        const raw = await res.text().catch(() => '');
+        let d: any = {};
+        try {
+          d = raw ? JSON.parse(raw) : {};
+        } catch {
+          d = {};
+        }
         if (res.ok && d.ok) {
           const okMsg = `Bulk queued for ${d.count} user(s)!`;
           setActionStatus({ ok: true, text: okMsg });
           onToast(okMsg);
           setManualPhone('');
         } else {
-          const errMsg = `Bulk send failed: ${d.error || `HTTP ${res.status}`}`;
+          const snippet = raw ? raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+          const errMsg = `Bulk send failed: ${d.error || snippet || `HTTP ${res.status}`}`;
           setActionStatus({ ok: false, text: errMsg });
           onToast(errMsg);
         }
@@ -599,6 +613,57 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
             {connection.error && (
               <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px]">
                 Gateway status error: {connection.error}
+              </div>
+            )}
+
+            {Array.isArray(connection.sessions) && connection.sessions.length > 0 && (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                  Live Sessions Reported by OpenMessage ({connection.sessions.length})
+                </div>
+                <div className="space-y-1.5">
+                  {connection.sessions.map((s: any, idx: number) => {
+                    const sid = String(s?.id || s?.sessionId || '').trim();
+                    const sname = String(s?.name || '').trim();
+                    const st = String(s?.status || s?.state || 'unknown').toUpperCase();
+                    return (
+                      <div
+                        key={sid || sname || idx}
+                        className="flex flex-wrap items-center justify-between gap-2 bg-white border border-zinc-200 rounded-lg px-2.5 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-zinc-900">{sname || sid || 'Unnamed'}</span>
+                          {sid && sname && sid !== sname && (
+                            <span className="ml-2 text-zinc-500 font-mono">{sid}</span>
+                          )}
+                          <span className="ml-2 inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                            {st}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {sid && (
+                            <button
+                              type="button"
+                              onClick={() => setConfig({ ...config, sessionId: sid })}
+                              className="px-2 py-1 rounded bg-zinc-900 text-white font-semibold text-[10px]"
+                            >
+                              Use ID
+                            </button>
+                          )}
+                          {sname && sname !== sid && (
+                            <button
+                              type="button"
+                              onClick={() => setConfig({ ...config, sessionId: sname })}
+                              className="px-2 py-1 rounded bg-emerald-700 text-white font-semibold text-[10px]"
+                            >
+                              Use Name
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
