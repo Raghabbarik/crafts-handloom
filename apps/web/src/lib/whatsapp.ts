@@ -1,8 +1,51 @@
 import { redisGet, redisSet } from '@/lib/redis';
 
 const WHATSAPP_CONFIG_KEY = 'kalasetu:whatsapp_config';
+const WHATSAPP_SENT_KEY = 'kalasetu:whatsapp_sent';
 const TTL_1_YEAR = 60 * 60 * 24 * 365;
+const TTL_30_DAYS = 60 * 60 * 24 * 30;
 let memWhatsAppConfig: Partial<WhatsAppConfig> | null = null;
+let memSentMessages: WhatsAppSentRecord[] = [];
+
+export interface WhatsAppSentRecord {
+  id: string;
+  to: string;
+  recipientName?: string;
+  text: string;
+  ok: boolean;
+  sessionId?: string;
+  error?: string;
+  sentAt: string;
+  mode: 'single' | 'bulk' | 'auto';
+}
+
+export async function readSentWhatsAppMessages(): Promise<WhatsAppSentRecord[]> {
+  try {
+    const raw = await redisGet(WHATSAPP_SENT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        memSentMessages = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return memSentMessages;
+}
+
+async function recordSentWhatsApp(entry: Omit<WhatsAppSentRecord, 'id' | 'sentAt'>) {
+  const rec: WhatsAppSentRecord = {
+    id: `wa-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    sentAt: new Date().toISOString(),
+    ...entry,
+  };
+  const curr = await readSentWhatsAppMessages();
+  const next = [rec, ...curr].slice(0, 100);
+  memSentMessages = next;
+  await redisSet(WHATSAPP_SENT_KEY, JSON.stringify(next), TTL_30_DAYS).catch(() => undefined);
+}
 
 export interface WhatsAppConfig {
   enabled: boolean;
@@ -163,8 +206,10 @@ async function resolveSessionId(cfg: WhatsAppConfig): Promise<string> {
 export async function sendWhatsAppText(params: {
   to: string;
   text: string;
+  recipientName?: string;
+  mode?: 'single' | 'bulk' | 'auto';
   force?: boolean;
-}): Promise<{ ok: boolean; error?: string; data?: any }> {
+}): Promise<{ ok: boolean; error?: string; data?: any; sessionId?: string }> {
   const cfg = await readWhatsAppConfig();
   if (!cfg.enabled && !params.force) {
     return { ok: false, error: 'WhatsApp notifications are disabled in Admin.' };
@@ -176,34 +221,88 @@ export async function sendWhatsAppText(params: {
   if (!chatId) {
     return { ok: false, error: 'Invalid or missing WhatsApp phone number.' };
   }
-  const sessionId = await resolveSessionId(cfg);
-  if (!sessionId) {
-    return { ok: false, error: 'No active WhatsApp session ID found. Check Sessions in OpenMessage.' };
-  }
-  try {
-    const res = await fetch(
-      `${cfg.apiUrl}/api/sessions/${encodeURIComponent(sessionId)}/messages/send-text`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': cfg.apiKey,
-        },
-        body: JSON.stringify({
-          chatId,
-          text: String(params.text || '').slice(0, 4000),
-        }),
-        signal: AbortSignal.timeout(10000),
-      },
-    );
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      return { ok: false, error: data?.error || data?.message || `HTTP ${res.status}` };
+
+  // Build ordered list of candidate session IDs (configured, session.id, session.name)
+  const candidates: string[] = [];
+  if (cfg.sessionId) candidates.push(cfg.sessionId);
+  const sess = await getWhatsAppSessions(cfg);
+  for (const s of sess.sessions || []) {
+    for (const key of [s?.id, s?.sessionId, s?.name]) {
+      const v = String(key || '').trim();
+      if (v && !candidates.includes(v)) candidates.push(v);
     }
-    return { ok: true, data };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'WhatsApp send failed.' };
   }
+  if (candidates.length === 0) {
+    const errMsg = sess.error || 'No active WhatsApp session ID found. Check Sessions in OpenMessage.';
+    await recordSentWhatsApp({
+      to: params.to,
+      recipientName: params.recipientName,
+      text: params.text,
+      ok: false,
+      error: errMsg,
+      mode: params.mode || 'single',
+    });
+    return { ok: false, error: errMsg };
+  }
+
+  let lastError = 'WhatsApp send failed.';
+  for (const sid of candidates.slice(0, 3)) {
+    try {
+      const res = await fetch(
+        `${cfg.apiUrl}/api/sessions/${encodeURIComponent(sid)}/messages/send-text`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-API-Key': cfg.apiKey,
+          },
+          body: JSON.stringify({
+            chatId,
+            text: String(params.text || '').slice(0, 4000),
+          }),
+          signal: AbortSignal.timeout(20000),
+        },
+      );
+      const rawText = await res.text().catch(() => '');
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+      if (res.ok) {
+        await recordSentWhatsApp({
+          to: params.to,
+          recipientName: params.recipientName,
+          text: params.text,
+          ok: true,
+          sessionId: sid,
+          mode: params.mode || 'single',
+        });
+        return { ok: true, data, sessionId: sid };
+      }
+      const detail =
+        data?.error ||
+        data?.message ||
+        (rawText ? rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180) : '');
+      lastError = `HTTP ${res.status} (session "${sid}")${detail ? `: ${detail}` : ''}`;
+      // Retry with alternate session identifier only on 404/500/502
+      if (![404, 500, 502].includes(res.status)) break;
+    } catch (err: any) {
+      lastError = `${err?.message || 'WhatsApp send failed.'} (session "${sid}")`;
+    }
+  }
+
+  await recordSentWhatsApp({
+    to: params.to,
+    recipientName: params.recipientName,
+    text: params.text,
+    ok: false,
+    sessionId: candidates[0],
+    error: lastError,
+    mode: params.mode || 'single',
+  });
+  return { ok: false, error: lastError };
 }
 
 export async function sendWhatsAppBulk(params: {

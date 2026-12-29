@@ -337,6 +337,12 @@ export default function AdminConsolePage() {
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [msg, setMsg] = useState('');
 
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(''), 3000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
   const exportData = (
     format: 'excel' | 'word' | 'pdf' | 'csv',
     filenameBase: string,

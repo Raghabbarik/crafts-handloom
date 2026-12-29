@@ -3,6 +3,7 @@ import { requireAdmin, stripDangerousKeys } from '@/lib/security';
 import {
   getWhatsAppSessions,
   normalizePhoneDigits,
+  readSentWhatsAppMessages,
   readWhatsAppConfig,
   sendWhatsAppBulk,
   sendWhatsAppText,
@@ -22,7 +23,17 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const cfg = await readWhatsAppConfig();
-  const sess = cfg.apiKey ? await getWhatsAppSessions(cfg) : { ok: false, sessions: [], readySessionId: '' };
+  const [sess, sentMessages] = await Promise.all([
+    cfg.apiKey
+      ? getWhatsAppSessions(cfg)
+      : Promise.resolve({
+          ok: false,
+          sessions: [] as any[],
+          readySessionId: '',
+          error: undefined as string | undefined,
+        }),
+    readSentWhatsAppMessages(),
+  ]);
 
   return NextResponse.json(
     {
@@ -47,6 +58,7 @@ export async function GET(req: NextRequest) {
         sessions: sess.sessions,
         error: sess.error,
       },
+      sentMessages,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );
@@ -112,10 +124,11 @@ export async function POST(req: NextRequest) {
     if (action === 'send-text') {
       const to = String(body.to || '').trim();
       const text = String(body.text || '').trim();
+      const recipientName = String(body.recipientName || '').trim() || undefined;
       if (!to || !text) {
         return NextResponse.json({ ok: false, error: 'Phone number and message text are required.' }, { status: 400 });
       }
-      const res = await sendWhatsAppText({ to, text, force: true });
+      const res = await sendWhatsAppText({ to, text, recipientName, mode: 'single', force: true });
       return NextResponse.json(res, { status: res.ok ? 200 : 502 });
     }
 

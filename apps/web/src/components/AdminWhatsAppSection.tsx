@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
-  MessageCircle,
+  ChevronLeft,
+  ChevronRight,
+  History,
   RefreshCw,
   Save,
   Search,
@@ -22,12 +24,24 @@ interface ContactRecipient {
   subtitle: string;
 }
 
+type WaSlide = 'account' | 'users' | 'send' | 'history';
+
+const SLIDE_ORDER: WaSlide[] = ['account', 'users', 'send', 'history'];
+
 export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => void }) {
+  const [slide, setSlide] = useState<WaSlide>('users');
+  const [historyTab, setHistoryTab] = useState<'sent' | 'received'>('sent');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [actionStatus, setActionStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!actionStatus) return;
+    const t = setTimeout(() => setActionStatus(null), 3000);
+    return () => clearTimeout(t);
+  }, [actionStatus]);
 
   const [config, setConfig] = useState({
     enabled: true,
@@ -67,7 +81,8 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
   const [manualPhone, setManualPhone] = useState('');
   const [bulkDelay, setBulkDelay] = useState(3500);
 
-  // Incoming webhook messages
+  // History
+  const [sentMessages, setSentMessages] = useState<any[]>([]);
   const [incoming, setIncoming] = useState<any[]>([]);
 
   const loadData = async () => {
@@ -90,17 +105,17 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
         setConnection(
           cfgData.connection || { ok: false, readySessionId: '', sessions: [] },
         );
+        setSentMessages(Array.isArray(cfgData.sentMessages) ? cfgData.sentMessages : []);
       } else {
         setLoadError(
           cfgData?.error ||
-            `Could not load WhatsApp settings (HTTP ${cfgRes.status}). Make sure your Hostinger Docker backend is rebuilt and updated.`,
+            `Could not load WhatsApp settings (HTTP ${cfgRes.status}). Make sure your Hostinger Docker backend is rebuilt.`,
         );
       }
 
       const inData = await inRes.json().catch(() => ({ messages: [] }));
       setIncoming(Array.isArray(inData?.messages) ? inData.messages : []);
 
-      // Build unified Buyers + Sellers contact list
       const merged: ContactRecipient[] = [];
       if (buyersRes && buyersRes.ok) {
         const bJson = await buyersRes.json().catch(() => ({ buyers: [] }));
@@ -177,7 +192,6 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
     setSaving(true);
     setActionStatus(null);
     try {
-      // Auto-include phone currently typed in the Add box if user forgot to click + Add
       const pendingDigits = newPhone.replace(/\D/g, '');
       const nextAdminPhones = [...config.adminPhones];
       if (pendingDigits.length >= 10) {
@@ -209,8 +223,8 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
         setApiKeyInput('');
         setWebhookSecretInput('');
         const statusMsg = data.connection?.ok
-          ? `Saved & CONNECTED! Session: ${data.config?.sessionId || data.connection?.readySessionId || 'ready'}`
-          : `Saved on server! Gateway status: ${data.connection?.error || 'Waiting for active session'}`;
+          ? `Saved & connected (${data.config?.sessionId || data.connection?.readySessionId || 'ready'})`
+          : `Saved. Gateway status: ${data.connection?.error || 'Waiting for session'}`;
         setActionStatus({ ok: true, text: statusMsg });
         onToast(statusMsg);
       } else {
@@ -245,7 +259,7 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
       if (recipients.length === 0) {
         setActionStatus({
           ok: false,
-          text: 'Select at least one user/seller with a phone number, or enter a manual phone number.',
+          text: 'Select a user with a phone number or enter one manually.',
         });
         return;
       }
@@ -264,19 +278,22 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
           body: JSON.stringify({
             action: 'send-text',
             to: r.phone,
+            recipientName: r.name,
             text: personalized,
           }),
         });
         const d = await res.json().catch(() => ({}));
         if (res.ok && d.ok) {
-          const okMsg = `Message sent to ${r.name} (+${r.phone.length === 10 ? `91${r.phone}` : r.phone})!`;
+          const okMsg = `Sent to ${r.name} (+${r.phone.length === 10 ? `91${r.phone}` : r.phone})!`;
           setActionStatus({ ok: true, text: okMsg });
           onToast(okMsg);
           setManualPhone('');
+          loadData();
         } else {
           const errMsg = `Send failed: ${d.error || `HTTP ${res.status}`}`;
           setActionStatus({ ok: false, text: errMsg });
           onToast(errMsg);
+          loadData();
         }
       } else {
         const res = await fetch('/api/whatsapp', {
@@ -291,7 +308,7 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
         });
         const d = await res.json().catch(() => ({}));
         if (res.ok && d.ok) {
-          const okMsg = `Bulk WhatsApp queued for ${d.count} user(s)${d.batchId ? ` (batch: ${d.batchId})` : ''}!`;
+          const okMsg = `Bulk queued for ${d.count} user(s)!`;
           setActionStatus({ ok: true, text: okMsg });
           onToast(okMsg);
           setManualPhone('');
@@ -314,83 +331,85 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
   const activeSessionDisplay = config.sessionId || connection.readySessionId || '';
 
   return (
-    <div className="space-y-5 text-xs">
-      {/* Banner */}
-      <div className="bg-gradient-to-br from-[#0F2A1D] via-[#133A27] to-[#1D5E3E] text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-            <MessageCircle className="w-3.5 h-3.5" /> OpenMessage / OpenWA Gateway
-          </div>
-          <h2 className="text-lg font-bold">WhatsApp Messaging for Buyers, Sellers &amp; Admins</h2>
-          <p className="text-[11px] text-emerald-100/90 max-w-2xl">
-            View live gateway status, pick any registered Buyer or Seller by name &amp; number, and send personalized WhatsApp messages securely from the server.
-          </p>
+    <div className="space-y-4 text-xs">
+      {/* Compact Slide Bar (Replaces big dark green banner) */}
+      <div className="bg-white rounded-2xl border border-zinc-200 p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { key: 'account' as WaSlide, label: 'Account Details', icon: ShieldCheck },
+            { key: 'users' as WaSlide, label: `Users (${contacts.length})`, icon: Users },
+            {
+              key: 'send' as WaSlide,
+              label: `Send Message${selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}`,
+              icon: Send,
+            },
+            {
+              key: 'history' as WaSlide,
+              label: `Previous Messages (${sentMessages.length + incoming.length})`,
+              icon: History,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = slide === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setSlide(item.key)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold transition ${
+                  active
+                    ? 'bg-[#18181B] text-amber-300 border-[#18181B]'
+                    : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="flex items-center gap-1.5 shrink-0">
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold text-[11px] ${
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
               connection.ok
-                ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/50'
-                : 'bg-red-400/25 text-red-100 border border-red-300/50'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-red-50 text-red-700 border-red-200'
             }`}
           >
-            {connection.ok ? (
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            ) : (
-              <XCircle className="w-3.5 h-3.5" />
-            )}
-            {connection.ok
-              ? `CONNECTED · ${activeSessionDisplay || `${connection.sessions.length} session`}`
-              : config.hasApiKey
-                ? 'OFFLINE / ERROR'
-                : 'KEY NOT SET'}
+            {connection.ok ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+            {connection.ok ? `ONLINE${activeSessionDisplay ? ` · ${activeSessionDisplay}` : ''}` : 'OFFLINE'}
           </span>
           <button
             type="button"
-            onClick={loadData}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 font-semibold"
+            onClick={() => {
+              const i = SLIDE_ORDER.indexOf(slide);
+              setSlide(SLIDE_ORDER[(i - 1 + SLIDE_ORDER.length) % SLIDE_ORDER.length]);
+            }}
+            className="p-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100"
+            title="Previous slide"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const i = SLIDE_ORDER.indexOf(slide);
+              setSlide(SLIDE_ORDER[(i + 1) % SLIDE_ORDER.length]);
+            }}
+            className="p-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100"
+            title="Next slide"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 font-semibold"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
-      </div>
-
-      {/* Live Saved Status Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        {[
-          {
-            label: 'Gateway Status',
-            value: connection.ok ? 'ONLINE' : 'NOT CONNECTED',
-            tone: connection.ok ? 'text-emerald-700' : 'text-red-700',
-          },
-          {
-            label: 'Session ID',
-            value: activeSessionDisplay || 'Auto-detect',
-            tone: 'text-zinc-900',
-          },
-          {
-            label: 'Operator Key',
-            value: config.hasApiKey ? `Saved (${config.apiKeyMasked})` : 'Not Set',
-            tone: config.hasApiKey ? 'text-emerald-700' : 'text-amber-700',
-          },
-          {
-            label: 'Webhook Secret',
-            value: config.hasWebhookSecret ? 'Saved' : 'Not Set',
-            tone: config.hasWebhookSecret ? 'text-emerald-700' : 'text-zinc-500',
-          },
-          {
-            label: 'Contacts Loaded',
-            value: `${contacts.filter((c) => c.phone.length >= 10).length} / ${contacts.length} w/ phone`,
-            tone: 'text-zinc-900',
-          },
-        ].map((item) => (
-          <div key={item.label} className="bg-white rounded-xl border border-zinc-200 p-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-              {item.label}
-            </div>
-            <div className={`font-bold text-xs mt-1 truncate ${item.tone}`}>{item.value}</div>
-          </div>
-        ))}
       </div>
 
       {loadError && (
@@ -401,45 +420,234 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
 
       {actionStatus && (
         <div
-          className={`p-3 rounded-xl border font-semibold ${
+          className={`p-3 rounded-xl border font-semibold flex items-center justify-between gap-2 ${
             actionStatus.ok
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : 'bg-red-50 border-red-200 text-red-800'
           }`}
         >
-          {actionStatus.text}
+          <span>{actionStatus.text}</span>
+          <button type="button" onClick={() => setActionStatus(null)} className="font-bold opacity-70 hover:opacity-100">
+            ×
+          </button>
         </div>
       )}
 
-      {/* SELECT USER / SELLER DIRECTORY + COMPOSE & SEND MESSAGE */}
-      <div className="grid lg:grid-cols-12 gap-4">
-        {/* Left: Registered Buyers & Sellers List */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
+      {/* SLIDE 1: ACCOUNT DETAILS & GATEWAY CONFIG */}
+      {slide === 'account' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {[
+              {
+                label: 'Gateway Status',
+                value: connection.ok ? 'ONLINE' : 'NOT CONNECTED',
+                tone: connection.ok ? 'text-emerald-700' : 'text-red-700',
+              },
+              {
+                label: 'Session ID',
+                value: activeSessionDisplay || 'Auto-detect',
+                tone: 'text-zinc-900',
+              },
+              {
+                label: 'Operator Key',
+                value: config.hasApiKey ? `Saved (${config.apiKeyMasked})` : 'Not Set',
+                tone: config.hasApiKey ? 'text-emerald-700' : 'text-amber-700',
+              },
+              {
+                label: 'Webhook Secret',
+                value: config.hasWebhookSecret ? 'Saved' : 'Not Set',
+                tone: config.hasWebhookSecret ? 'text-emerald-700' : 'text-zinc-500',
+              },
+              {
+                label: 'Contacts w/ Phone',
+                value: `${contacts.filter((c) => c.phone.length >= 10).length} / ${contacts.length}`,
+                tone: 'text-zinc-900',
+              },
+            ].map((item) => (
+              <div key={item.label} className="bg-white rounded-xl border border-zinc-200 p-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                  {item.label}
+                </div>
+                <div className={`font-bold text-xs mt-1 truncate ${item.tone}`}>{item.value}</div>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={saveConfig} className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3.5 max-w-3xl">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-2.5">
+              <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-700" /> Server-Side Gateway Config
+              </h3>
+              <label className="flex items-center gap-1.5 font-semibold text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.enabled}
+                  onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
+                />
+                Enabled
+              </label>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-zinc-600">OpenWA API URL</label>
+                <input
+                  value={config.apiUrl}
+                  onChange={(e) => setConfig({ ...config, apiUrl: e.target.value })}
+                  placeholder="https://whatsapp-zeta-one.vercel.app"
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-600">Session ID (e.g. trukala2)</label>
+                <input
+                  value={config.sessionId}
+                  onChange={(e) => setConfig({ ...config, sessionId: e.target.value })}
+                  placeholder={connection.readySessionId || 'trukala2'}
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                />
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-zinc-600">
+                  Operator X-API-Key {config.hasApiKey ? `(${config.apiKeyMasked})` : '(Missing)'}
+                </label>
+                <input
+                  type="password"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder={config.hasApiKey ? 'Leave blank to keep saved' : 'Paste owa_k1_...'}
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-600">
+                  Webhook Secret {config.hasWebhookSecret ? `(${config.webhookSecretMasked})` : '(Optional)'}
+                </label>
+                <input
+                  type="password"
+                  value={webhookSecretInput}
+                  onChange={(e) => setWebhookSecretInput(e.target.value)}
+                  placeholder={config.hasWebhookSecret ? 'Leave blank to keep saved' : 'Paste webhook secret'}
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-zinc-600">Admin Alert WhatsApp Numbers</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  placeholder="e.g. 919876543210"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-300"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newPhone.replace(/\D/g, '');
+                    if (clean.length < 10) return;
+                    const normalized = clean.length === 10 ? `91${clean}` : clean;
+                    if (!config.adminPhones.includes(normalized)) {
+                      setConfig({ ...config, adminPhones: [...config.adminPhones, normalized] });
+                    }
+                    setNewPhone('');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-bold"
+                >
+                  + Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {config.adminPhones.map((p) => (
+                  <span key={p} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-semibold text-emerald-900">
+                    +{p}
+                    <button
+                      type="button"
+                      onClick={() => setConfig({ ...config, adminPhones: config.adminPhones.filter((x) => x !== p) })}
+                      className="text-red-600 font-bold"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+              {[
+                { k: 'autoOrderBuyer', l: 'Order → Buyer' },
+                { k: 'autoOrderSeller', l: 'Order → Seller' },
+                { k: 'autoOrderAdmin', l: 'Order → Admin' },
+                { k: 'autoSupport', l: 'Support Tickets' },
+                { k: 'autoAiAlerts', l: 'AI Error Alerts' },
+              ].map((item) => (
+                <label key={item.k} className="flex items-center gap-1.5 font-semibold text-zinc-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean((config as any)[item.k])}
+                    onChange={(e) => setConfig({ ...config, [item.k]: e.target.checked })}
+                  />
+                  {item.l}
+                </label>
+              ))}
+            </div>
+
+            {connection.error && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px]">
+                Gateway status error: {connection.error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-[#9C3D24] text-white font-bold inline-flex items-center gap-1.5"
+            >
+              <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Account Details'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* SLIDE 2: USERS & SELLERS DIRECTORY */}
+      {slide === 'users' && (
+        <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-emerald-700" /> Select Buyers &amp; Sellers ({filteredContacts.length})
-              </h3>
+              <h3 className="text-sm font-bold text-zinc-900">Select Buyers &amp; Sellers ({filteredContacts.length})</h3>
               <p className="text-[11px] text-zinc-500">
-                Tick one or more users below to send a personalized WhatsApp message.
+                Tick one or more users below, then click <strong>Go to Send Message</strong>.
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={selectAllWithPhone}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px]"
+                className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px]"
               >
                 Select All w/ Phone
               </button>
               {selectedIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds([])}
-                  className="px-2.5 py-1 rounded-lg border border-zinc-300 text-zinc-600 font-semibold text-[11px]"
-                >
-                  Clear ({selectedIds.length})
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="px-2.5 py-1.5 rounded-lg border border-zinc-300 text-zinc-600 font-semibold text-[11px]"
+                  >
+                    Clear ({selectedIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSlide('send')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold text-[11px] hover:bg-emerald-600"
+                  >
+                    Go to Send Message ({selectedIds.length}) →
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -470,7 +678,7 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
             ))}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-zinc-100 border border-zinc-200 rounded-xl">
+          <div className="max-h-[420px] overflow-y-auto divide-y divide-zinc-100 border border-zinc-200 rounded-xl">
             {loading ? (
               <div className="p-6 text-center text-zinc-500">Loading users &amp; sellers...</div>
             ) : filteredContacts.length === 0 ? (
@@ -482,11 +690,11 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
                 return (
                   <label
                     key={c.id}
-                    className={`flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer transition ${
+                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer transition ${
                       checked ? 'bg-emerald-50' : 'hover:bg-zinc-50'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -525,90 +733,99 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
             )}
           </div>
         </div>
+      )}
 
-        {/* Right: Compose & Send to Selected Users */}
+      {/* SLIDE 3: SEND MESSAGE */}
+      {slide === 'send' && (
         <form
           onSubmit={handleSendToSelected}
-          className="lg:col-span-5 bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 flex flex-col justify-between"
+          className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-4 max-w-2xl"
         >
-          <div className="space-y-3">
+          <div className="flex items-center justify-between border-b border-zinc-100 pb-2.5">
             <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
-              <Send className="w-4 h-4 text-[#9C3D24]" /> Compose &amp; Send Message
+              <Send className="w-4 h-4 text-emerald-700" /> Send WhatsApp Message
             </h3>
+            <button
+              type="button"
+              onClick={() => setSlide('users')}
+              className="text-[11px] font-bold text-[#9C3D24] hover:underline"
+            >
+              + Pick Users ({selectedContacts.length})
+            </button>
+          </div>
 
-            <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-zinc-600">
-                Selected Recipients ({selectedContacts.filter((c) => c.phone.length >= 10).length})
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold text-zinc-600">
+              Selected Recipients ({selectedContacts.filter((c) => c.phone.length >= 10).length})
+            </div>
+            {selectedContacts.length === 0 ? (
+              <div className="p-2.5 rounded-lg bg-zinc-50 border border-dashed border-zinc-200 text-[11px] text-zinc-500">
+                No users selected yet — click <strong>Pick Users</strong> above or type a phone number below.
               </div>
-              {selectedContacts.length === 0 ? (
-                <div className="p-2 rounded-lg bg-zinc-50 border border-dashed border-zinc-200 text-[11px] text-zinc-500">
-                  Tick users on the left, or enter a number below.
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
-                  {selectedContacts.map((c) => (
-                    <span
-                      key={c.id}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-900"
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                {selectedContacts.map((c) => (
+                  <span
+                    key={c.id}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-900"
+                  >
+                    {c.name} (+{c.phone.length === 10 ? `91${c.phone}` : c.phone})
+                    <button
+                      type="button"
+                      onClick={() => toggleSelect(c.id)}
+                      className="text-red-600 font-bold"
                     >
-                      {c.name} ({c.phone ? `+${c.phone.length === 10 ? `91${c.phone}` : c.phone}` : 'no phone'})
-                      <button
-                        type="button"
-                        onClick={() => toggleSelect(c.id)}
-                        className="text-red-600 font-bold"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="font-semibold text-zinc-600 text-[11px]">
-                Or Add Extra Phone Number (Optional)
-              </label>
-              <input
-                value={manualPhone}
-                onChange={(e) => setManualPhone(e.target.value)}
-                placeholder="e.g. 9876543210 or 919876543210"
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-              />
-            </div>
-
-            <div>
-              <label className="font-semibold text-zinc-600 text-[11px]">
-                Message Text (use <code>{'{{name}}'}</code> for user&rsquo;s name)
-              </label>
-              <textarea
-                rows={4}
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-                required
-              />
-            </div>
-
-            {selectedContacts.length > 1 && (
-              <label className="flex items-center justify-between text-[11px] font-semibold text-zinc-600">
-                <span>Safe Bulk Delay (ms, min 3000)</span>
-                <input
-                  type="number"
-                  min={3000}
-                  step={500}
-                  value={bulkDelay}
-                  onChange={(e) => setBulkDelay(Math.max(3000, Number(e.target.value) || 3500))}
-                  className="w-24 px-2 py-1 rounded border border-zinc-300"
-                />
-              </label>
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
+
+          <div>
+            <label className="font-semibold text-zinc-600 text-[11px]">
+              Or Add Manual Phone Number (Optional)
+            </label>
+            <input
+              value={manualPhone}
+              onChange={(e) => setManualPhone(e.target.value)}
+              placeholder="e.g. 9876543210 or 919876543210"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+            />
+          </div>
+
+          <div>
+            <label className="font-semibold text-zinc-600 text-[11px]">
+              Message Text (use <code>{'{{name}}'}</code> for user&rsquo;s name)
+            </label>
+            <textarea
+              rows={5}
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
+              required
+            />
+          </div>
+
+          {selectedContacts.length > 1 && (
+            <label className="flex items-center justify-between text-[11px] font-semibold text-zinc-600">
+              <span>Safe Bulk Delay (ms, min 3000)</span>
+              <input
+                type="number"
+                min={3000}
+                step={500}
+                value={bulkDelay}
+                onChange={(e) => setBulkDelay(Math.max(3000, Number(e.target.value) || 3500))}
+                className="w-24 px-2 py-1 rounded border border-zinc-300"
+              />
+            </label>
+          )}
 
           <button
             type="submit"
             disabled={sending}
-            className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
             {sending
@@ -618,169 +835,90 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
                 : 'Send WhatsApp Message'}
           </button>
         </form>
-      </div>
+      )}
 
-      {/* Config + Webhook Log */}
-      <div className="grid lg:grid-cols-2 gap-4">
-        <form onSubmit={saveConfig} className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
-            <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-700" /> Server-Side Gateway Config
-            </h3>
-            <label className="flex items-center gap-1.5 font-semibold text-zinc-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={config.enabled}
-                onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
-              />
-              Enabled
-            </label>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="font-semibold text-zinc-600">OpenWA API URL</label>
-              <input
-                value={config.apiUrl}
-                onChange={(e) => setConfig({ ...config, apiUrl: e.target.value })}
-                placeholder="https://whatsapp-zeta-one.vercel.app"
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-zinc-600">Session ID</label>
-              <input
-                value={config.sessionId}
-                onChange={(e) => setConfig({ ...config, sessionId: e.target.value })}
-                placeholder={connection.readySessionId || 'trukala2'}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-              />
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="font-semibold text-zinc-600">
-                Operator X-API-Key {config.hasApiKey ? `(${config.apiKeyMasked})` : '(Missing)'}
-              </label>
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={config.hasApiKey ? 'Leave blank to keep saved' : 'Paste owa_k1_...'}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-zinc-600">
-                Webhook Secret {config.hasWebhookSecret ? `(${config.webhookSecretMasked})` : '(Optional)'}
-              </label>
-              <input
-                type="password"
-                value={webhookSecretInput}
-                onChange={(e) => setWebhookSecretInput(e.target.value)}
-                placeholder={config.hasWebhookSecret ? 'Leave blank to keep saved' : 'Paste webhook secret'}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="font-semibold text-zinc-600">Admin Alert WhatsApp Numbers</label>
-            <div className="flex gap-1.5">
-              <input
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="e.g. 919876543210"
-                className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-300"
-              />
+      {/* SLIDE 4: PREVIOUS MESSAGES (SENT + INCOMING) */}
+      {slide === 'history' && (
+        <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  const clean = newPhone.replace(/\D/g, '');
-                  if (clean.length < 10) return;
-                  const normalized = clean.length === 10 ? `91${clean}` : clean;
-                  if (!config.adminPhones.includes(normalized)) {
-                    setConfig({ ...config, adminPhones: [...config.adminPhones, normalized] });
-                  }
-                  setNewPhone('');
-                }}
-                className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-bold"
+                onClick={() => setHistoryTab('sent')}
+                className={`px-3 py-1.5 rounded-lg border font-bold text-[11px] ${
+                  historyTab === 'sent'
+                    ? 'bg-[#18181B] text-white border-[#18181B]'
+                    : 'bg-zinc-50 text-zinc-700 border-zinc-200'
+                }`}
               >
-                + Add
+                Sent Messages ({sentMessages.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryTab('received')}
+                className={`px-3 py-1.5 rounded-lg border font-bold text-[11px] ${
+                  historyTab === 'received'
+                    ? 'bg-[#18181B] text-white border-[#18181B]'
+                    : 'bg-zinc-50 text-zinc-700 border-zinc-200'
+                }`}
+              >
+                Incoming Replies ({incoming.length})
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {config.adminPhones.map((p) => (
-                <span key={p} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-semibold text-emerald-900">
-                  +{p}
-                  <button
-                    type="button"
-                    onClick={() => setConfig({ ...config, adminPhones: config.adminPhones.filter((x) => x !== p) })}
-                    className="text-red-600 font-bold"
+            <div className="text-[11px] text-zinc-500">
+              Webhook: <code className="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-800">{webhookUrl}</code>
+            </div>
+          </div>
+
+          {historyTab === 'sent' ? (
+            sentMessages.length === 0 ? (
+              <div className="py-8 text-center text-zinc-500 border border-dashed border-zinc-200 rounded-xl">
+                No sent messages logged yet.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                {sentMessages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`p-3 rounded-xl border space-y-1 ${
+                      m.ok ? 'bg-emerald-50/40 border-emerald-200' : 'bg-red-50/40 border-red-200'
+                    }`}
                   >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-            {[
-              { k: 'autoOrderBuyer', l: 'Order → Buyer' },
-              { k: 'autoOrderSeller', l: 'Order → Seller' },
-              { k: 'autoOrderAdmin', l: 'Order → Admin' },
-              { k: 'autoSupport', l: 'Support Tickets' },
-              { k: 'autoAiAlerts', l: 'AI Error Alerts' },
-            ].map((item) => (
-              <label key={item.k} className="flex items-center gap-1.5 font-semibold text-zinc-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean((config as any)[item.k])}
-                  onChange={(e) => setConfig({ ...config, [item.k]: e.target.checked })}
-                />
-                {item.l}
-              </label>
-            ))}
-          </div>
-
-          {connection.error && (
-            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px]">
-              Gateway status error: {connection.error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-[#9C3D24] text-white font-bold flex items-center justify-center gap-1.5"
-          >
-            <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save WhatsApp Gateway Settings'}
-          </button>
-        </form>
-
-        <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-zinc-900">Incoming Messages Webhook</h3>
-              <p className="text-[11px] text-zinc-500">
-                Webhook URL:{' '}
-                <code className="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-900 font-mono break-all">
-                  {webhookUrl}
-                </code>
-              </p>
-            </div>
-            <span className="text-[11px] font-bold text-zinc-500">{incoming.length} event(s)</span>
-          </div>
-          {incoming.length === 0 ? (
-            <div className="text-zinc-500 text-center py-6 border border-dashed border-zinc-200 rounded-xl">
-              No incoming WhatsApp webhook events received yet. Click the Play button in OpenMessage to test.
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            m.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                          }`}
+                        >
+                          {m.ok ? 'SENT' : 'FAILED'}
+                        </span>
+                        <span className="font-bold text-zinc-900">
+                          {m.recipientName ? `${m.recipientName} · ` : ''}
+                          {m.to}
+                        </span>
+                        {m.sessionId && (
+                          <span className="text-[10px] text-zinc-500">session: {m.sessionId}</span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-zinc-400">
+                        {new Date(m.sentAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="text-zinc-800 whitespace-pre-wrap">{m.text}</div>
+                    {m.error && <div className="text-[11px] font-semibold text-red-700">{m.error}</div>}
+                  </div>
+                ))}
+              </div>
+            )
+          ) : incoming.length === 0 ? (
+            <div className="py-8 text-center text-zinc-500 border border-dashed border-zinc-200 rounded-xl">
+              No incoming WhatsApp webhook events received yet.
             </div>
           ) : (
-            <div className="space-y-1.5 max-h-80 overflow-y-auto">
+            <div className="space-y-2 max-h-[420px] overflow-y-auto">
               {incoming.map((m) => (
-                <div key={m.id} className="p-2.5 rounded-lg bg-zinc-50 border border-zinc-200 flex items-start justify-between gap-3">
+                <div key={m.id} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="font-bold text-zinc-900">
                       {m.from} <span className="text-[10px] text-zinc-500">({m.event})</span>
@@ -795,7 +933,7 @@ export function AdminWhatsAppSection({ onToast }: { onToast: (msg: string) => vo
             </div>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
