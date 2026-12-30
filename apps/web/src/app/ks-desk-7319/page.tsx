@@ -17,7 +17,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
-import { useSiteLogo } from '@/hooks/useSiteLogo';
+import { SiteLogo } from '@/components/SiteLogo';
+import { isRealCompanyLogo, useSiteLogo } from '@/hooks/useSiteLogo';
 
 export default function EmployeePortalPage() {
   const siteLogo = useSiteLogo();
@@ -186,14 +187,10 @@ export default function EmployeePortalPage() {
         <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <img
-                src={
-                  onboardingCfg?.logoUrl && onboardingCfg.logoUrl !== '/icons/icon-192.svg'
-                    ? onboardingCfg.logoUrl
-                    : siteLogo
-                }
+              <SiteLogo
+                src={isRealCompanyLogo(onboardingCfg?.logoUrl) ? onboardingCfg.logoUrl : siteLogo}
                 alt="Company Logo"
-                className="w-10 h-10 rounded-full border border-amber-400/50 bg-white object-cover"
+                className="w-10 h-10 rounded-full border border-amber-400/50 bg-white"
               />
               <div>
                 <h1 className="text-lg font-bold">
@@ -254,19 +251,16 @@ export default function EmployeePortalPage() {
   // 2. FIRST-TIME EMPLOYEE ONBOARDING WIZARD (Welcome -> Company Guidelines & Policies)
   if (!employee.onboarded) {
     const companyName = onboardingCfg?.companyName || 'TruKala';
-    const logoUrl =
-      onboardingCfg?.logoUrl && onboardingCfg.logoUrl !== '/icons/icon-192.svg'
-        ? onboardingCfg.logoUrl
-        : siteLogo;
+    const logoUrl = isRealCompanyLogo(onboardingCfg?.logoUrl) ? onboardingCfg.logoUrl : siteLogo;
     return (
       <div className="min-h-screen bg-[#FDFBF2] flex items-center justify-center p-4">
         <div className="w-full max-w-xl bg-white rounded-3xl border-2 border-[#241610] p-6 sm:p-8 shadow-[0_8px_0_#241610] space-y-6">
           {onboardStep === 1 ? (
             <div className="text-center space-y-4 py-4">
-              <img
+              <SiteLogo
                 src={logoUrl}
                 alt={companyName}
-                className="w-20 h-20 mx-auto rounded-full border-2 border-[#241610] shadow-md bg-white object-cover"
+                className="w-20 h-20 mx-auto rounded-full border-2 border-[#241610] shadow-md bg-white"
               />
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FCD33A] border border-[#241610] text-[10px] font-extrabold uppercase tracking-wider text-[#18181B]">
                 <Sparkles className="w-3.5 h-3.5" /> Welcome Aboard, {employee.name}
@@ -290,10 +284,10 @@ export default function EmployeePortalPage() {
           ) : (
             <div className="space-y-5">
               <div className="flex items-center gap-3 border-b border-[#E7DCCB] pb-3">
-                <img
+                <SiteLogo
                   src={logoUrl}
                   alt={companyName}
-                  className="w-10 h-10 rounded-full border border-[#241610] bg-white object-cover"
+                  className="w-10 h-10 rounded-full border border-[#241610] bg-white"
                 />
                 <div>
                   <h2 className="font-bold text-lg text-[#241610]">
@@ -367,14 +361,10 @@ export default function EmployeePortalPage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7DCCB] px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <img
-            src={
-              onboardingCfg?.logoUrl && onboardingCfg.logoUrl !== '/icons/icon-192.svg'
-                ? onboardingCfg.logoUrl
-                : siteLogo
-            }
+          <SiteLogo
+            src={isRealCompanyLogo(onboardingCfg?.logoUrl) ? onboardingCfg.logoUrl : siteLogo}
             alt="TruKala"
-            className="w-8 h-8 rounded-full border border-[#241610] shrink-0 object-cover"
+            className="w-8 h-8 rounded-full border border-[#241610] shrink-0"
           />
           <div className="truncate">
             <div className="font-bold text-sm leading-none truncate">

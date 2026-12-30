@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { SiteLogo } from '@/components/SiteLogo';
 import { useSiteLogo } from '@/hooks/useSiteLogo';
 import {
   DistrictSelect,
@@ -566,10 +567,10 @@ export default function LoginPage() {
         <div className="hidden lg:flex relative lg:col-span-6 p-10 xl:p-12 flex-col justify-between text-[#FAF5EC]">
           <div className="flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5 font-serif-display text-2xl font-bold">
-              <img
+              <SiteLogo
                 src={siteLogo}
                 alt="TruKala"
-                className="w-9 h-9 rounded-full border border-white/40 bg-white object-cover shrink-0"
+                className="w-9 h-9 rounded-full border border-white/40 bg-white shrink-0"
               />
               <span>TruKala</span>
             </Link>
@@ -599,10 +600,10 @@ export default function LoginPage() {
           <div className="w-full max-w-md bg-[#FCF9F4] rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:shadow-xl lg:border border-[#E7DCCB] space-y-2.5 sm:space-y-4">
             <div className="flex lg:hidden items-center justify-between pb-1">
               <Link href="/" className="flex items-center gap-2 font-serif-display text-lg font-bold text-[#9C3D24]">
-                <img
+                <SiteLogo
                   src={siteLogo}
                   alt="TruKala"
-                  className="w-7 h-7 rounded-full border border-[#E7DCCB] bg-white object-cover shrink-0"
+                  className="w-7 h-7 rounded-full border border-[#E7DCCB] bg-white shrink-0"
                 />
                 <span>TruKala</span>
               </Link>

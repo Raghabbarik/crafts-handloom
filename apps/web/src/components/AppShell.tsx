@@ -22,6 +22,8 @@ import { CenteredOfferModal } from '@/components/CenteredOfferModal';
 import { CurvedYellowRibbon } from '@/components/CurvedYellowRibbon';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { IntroSplash } from '@/components/IntroSplash';
+import { SiteLogo } from '@/components/SiteLogo';
+import { isRealCompanyLogo, setSharedSiteLogo } from '@/hooks/useSiteLogo';
 import { useApp } from '@/context/AppContext';
 import { LANGUAGES, LangCode } from '@/i18n/translations';
 import { apiFetch } from '@/lib/api';
@@ -84,13 +86,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, []);
   const [footerConfig, setFooterConfig] = useState<FooterConfig>(DEFAULT_FOOTER_CONFIG);
-  const [siteLogo, setSiteLogo] = useState<string>('/icons/icon-192.svg');
+  const [siteLogo, setSiteLogo] = useState<string>('');
   const recordedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     try {
       const cachedLogo = localStorage.getItem('kalasetu_site_logo');
-      if (cachedLogo && isValidLiveImageUrl(cachedLogo)) {
+      if (cachedLogo && isRealCompanyLogo(cachedLogo)) {
         setSiteLogo(cachedLogo);
       }
     } catch {
@@ -99,13 +101,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     apiFetch('/site-settings')
       .then((s) => {
         const resolvedLogo = s?.logoUrl || s?.footer?.logoUrl;
-        if (resolvedLogo && isValidLiveImageUrl(resolvedLogo)) {
+        if (resolvedLogo && isRealCompanyLogo(resolvedLogo)) {
           setSiteLogo(resolvedLogo);
-          try {
-            localStorage.setItem('kalasetu_site_logo', resolvedLogo);
-          } catch {
-            // ignore
-          }
+          setSharedSiteLogo(resolvedLogo);
         }
         if (s?.footer) {
           setFooterConfig({ ...DEFAULT_FOOTER_CONFIG, ...s.footer });
@@ -272,10 +270,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="w-full max-w-[1260px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Left Circular Brand Logo (shifted slightly left, smooth text collapse on scroll) */}
           <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
-            <img
+            <SiteLogo
               src={siteLogo}
               alt="TruKala"
-              className={`rounded-full border border-[#E7DCCB] object-cover shrink-0 transition-[width,height] duration-300 ease-out ${
+              className={`rounded-full border border-[#E7DCCB] shrink-0 transition-[width,height] duration-300 ease-out ${
                 scrolled ? 'w-7 h-7' : 'w-9 h-9'
               }`}
             />
@@ -641,10 +639,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="grid grid-cols-2 lg:grid-cols-12 gap-x-4 gap-y-6 sm:gap-6 text-xs text-[#241610]">
             <div className="col-span-2 lg:col-span-4 space-y-2.5 pr-2">
               <div className="flex items-center gap-2">
-                <img
+                <SiteLogo
                   src={siteLogo}
                   alt={footerConfig.brandName || 'TruKala'}
-                  className="w-8 h-8 rounded-full border border-[#E7DCCB] object-cover"
+                  className="w-8 h-8 rounded-full border border-[#E7DCCB]"
                 />
                 <strong className="font-serif-display text-base text-[#9C3D24]">
                   {footerConfig.brandName || 'TruKala'}

@@ -56,7 +56,8 @@ import { NeoDashboardOverview } from '@/components/NeoDashboardOverview';
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
-import { useSiteLogo } from '@/hooks/useSiteLogo';
+import { SiteLogo } from '@/components/SiteLogo';
+import { isRealCompanyLogo, setSharedSiteLogo, useSiteLogo } from '@/hooks/useSiteLogo';
 import { apiFetch } from '@/lib/api';
 import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
 import {
@@ -780,10 +781,10 @@ export default function AdminConsolePage() {
         <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <img
+              <SiteLogo
                 src={liveSiteLogo}
                 alt="TruKala Logo"
-                className="w-10 h-10 rounded-full border border-amber-500/40 bg-white object-cover shrink-0"
+                className="w-10 h-10 rounded-full border border-amber-500/40 bg-white shrink-0"
               />
               <div>
                 <h1 className="text-xl font-bold">TruKala Admin Portal</h1>
@@ -1108,10 +1109,10 @@ export default function AdminConsolePage() {
           {sidebarOpen ? (
             <div className="h-16 shrink-0 px-4 flex items-center justify-between border-b-2 border-[#241610] bg-[#FFFDF9]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={siteSettings.logoUrl && siteSettings.logoUrl !== '/icons/icon-192.svg' ? siteSettings.logoUrl : liveSiteLogo}
+                <SiteLogo
+                  src={isRealCompanyLogo(siteSettings.logoUrl) ? siteSettings.logoUrl : liveSiteLogo}
                   alt="TruKala"
-                  className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
+                  className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white"
                 />
                 <div className="truncate">
                   <div className="font-extrabold text-[#18181B] text-sm leading-none">TruKala</div>
@@ -1139,10 +1140,10 @@ export default function AdminConsolePage() {
                 aria-label="Open sidebar"
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
-                <img
-                  src={siteSettings.logoUrl && siteSettings.logoUrl !== '/icons/icon-192.svg' ? siteSettings.logoUrl : liveSiteLogo}
+                <SiteLogo
+                  src={isRealCompanyLogo(siteSettings.logoUrl) ? siteSettings.logoUrl : liveSiteLogo}
                   alt="TruKala"
-                  className="w-full h-full rounded-full object-cover"
+                  className="w-full h-full rounded-full"
                 />
               </button>
             </div>
@@ -1815,10 +1816,10 @@ export default function AdminConsolePage() {
               <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200 space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <img
-                      src={siteSettings.logoUrl || '/icons/icon-192.svg'}
+                    <SiteLogo
+                      src={isRealCompanyLogo(siteSettings.logoUrl) ? siteSettings.logoUrl : liveSiteLogo}
                       alt="Website Logo"
-                      className="w-10 h-10 rounded-full border border-[#241610]/20 bg-white object-cover shrink-0"
+                      className="w-10 h-10 rounded-full border border-[#241610]/20 bg-white shrink-0"
                     />
                     <div>
                       <div className="font-bold text-zinc-900">Website Logo (Header, Footer &amp; Loading Screen)</div>
@@ -1838,13 +1839,13 @@ export default function AdminConsolePage() {
                     <button
                       type="button"
                       onClick={() => {
-                        const next = { ...siteSettings, logoUrl: '/icons/icon-192.svg' };
+                        const next = { ...siteSettings, logoUrl: '' };
                         setSiteSettings(next);
                         persistSiteSettings(next);
                       }}
                       className="px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 font-semibold"
                     >
-                      Reset Default
+                      Clear Logo
                     </button>
                   </div>
                 </div>
@@ -1852,7 +1853,10 @@ export default function AdminConsolePage() {
                   folder="admin"
                   label="Logo Image (Upload, Gallery, or URL)"
                   value={siteSettings.logoUrl || ''}
-                  onChange={(url) => setSiteSettings({ ...siteSettings, logoUrl: url })}
+                  onChange={(url) => {
+                    setSiteSettings({ ...siteSettings, logoUrl: url });
+                    if (isRealCompanyLogo(url)) setSharedSiteLogo(url);
+                  }}
                 />
               </div>
 

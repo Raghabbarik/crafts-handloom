@@ -1,4 +1,4 @@
-﻿import crypto from 'crypto';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { getDataDir } from '@/lib/data-dir';
@@ -79,7 +79,7 @@ export const DEFAULT_EMPLOYEE_CATEGORIES: EmployeeCategory[] = [
 
 export const DEFAULT_ONBOARDING_CONFIG: EmployeeOnboardingConfig = {
   companyName: 'TruKala',
-  logoUrl: '/icons/icon-192.svg',
+  logoUrl: '',
   welcomeTitle: 'Welcome to TruKala!',
   welcomeSubtitle:
     'You are part of Odisha’s trusted artisan & handloom marketplace team. Every order and craft story matters.',

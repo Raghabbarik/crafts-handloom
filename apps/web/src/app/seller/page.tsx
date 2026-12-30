@@ -33,6 +33,7 @@ import {
   UseCurrentLocationButton,
 } from '@/components/LocationAddressBar';
 import { useApp } from '@/context/AppContext';
+import { SiteLogo } from '@/components/SiteLogo';
 import { useSiteLogo } from '@/hooks/useSiteLogo';
 import { apiFetch } from '@/lib/api';
 import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
@@ -743,10 +744,10 @@ export default function SellerHubPage() {
       <div className="min-h-screen bg-[#121214] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-[#1C1C20] border border-[#2E2E34] rounded-3xl p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
-            <img
+            <SiteLogo
               src={siteLogo}
               alt="TruKala"
-              className="w-10 h-10 rounded-full border border-[#9C3D24] bg-white object-cover shrink-0"
+              className="w-10 h-10 rounded-full border border-[#9C3D24] bg-white shrink-0"
             />
             <div>
               <h1 className="text-lg font-bold">Seller OTP Verification</h1>
@@ -896,10 +897,10 @@ export default function SellerHubPage() {
           {sidebarOpen ? (
             <div className="h-16 px-4 flex items-center justify-between border-b-2 border-[#241610]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <img
+                <SiteLogo
                   src={siteLogo}
                   alt="TruKala"
-                  className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white object-cover"
+                  className="w-8 h-8 rounded-full border border-[#241610] shrink-0 bg-white"
                 />
                 <div className="truncate">
                   <div className="font-extrabold text-[#18181B] text-sm leading-none truncate">{seller.shopName}</div>
@@ -925,10 +926,10 @@ export default function SellerHubPage() {
                 aria-label="Open sidebar"
                 className="w-10 h-10 rounded-full p-0.5 bg-white border-2 border-[#241610] hover:bg-[#F6EE3A] transition shadow-[0_2px_0_#241610] flex items-center justify-center overflow-hidden"
               >
-                <img
+                <SiteLogo
                   src={siteLogo}
                   alt="TruKala"
-                  className="w-full h-full rounded-full object-cover"
+                  className="w-full h-full rounded-full"
                 />
               </button>
             </div>
