@@ -269,12 +269,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div className="w-full max-w-[1260px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Left Circular Brand Logo (shifted slightly left, smooth text collapse on scroll) */}
-          <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 min-w-0">
             <SiteLogo
               src={siteLogo}
               alt="TruKala"
               className={`rounded-full border border-[#E7DCCB] shrink-0 transition-[width,height] duration-300 ease-out ${
-                scrolled ? 'w-7 h-7' : 'w-9 h-9'
+                scrolled ? 'w-9 h-9' : 'w-11 h-11 sm:w-12 sm:h-12'
               }`}
             />
             <span
@@ -638,13 +638,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8 pt-10 pb-24 md:pb-6 space-y-8 sm:space-y-10">
           <div className="grid grid-cols-2 lg:grid-cols-12 gap-x-4 gap-y-6 sm:gap-6 text-xs text-[#241610]">
             <div className="col-span-2 lg:col-span-4 space-y-2.5 pr-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <SiteLogo
                   src={siteLogo}
                   alt={footerConfig.brandName || 'TruKala'}
-                  className="w-8 h-8 rounded-full border border-[#E7DCCB]"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#E7DCCB]"
                 />
-                <strong className="font-serif-display text-base text-[#9C3D24]">
+                <strong className="font-serif-display text-lg sm:text-xl text-[#9C3D24]">
                   {footerConfig.brandName || 'TruKala'}
                 </strong>
               </div>
