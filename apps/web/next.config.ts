@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const backendOrigin =
       process.env.BACKEND_PROXY_ORIGIN ||
-      (process.env.VERCEL === '1' ? 'https://reduces-gmbh-reviewed-subsequent.trycloudflare.com' : '');
+      (process.env.VERCEL === '1' ? 'https://analysts-uncertainty-encourages-inbox.trycloudflare.com' : '');
     if (!backendOrigin) return [];
     const cleanOrigin = backendOrigin.replace(/\/$/, '');
     return {
