@@ -20,7 +20,7 @@ async function sendOtpEmail(email: string, otp: string, recipientName = 'TruKala
     to: email,
     recipientName,
     otp,
-    subject: `Your TruKala Seller Verification Code: ${otp}`,
+    subject: 'Verify your TruKala seller profile',
     expiryMinutes: 3,
   });
 }

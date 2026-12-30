@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
           to: email,
           recipientName: name,
           otp,
-          subject: `Your TruKala login code: ${otp}`,
+          subject: 'Verify your TruKala profile',
           expiryMinutes: 3,
         });
       } catch (smtpErr: any) {

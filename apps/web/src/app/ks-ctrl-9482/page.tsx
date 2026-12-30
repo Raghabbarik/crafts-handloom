@@ -46,7 +46,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AdminBuyersSection } from '@/components/AdminBuyersSection';
 import { AdminDashboardCharts } from '@/components/AdminDashboardCharts';
 import { AdminEmployeesSection, EmployeeSubTab } from '@/components/AdminEmployeesSection';
@@ -487,20 +487,24 @@ export default function AdminConsolePage() {
   // Strictly require sessionStorage OTP verification so closing the tab & reopening /admin requires fresh OTP
   const activeAdmin = adminSessionUser;
 
+  const loadAllInFlightRef = useRef(false);
+
   const loadAll = async (silent = false) => {
     if (!activeAdmin) return;
+    if (silent && loadAllInFlightRef.current) return;
+    loadAllInFlightRef.current = true;
     try {
       const [s, p, o, prob, r, pay, rep, site, gcs, sMsgs] = await Promise.all([
-        apiFetch('/admin/sellers').catch(() => []),
-        apiFetch('/admin/products').catch(() => []),
-        apiFetch(`/admin/orders${search ? `?search=${encodeURIComponent(search)}` : ''}`).catch(() => []),
-        apiFetch('/admin/orders?problemsOnly=true').catch(() => []),
-        apiFetch('/admin/returns').catch(() => []),
-        apiFetch('/admin/payouts').catch(() => []),
+        apiFetch('/admin/sellers').catch(() => null),
+        apiFetch('/admin/products').catch(() => null),
+        apiFetch(`/admin/orders${search ? `?search=${encodeURIComponent(search)}` : ''}`).catch(() => null),
+        apiFetch('/admin/orders?problemsOnly=true').catch(() => null),
+        apiFetch('/admin/returns').catch(() => null),
+        apiFetch('/admin/payouts').catch(() => null),
         apiFetch('/admin/reports').catch(() => null),
-        apiFetch('/site-settings').catch(() => DEFAULT_SITE_SETTINGS),
-        apiFetch('/admin/gift-cards').catch(() => []),
-        apiFetch('/admin/seller-messages').catch(() => []),
+        apiFetch('/site-settings').catch(() => null),
+        apiFetch('/admin/gift-cards').catch(() => null),
+        apiFetch('/admin/seller-messages').catch(() => null),
       ]);
       fetch('/api/payment-settings?admin=1')
         .then((r) => (r.ok ? r.json() : null))
@@ -538,22 +542,38 @@ export default function AdminConsolePage() {
           if (d) setAnalyticsData(d);
         })
         .catch(() => undefined);
-      setSellers(s);
-      setProducts(p);
-      setOrders(o);
-      setProblems(prob);
-      setReturns(r);
-      setPayouts(pay);
-      setReports(rep);
-      setGiftCards(gcs);
-      setSellerMessages(sMsgs);
-      if (s.length > 0 && !msgSellerId) setMsgSellerId(s[0].id);
+      if (Array.isArray(s)) setSellers(s);
+      if (Array.isArray(p)) setProducts(p);
+      if (Array.isArray(o)) {
+        const sortedO = [...o].sort((a: any, b: any) => {
+          const diff = new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+          if (diff !== 0) return diff;
+          return String(a?.id || '').localeCompare(String(b?.id || ''));
+        });
+        setOrders(sortedO);
+      }
+      if (Array.isArray(prob)) {
+        const sortedProb = [...prob].sort((a: any, b: any) => {
+          const diff = new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+          if (diff !== 0) return diff;
+          return String(a?.id || '').localeCompare(String(b?.id || ''));
+        });
+        setProblems(sortedProb);
+      }
+      if (Array.isArray(r)) setReturns(r);
+      if (Array.isArray(pay)) setPayouts(pay);
+      if (rep) setReports(rep);
+      if (Array.isArray(gcs)) setGiftCards(gcs);
+      if (Array.isArray(sMsgs)) setSellerMessages(sMsgs);
+      if (Array.isArray(s) && s.length > 0 && !msgSellerId) setMsgSellerId(s[0].id);
       const hasDraft =
         siteSettingsDirty ||
         (typeof window !== 'undefined' && Boolean(sessionStorage.getItem('kalasetu_admin_site_draft')));
       if (!silent && !hasDraft && site?.heroSlides) _setSiteSettings(site);
     } catch {
       // ignore
+    } finally {
+      loadAllInFlightRef.current = false;
     }
   };
 
@@ -631,7 +651,7 @@ export default function AdminConsolePage() {
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') loadAll(true);
-    }, 6000);
+    }, 30000);
     const onFocus = () => loadAll(true);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
@@ -4920,16 +4940,16 @@ export default function AdminConsolePage() {
                   const addr = so.order?.deliveryAddress;
 
                   return (
-                    <div key={so.id} className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 text-xs shadow-xs">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-sm">{so.subOrderNumber}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 font-semibold">
+                    <div key={so.id} className="bg-white rounded-xl border border-zinc-200 p-2.5 sm:p-3 space-y-2 text-[11px] shadow-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-xs">{so.subOrderNumber}</span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 font-semibold text-[10px]">
                               ₹{so.amountInr?.toLocaleString('en-IN')}
                             </span>
                             <span
-                              className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                              className={`px-2 py-0.5 rounded-full font-semibold text-[10px] ${
                                 isPendingVerify
                                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                   : isDelivered
@@ -4937,23 +4957,23 @@ export default function AdminConsolePage() {
                                     : 'bg-blue-50 text-blue-800 border border-blue-200'
                               }`}
                             >
-                              {isPendingVerify ? 'Pending Admin Verification' : so.status.replaceAll('_', ' ')}
+                              {isPendingVerify ? 'Pending Verify' : so.status.replaceAll('_', ' ')}
                             </span>
                           </div>
                           {so.items && so.items.length > 0 && (
-                            <div className="text-zinc-700 font-medium mt-1">
+                            <div className="text-zinc-700 font-medium mt-0.5 truncate max-w-md">
                               {so.items.map((it: any) => `${it.productName} × ${it.quantity}`).join(', ')}
                             </div>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
                             onClick={() => openOrderInvoicePrint(so, siteSettings.invoice)}
-                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-zinc-300 bg-zinc-50 text-zinc-800 font-semibold hover:bg-zinc-100"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-zinc-300 bg-zinc-50 text-zinc-800 font-semibold hover:bg-zinc-100 text-[11px]"
                           >
-                            <Printer className="w-3.5 h-3.5" /> Invoice
+                            <Printer className="w-3 h-3" /> Invoice
                           </button>
                           <button
                             type="button"
@@ -4975,16 +4995,16 @@ export default function AdminConsolePage() {
                                 storyCode: matchedProd?.makingStory?.storyCode,
                               });
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-semibold hover:bg-amber-100"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 font-semibold hover:bg-amber-100 text-[11px]"
                           >
-                            <QrCode className="w-3.5 h-3.5" /> Story Card
+                            <QrCode className="w-3 h-3" /> Story
                           </button>
                           <button
                             type="button"
                             onClick={() => setSelectedOrderModal(so)}
-                            className="px-3 py-2 rounded-xl border border-zinc-300 text-zinc-700 font-semibold hover:bg-zinc-50"
+                            className="px-2 py-1 rounded-lg border border-zinc-300 text-zinc-700 font-semibold hover:bg-zinc-50 text-[11px]"
                           >
-                            View Full Order
+                            View Full
                           </button>
                           {!isPendingVerify && !so.trackingNumber && (
                             <button
@@ -5028,7 +5048,7 @@ export default function AdminConsolePage() {
                                   setMsg(err?.message || 'Shiprocket booking error.');
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-semibold shadow-xs"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold shadow-xs text-[11px]"
                             >
                               Book Shiprocket
                             </button>
@@ -5038,9 +5058,9 @@ export default function AdminConsolePage() {
                               href={`https://shiprocket.co/tracking/${encodeURIComponent(so.trackingNumber)}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-sky-300 bg-sky-50 text-sky-900 font-semibold hover:bg-sky-100"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-300 bg-sky-50 text-sky-900 font-semibold hover:bg-sky-100 text-[11px]"
                             >
-                              Track AWB: {so.trackingNumber}
+                              AWB: {so.trackingNumber}
                             </a>
                           )}
                           {isPendingVerify && (
@@ -5054,15 +5074,15 @@ export default function AdminConsolePage() {
                                 setMsg(`Order ${so.subOrderNumber} verified and forwarded to ${so.seller?.shopName || 'seller'}!`);
                                 await loadAll();
                               }}
-                              className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-xs"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-xs text-[11px]"
                             >
-                              Verify &amp; Forward to Seller
+                              Verify &amp; Forward
                             </button>
                           )}
                         </div>
                       </div>
 
-                      <div className="grid sm:grid-cols-3 gap-3 bg-zinc-50 rounded-xl p-3 border border-zinc-200/80">
+                      <div className="grid sm:grid-cols-3 gap-2 bg-zinc-50 rounded-lg p-2 border border-zinc-200/80 text-[11px] leading-snug">
                         <div>
                           <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">Buyer &amp; Delivery Address</div>
                           <div className="font-semibold text-zinc-900 mt-0.5">
@@ -5106,18 +5126,14 @@ export default function AdminConsolePage() {
                         </div>
                       </div>
 
-                      {/* Seller Activity Stepper */}
-                      <div className="pt-1">
-                        <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold mb-1.5">
-                          Order &amp; Seller Activity
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                      {/* Seller Activity Stepper (single compact scrollable line) */}
+                      <div className="flex items-center gap-1.5 overflow-x-auto text-[10px] pb-0.5 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
                             ✓ Placed
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
-                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                            className={`px-2 py-0.5 rounded-full border font-medium ${
                               isForwarded
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-amber-50 text-amber-800 border-amber-200'
@@ -5127,7 +5143,7 @@ export default function AdminConsolePage() {
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
-                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                            className={`px-2 py-0.5 rounded-full border font-medium ${
                               so.status === 'REJECTED'
                                 ? 'bg-red-50 text-red-800 border-red-200'
                                 : isConfirmed
@@ -5144,7 +5160,7 @@ export default function AdminConsolePage() {
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
-                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                            className={`px-2 py-0.5 rounded-full border font-medium ${
                               isPacked
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-zinc-100 text-zinc-500 border-zinc-200'
@@ -5155,19 +5171,19 @@ export default function AdminConsolePage() {
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
-                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                            className={`px-2 py-0.5 rounded-full border font-medium ${
                               ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW', 'DELIVERED'].includes(so.status)
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                             }`}
                           >
                             {['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW', 'DELIVERED'].includes(so.status)
-                              ? '✓ Dispatched (Out from Seller)'
-                              : 'Dispatch / Out from Seller'}
+                              ? '✓ Dispatched'
+                              : 'Dispatch'}
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
-                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                            className={`px-2 py-0.5 rounded-full border font-medium ${
                               ['OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW', 'DELIVERED'].includes(so.status)
                                 ? 'bg-blue-50 text-blue-800 border-blue-200'
                                 : 'bg-zinc-100 text-zinc-500 border-zinc-200'
@@ -5181,7 +5197,7 @@ export default function AdminConsolePage() {
                           </span>
                           <span className="text-zinc-400">→</span>
                           <span
-                            className={`px-2.5 py-1 rounded-full border font-medium ${
+                            className={`px-2 py-0.5 rounded-full border font-medium ${
                               isDelivered
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-zinc-100 text-zinc-500 border-zinc-200'
@@ -5189,7 +5205,6 @@ export default function AdminConsolePage() {
                           >
                             {isDelivered ? '✓ Delivered' : 'Delivered'}
                           </span>
-                        </div>
                       </div>
 
                       {/* Admin Delivery Milestone & Expected Date Controls */}

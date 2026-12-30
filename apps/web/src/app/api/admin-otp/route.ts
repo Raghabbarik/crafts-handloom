@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
           to: matchedAdmin.email,
           recipientName: matchedAdmin.name,
           otp,
-          subject: `TruKala Admin Verification Code: ${otp}`,
+          subject: 'Verify your TruKala admin login',
           expiryMinutes: 3,
         });
       } catch (smtpErr: any) {

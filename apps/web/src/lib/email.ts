@@ -300,28 +300,103 @@ export async function sendOtpEmail(params: {
   subject?: string;
   expiryMinutes?: number;
 }) {
-  const spacedOtp = params.otp.split('').join(' ');
+  const resolvedSender = await resolveEmailSender().catch(() => null);
+  const companyName = resolvedSender?.companyName || 'TruKala';
+  const { transporter, smtpUser } = getSmtpTransporter(
+    resolvedSender
+      ? { email: resolvedSender.email, appPassword: resolvedSender.appPassword }
+      : undefined,
+  );
+  const cleanOtp = String(params.otp || '').replace(/\D/g, '');
   const mins = params.expiryMinutes ?? 3;
-  return sendBrandedEmail({
+  const safeName = escapeHtml(params.recipientName?.trim() || 'there');
+  const safeCompany = escapeHtml(companyName);
+  const appUrl = getPublicAppUrl();
+  const logoBuffer = await getLiveEmailLogoBuffer();
+  const logoSrc = logoBuffer ? 'cid:trukala-logo' : `${appUrl}/icons/kalasetu-logo.png`;
+  const domain = smtpUser.split('@')[1] || 'gmail.com';
+  const msgId = `<${crypto.randomUUID()}@${domain}>`;
+  const cleanSubject = (params.subject || `Verify your ${companyName} account`)
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+
+  // Clean minimal Instagram-style OTP template with contiguous digits so Gmail displays
+  // its native "Code Requested: [3][7][4][5][4][6] [Copy code]" card at the top of the email.
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(cleanSubject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#262626;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFFFFF;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="460" cellspacing="0" cellpadding="0" border="0" style="max-width:460px;width:100%;">
+          <tr>
+            <td style="padding-bottom:24px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="vertical-align:middle;padding-right:10px;">
+                    <img src="${logoSrc}" alt="${safeCompany}" width="32" height="32" style="display:block;border-radius:50%;border:1px solid #E5E7EB;" />
+                  </td>
+                  <td style="vertical-align:middle;padding-left:10px;border-left:1px solid #D1D5DB;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:bold;color:#111827;letter-spacing:-0.3px;">
+                    ${safeCompany}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="font-size:15px;line-height:1.55;color:#262626;">
+              <p style="margin:0 0 14px 0;">Hi ${safeName},</p>
+              <p style="margin:0 0 14px 0;">Please use the following code to confirm your identity:</p>
+              <p style="margin:8px 0 18px 0;font-size:30px;font-weight:600;color:#111827;letter-spacing:1px;">${escapeHtml(cleanOtp)}</p>
+              <p style="margin:0 0 10px 0;font-size:13px;color:#6B7280;">This code expires in ${mins} minutes. Do not share it with anyone.</p>
+              <p style="margin:0;font-size:13px;color:#6B7280;">If this wasn&rsquo;t you, you can safely ignore this email.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const plainText = [
+    `Hi ${params.recipientName?.trim() || 'there'},`,
+    ``,
+    `Please use the following code to confirm your identity:`,
+    ``,
+    `${cleanOtp}`,
+    ``,
+    `This code expires in ${mins} minutes. Do not share it with anyone.`,
+    `If this wasn't you, you can safely ignore this email.`,
+    ``,
+    `— ${companyName}`,
+  ].join('\n');
+
+  await transporter.sendMail({
+    from: `"${companyName}" <${smtpUser}>`,
+    replyTo: smtpUser,
     to: params.to,
-    recipientName: params.recipientName,
-    subject: params.subject || `Your TruKala login code: ${params.otp}`,
-    heading: 'Your TruKala login code',
-    bodyHtml: `
-      <p style="text-align:center;margin:0 0 16px 0;color:#241610;">
-        Use the code below to log in to your TruKala account. Do not share it with anyone.
-      </p>
-      <div style="background-color:#FBF4E4;border:1px solid #6E111B;border-radius:10px;padding:18px 16px;text-align:center;margin:0 0 14px 0;">
-        <div style="font-size:11px;font-weight:bold;letter-spacing:1.2px;color:#6E111B;text-transform:uppercase;">YOUR ONE-TIME CODE</div>
-        <div style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#6E111B;margin:10px 0 8px 0;">${escapeHtml(spacedOtp)}</div>
-        <div style="font-size:11px;color:#6F5E53;">This code expires in ${mins} minutes.</div>
-      </div>
-      <p style="text-align:center;margin:0;font-size:12px;color:#6F5E53;">
-        Didn&rsquo;t try to log in? You can safely ignore this email.
-      </p>
-    `,
-    bodyText: `Your TruKala one-time code is ${params.otp}. It expires in ${mins} minutes. Do not share it with anyone.`,
-    isTransactional: true,
+    subject: cleanSubject,
+    messageId: msgId,
+    text: plainText,
+    html,
+    ...(logoBuffer
+      ? {
+          attachments: [
+            {
+              filename: 'trukala-logo.png',
+              content: logoBuffer,
+              cid: 'trukala-logo',
+              contentDisposition: 'inline',
+            },
+          ],
+        }
+      : {}),
   });
 }
 

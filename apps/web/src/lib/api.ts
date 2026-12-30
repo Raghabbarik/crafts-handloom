@@ -1,4 +1,4 @@
-﻿import { createClient } from '@/utils/supabase/client';
+import { createClient } from '@/utils/supabase/client';
 import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from './sample-fallback';
 import { DEFAULT_SITE_SETTINGS } from './site-settings';
 
@@ -1944,11 +1944,17 @@ export async function apiFetch<T = any>(
     const combinedAdmin = [...storeAdminOrders, ...dbAdminOrders];
     if (combinedAdmin.length > 0) {
       const seenAdmin = new Set<string>();
-      return combinedAdmin.filter((so: any) => {
+      const unique = combinedAdmin.filter((so: any) => {
         if (!so?.id || seenAdmin.has(so.id)) return false;
         seenAdmin.add(so.id);
         return true;
-      }) as T;
+      });
+      unique.sort((a: any, b: any) => {
+        const diff = new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+        if (diff !== 0) return diff;
+        return String(a?.id || '').localeCompare(String(b?.id || ''));
+      });
+      return unique as T;
     }
     return [
       {

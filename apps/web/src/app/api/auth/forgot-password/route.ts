@@ -23,7 +23,7 @@ async function sendResetOtpEmail(email: string, otp: string) {
     to: email,
     recipientName: email.split('@')[0] || 'TruKala Member',
     otp,
-    subject: `Your TruKala Password Reset Code: ${otp}`,
+    subject: 'Reset your TruKala password',
     expiryMinutes: 3,
   });
 }

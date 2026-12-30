@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck, X } from 'lucide-react';
 import Link from 'next/link';
@@ -46,16 +46,20 @@ export default function BuyerOrdersPage() {
   }, []);
 
   const loadOrders = () => {
-    if (ordersCfg.enabled === false) {
-    return <PublicPageDisabledNotice pageName="My Orders" />;
-  }
-
-  if (!user) {
+    if (!user) {
       setLoading(false);
       return;
     }
     apiFetch('/orders')
-      .then(setOrders)
+      .then((res) => {
+        if (!Array.isArray(res)) return;
+        const sorted = [...res].sort((a: any, b: any) => {
+          const diff = new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+          if (diff !== 0) return diff;
+          return String(a?.id || '').localeCompare(String(b?.id || ''));
+        });
+        setOrders(sorted);
+      })
       .catch(() => undefined)
       .finally(() => setLoading(false));
   };
@@ -65,7 +69,7 @@ export default function BuyerOrdersPage() {
     if (!user) return;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') loadOrders();
-    }, 8000);
+    }, 30000);
     const onFocus = () => loadOrders();
     window.addEventListener('focus', onFocus);
     return () => {
@@ -149,36 +153,36 @@ export default function BuyerOrdersPage() {
             return (
               <div
                 key={order.id}
-                className="bg-white rounded-2xl border border-[#DFD1BE] p-4 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition"
+                className="bg-white rounded-xl border border-[#DFD1BE] p-3 flex flex-col justify-between gap-2 shadow-xs hover:shadow-sm transition"
               >
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-bold text-sm text-[#241610] line-clamp-2">{productSummary}</h2>
-                    <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF5EC] border border-[#DFD1BE] text-[#9C3D24]">
+                    <h2 className="font-bold text-xs text-[#241610] line-clamp-1">{productSummary}</h2>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FAF5EC] border border-[#DFD1BE] text-[#9C3D24]">
                       {deliveryStatus}
                     </span>
                   </div>
-                  <div className="text-base font-bold text-[#A33B20]">
+                  <div className="text-sm font-bold text-[#A33B20]">
                     ₹{order.totalInr.toLocaleString('en-IN')}
                   </div>
-                  <div className="text-[11px] text-[#6B5B50] flex flex-wrap justify-between gap-1 pt-1 border-t border-[#F2E8D9]">
+                  <div className="text-[10px] text-[#6B5B50] flex flex-wrap justify-between gap-1 pt-1 border-t border-[#F2E8D9]">
                     <span>Ordered: <strong>{orderDate}</strong></span>
                     <span>{primarySo?.deliveredAt ? 'Delivered' : 'Delivery'}: <strong>{deliveredDate}</strong></span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSelectedOrder(order)}
-                    className="flex-1 py-2 rounded-xl bg-[#241610] text-white text-xs font-semibold hover:bg-[#9C3D24] transition"
+                    className="flex-1 py-1.5 rounded-lg bg-[#241610] text-white text-[11px] font-semibold hover:bg-[#9C3D24] transition"
                   >
                     View More
                   </button>
                   <button
                     type="button"
                     onClick={() => openOrderInvoicePrint(order)}
-                    className="px-3 py-2 rounded-xl border border-[#DFD1BE] bg-[#FDFBF2] text-xs font-semibold hover:bg-[#F2E8D9]"
+                    className="px-2.5 py-1.5 rounded-lg border border-[#DFD1BE] bg-[#FDFBF2] text-[11px] font-semibold hover:bg-[#F2E8D9]"
                     title="Download Invoice"
                   >
                     <FileText className="w-3.5 h-3.5 text-[#9C3D24]" />
