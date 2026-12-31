@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { Heart, ShoppingBag, Star, Zap } from 'lucide-react';
 import Link from 'next/link';
@@ -8,7 +8,7 @@ import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import { useApp } from '@/context/AppContext';
 
 export function ProductCard({ product, compact = false }: { product: any; compact?: boolean }) {
-  const { addToCart, t, isLiked, toggleWishlist } = useApp();
+  const { addToCart, t, isLiked, toggleWishlist, formatPrice } = useApp();
   const router = useRouter();
   const [added, setAdded] = useState(false);
   const liked = isLiked(product.id);
@@ -50,8 +50,8 @@ export function ProductCard({ product, compact = false }: { product: any; compac
 
           <div className="mt-1 flex items-center justify-between gap-1">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-xs sm:text-sm font-bold text-[#2C1E16]">
-                ₹{product.priceInr.toLocaleString('en-IN')}
+              <span data-no-translate className="text-xs sm:text-sm font-bold text-[#2C1E16]">
+                {formatPrice(product.priceInr)}
               </span>
               <span className="text-[10px] sm:text-[11px] text-emerald-700 font-semibold truncate">
                 {story?.daysTaken || 7}{t('handmadeDays')}

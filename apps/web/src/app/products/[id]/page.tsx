@@ -21,7 +21,7 @@ import { apiFetch } from '@/lib/api';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { t, addToCart } = useApp();
+  const { t, addToCart, formatPrice } = useApp();
   const [product, setProduct] = useState<any>(null);
   const [activeImage, setActiveImage] = useState<string>('');
   const [showVideo, setShowVideo] = useState(false);
@@ -152,7 +152,7 @@ export default function ProductDetailPage() {
             </div>
             <h1 className="font-serif-display text-2xl sm:text-3xl font-bold mt-1">{product.name}</h1>
             <div className="mt-2 text-2xl font-bold text-[#9C3D24]">
-              ₹{product.priceInr.toLocaleString('en-IN')}
+              <span data-no-translate>{formatPrice(product.priceInr)}</span>
             </div>
             <div className="text-xs text-[#6F5E53] mt-1">
               {product.stock > 0 ? `In stock: ${product.stock} available` : 'Out of stock'} ·{' '}

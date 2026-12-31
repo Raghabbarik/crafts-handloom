@@ -15,7 +15,7 @@ const exploreProductsCache = new Map<string, any[]>();
 let exploreCatsCache: FeaturedCategoryConfig[] | null = null;
 
 function ExploreInner() {
-  const { t } = useApp();
+  const { t, formatPrice } = useApp();
   const searchParams = useSearchParams();
 
   const [q, setQ] = useState(searchParams.get('q') || '');
@@ -309,9 +309,9 @@ function ExploreInner() {
             <div className="space-y-1">
               {[
                 ['', 'Any Price'],
-                ['1500', 'Under ₹1,500'],
-                ['2500', 'Under ₹2,500'],
-                ['5000', 'Under ₹5,000'],
+                ['1500', `Under ${formatPrice(1500)}`],
+                ['2500', `Under ${formatPrice(2500)}`],
+                ['5000', `Under ${formatPrice(5000)}`],
               ].map(([val, lbl]) => (
                 <label key={lbl} className="flex items-center gap-2 cursor-pointer py-0.5">
                   <input

@@ -1,7 +1,14 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { LangCode, TRANSLATIONS } from '@/i18n/translations';
+import {
+  CountryCode,
+  CountryCurrency,
+  DEFAULT_INR_RATES,
+  formatCurrencyAmount,
+  getCountryByCode,
+} from '@/i18n/currencies';
+import { LANGUAGES, LangCode, TRANSLATIONS } from '@/i18n/translations';
 import { apiFetch } from '@/lib/api';
 import { createClient } from '@/utils/supabase/client';
 
@@ -37,6 +44,11 @@ interface AppContextValue {
   lang: LangCode;
   setLang: (l: LangCode) => void;
   t: (key: string) => string;
+  country: CountryCode;
+  setCountry: (c: CountryCode) => void;
+  currency: CountryCurrency;
+  exchangeRates: Record<string, number>;
+  formatPrice: (amountInr: number) => string;
   user: UserSession | null;
   token: string | null;
   setAuth: (token: string, user: UserSession) => void;
@@ -56,6 +68,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<LangCode>('en');
+  const [country, setCountryState] = useState<CountryCode>('IN');
+  const [exchangeRates, setExchangeRates] = useState<Record<string, number>>(DEFAULT_INR_RATES);
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSession | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -148,7 +162,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const savedLang = localStorage.getItem('kalasetu_lang') as LangCode | null;
-    if (savedLang && TRANSLATIONS[savedLang]) setLangState(savedLang);
+    if (savedLang && TRANSLATIONS[savedLang]) {
+      setLangState(savedLang);
+      document.documentElement.lang = savedLang;
+      const meta = LANGUAGES.find((l) => l.code === savedLang);
+      document.documentElement.dir = meta?.rtl ? 'rtl' : 'ltr';
+    }
+
+    const savedCountry = localStorage.getItem('kalasetu_country') as CountryCode | null;
+    if (savedCountry) {
+      setCountryState(getCountryByCode(savedCountry).code);
+    }
+
+    fetch('/api/exchange-rates')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.rates && typeof d.rates === 'object') {
+          setExchangeRates({ ...DEFAULT_INR_RATES, ...d.rates, INR: 1 });
+        }
+      })
+      .catch(() => undefined);
 
     const savedCart = localStorage.getItem('kalasetu_cart');
     if (savedCart) {
@@ -252,7 +285,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setLang = (l: LangCode) => {
     setLangState(l);
     localStorage.setItem('kalasetu_lang', l);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = l;
+      const meta = LANGUAGES.find((item) => item.code === l);
+      document.documentElement.dir = meta?.rtl ? 'rtl' : 'ltr';
+    }
   };
+
+  const setCountry = (c: CountryCode) => {
+    const valid = getCountryByCode(c).code;
+    setCountryState(valid);
+    localStorage.setItem('kalasetu_country', valid);
+  };
+
+  const currency = getCountryByCode(country);
+  const formatPrice = (amountInr: number) =>
+    formatCurrencyAmount(amountInr, country, exchangeRates);
 
   const t = (key: string) => TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key;
 
@@ -357,6 +405,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lang,
         setLang,
         t,
+        country,
+        setCountry,
+        currency,
+        exchangeRates,
+        formatPrice,
         user,
         token,
         setAuth,

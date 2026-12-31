@@ -18,7 +18,7 @@ const COURIER_NEXT_STATUS: Record<string, string> = {
 };
 
 export default function BuyerOrdersPage() {
-  const { user, t } = useApp();
+  const { user, t, formatPrice } = useApp();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
@@ -162,8 +162,8 @@ export default function BuyerOrdersPage() {
                       {deliveryStatus}
                     </span>
                   </div>
-                  <div className="text-sm font-bold text-[#A33B20]">
-                    ₹{order.totalInr.toLocaleString('en-IN')}
+                  <div data-no-translate className="text-sm font-bold text-[#A33B20]">
+                    {formatPrice(order.totalInr)}
                   </div>
                   <div className="text-[10px] text-[#6B5B50] flex flex-wrap justify-between gap-1 pt-1 border-t border-[#F2E8D9]">
                     <span>Ordered: <strong>{orderDate}</strong></span>
@@ -287,7 +287,7 @@ export default function BuyerOrdersPage() {
                         <div>
                           <div className="font-medium">{item.productName}</div>
                           <div className="text-xs text-[#6B5B50]">
-                            Qty {item.quantity} · ₹{item.priceInr.toLocaleString('en-IN')}
+                            Qty {item.quantity} · <span data-no-translate>{formatPrice(item.priceInr)}</span>
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-1.5">

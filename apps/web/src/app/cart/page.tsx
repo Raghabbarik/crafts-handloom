@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   Banknote,
@@ -29,7 +29,7 @@ import { DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 const DELIVERY_PER_SELLER = 80;
 
 export default function CartAndCheckoutPage() {
-  const { cart, updateCartQty, removeFromCart, clearCart, user, t } = useApp();
+  const { cart, updateCartQty, removeFromCart, clearCart, user, t, formatPrice } = useApp();
   const router = useRouter();
 
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
@@ -308,7 +308,7 @@ export default function CartAndCheckoutPage() {
             <Truck className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
             <span className="break-words min-w-0">
               Your cart has items from <strong>{sellerGroups.length} different makers</strong>. Each maker
-              ships a separate parcel directly to you (₹{DELIVERY_PER_SELLER} delivery per parcel).
+              ships a separate parcel directly to you (<span data-no-translate>{formatPrice(DELIVERY_PER_SELLER)}</span> delivery per parcel).
             </span>
           </div>
         )}
@@ -319,7 +319,7 @@ export default function CartAndCheckoutPage() {
               <span className="font-bold text-[#9C3D24] truncate min-w-0">
                 Parcel {idx + 1}: {group.shopName}
               </span>
-              <span className="text-[#6F5E53] shrink-0">Delivery: ₹{DELIVERY_PER_SELLER}</span>
+              <span className="text-[#6F5E53] shrink-0">Delivery: <span data-no-translate>{formatPrice(DELIVERY_PER_SELLER)}</span></span>
             </div>
 
             {group.items.map((item) => (
@@ -335,8 +335,8 @@ export default function CartAndCheckoutPage() {
                   <div className="font-semibold text-xs sm:text-sm line-clamp-2 break-words">
                     {item.name}
                   </div>
-                  <div className="text-xs text-[#9C3D24] font-bold mt-0.5">
-                    ₹{item.priceInr.toLocaleString('en-IN')}
+                  <div data-no-translate className="text-xs text-[#9C3D24] font-bold mt-0.5">
+                    {formatPrice(item.priceInr)}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 ml-auto shrink-0">
@@ -396,17 +396,17 @@ export default function CartAndCheckoutPage() {
             <div className="border-t border-[#F5EFE0] pt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-[#6F5E53]">Items Subtotal</span>
-                <span>₹{subtotal.toLocaleString('en-IN')}</span>
+                <span data-no-translate>{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#6F5E53]">
                   Delivery ({sellerGroups.length} parcel{sellerGroups.length > 1 ? 's' : ''})
                 </span>
-                <span>₹{delivery}</span>
+                <span data-no-translate>{formatPrice(delivery)}</span>
               </div>
               <div className="flex justify-between font-bold text-base pt-1">
                 <span>Total</span>
-                <span className="text-[#9C3D24]">₹{total.toLocaleString('en-IN')}</span>
+                <span data-no-translate className="text-[#9C3D24]">{formatPrice(total)}</span>
               </div>
             </div>
 
@@ -581,17 +581,17 @@ export default function CartAndCheckoutPage() {
         <div className="border-t border-[#F5EFE0] pt-3 space-y-1.5 text-sm">
           <div className="flex justify-between">
             <span className="text-[#6F5E53]">Items Subtotal</span>
-            <span>₹{subtotal.toLocaleString('en-IN')}</span>
+            <span data-no-translate>{formatPrice(subtotal)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-[#6F5E53]">
               Delivery ({sellerGroups.length} parcel{sellerGroups.length > 1 ? 's' : ''})
             </span>
-            <span>₹{delivery}</span>
+            <span data-no-translate>{formatPrice(delivery)}</span>
           </div>
           <div className="flex justify-between font-bold text-base pt-1">
             <span>Total</span>
-            <span className="text-[#9C3D24]">₹{total.toLocaleString('en-IN')}</span>
+            <span data-no-translate className="text-[#9C3D24]">{formatPrice(total)}</span>
           </div>
         </div>
 
@@ -615,7 +615,7 @@ export default function CartAndCheckoutPage() {
               ? 'Add Delivery Address to Continue'
               : paymentMethod === 'CASH_ON_DELIVERY'
                 ? 'Place Order (Cash on Delivery)'
-                : `Pay ₹${total.toLocaleString('en-IN')} with Razorpay`}
+                : `Pay ${formatPrice(total)} with Razorpay`}
         </button>
         </>
         )}

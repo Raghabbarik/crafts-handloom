@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   ArrowLeft,
@@ -33,13 +33,14 @@ import {
 import { ImageUploader } from '@/components/ImageUploader';
 import { SkeletonImage, isValidLiveImageUrl } from '@/components/SkeletonImage';
 import { uploadImageToSupabase } from '@/lib/storage';
+import { COUNTRIES, CountryCode } from '@/i18n/currencies';
 import { LANGUAGES, LangCode } from '@/i18n/translations';
 import { apiFetch } from '@/lib/api';
 
 type ProfileTab = 'profile' | 'addresses' | 'wallet' | 'gifts' | 'purchases' | 'wishlist' | 'settings';
 
 export default function ProfilePage() {
-  const { user, refreshMe, logout, lang, setLang, wishlist } = useApp();
+  const { user, refreshMe, logout, lang, setLang, country, setCountry, formatPrice, wishlist } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<ProfileTab>('profile');
   const [editing, setEditing] = useState(false);
@@ -553,7 +554,7 @@ export default function ProfilePage() {
 
           <div className="bg-white rounded-2xl border border-[#E7DCCB] p-4 space-y-2 shadow-xs">
             <div className="text-xs font-bold">
-              Wallet Balance: ₹{wallet.balanceInr.toLocaleString('en-IN')}
+              Wallet Balance: <span data-no-translate>{formatPrice(wallet.balanceInr)}</span>
             </div>
             <button
               onClick={() => {
@@ -871,7 +872,7 @@ export default function ProfilePage() {
                   <div className="p-3 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] space-y-1">
                     <Wallet className="w-4 h-4 text-emerald-700" />
                     <div className="text-[#6F5E53]">Wallet Balance</div>
-                    <div className="text-lg font-bold">₹{wallet.balanceInr}</div>
+                    <div data-no-translate className="text-lg font-bold">{formatPrice(wallet.balanceInr)}</div>
                   </div>
                 </div>
 
@@ -1102,7 +1103,7 @@ export default function ProfilePage() {
                   </p>
                 </div>
                 <div className="text-2xl font-bold text-[#9C3D24]">
-                  ₹{wallet.balanceInr.toLocaleString('en-IN')}
+                  <span data-no-translate>{formatPrice(wallet.balanceInr)}</span>
                 </div>
               </div>
 
@@ -1305,7 +1306,7 @@ export default function ProfilePage() {
                         <div className="text-right shrink-0 ml-auto">
                           <div className="text-[10px] uppercase text-[#6F5E53] font-semibold">Total</div>
                           <div className="text-base font-bold text-[#9C3D24]">
-                            ₹{Number(o.totalInr || 0).toLocaleString('en-IN')}
+                            <span data-no-translate>{formatPrice(Number(o.totalInr || 0))}</span>
                           </div>
                         </div>
                       </Link>
@@ -1380,10 +1381,21 @@ export default function ProfilePage() {
                     </select>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="font-bold text-[#241610]">Currency &amp; Region</label>
-                    <div className="px-3.5 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold text-[#6F5E53]">
-                      India · INR (₹)
-                    </div>
+                    <label className="font-bold text-[#241610]">Country &amp; Currency</label>
+                    <select
+                      value={country}
+                      onChange={(e) => {
+                        setCountry(e.target.value as CountryCode);
+                        setMsg('Country & currency updated!');
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] font-semibold"
+                    >
+                      {COUNTRIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.flag} {c.country} · {c.currency} ({c.symbol.trim()})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>
