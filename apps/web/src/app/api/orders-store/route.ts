@@ -259,6 +259,7 @@ export async function PATCH(req: NextRequest) {
     const orders = await readStoredOrders();
     let updated = false;
     const now = new Date().toISOString();
+    const expectedDateVal = String(body.expectedDeliveryDate || body.expectedDate || '').trim() || '';
 
     const nextOrders = orders.map((o) => {
       if (orderId && o.id === orderId) {
@@ -267,7 +268,7 @@ export async function PATCH(req: NextRequest) {
           ...o,
           ...(body.paymentStatus ? { paymentStatus: body.paymentStatus } : {}),
           ...(body.gatewayReference ? { gatewayReference: body.gatewayReference } : {}),
-          ...(body.expectedDeliveryDate ? { expectedDeliveryDate: body.expectedDeliveryDate } : {}),
+          ...(expectedDateVal ? { expectedDeliveryDate: expectedDateVal } : {}),
         };
       }
       if (!sellerOrderId) return o;
@@ -276,23 +277,31 @@ export async function PATCH(req: NextRequest) {
         updated = true;
         const nextStatus = body.status || so.status;
         const prevTimeline = Array.isArray(so.shipment?.timeline) ? so.shipment.timeline : [];
+        const noteText =
+          body.note ||
+          (nextStatus === 'DELIVERED'
+            ? 'Product arrived & delivered'
+            : expectedDateVal
+              ? `Delivery date updated to ${expectedDateVal}`
+              : nextStatus.replaceAll('_', ' '));
         return {
           ...so,
           status: nextStatus,
           ...(nextStatus === 'ACCEPTED' ? { acceptedAt: now } : {}),
           ...(nextStatus === 'PACKED' ? { packedAt: now } : {}),
           ...(nextStatus === 'DELIVERED' ? { deliveredAt: now } : {}),
-          ...(body.expectedDeliveryDate ? { expectedDeliveryDate: body.expectedDeliveryDate } : {}),
+          ...(expectedDateVal ? { expectedDeliveryDate: expectedDateVal } : {}),
           shipment: {
             ...(so.shipment || {}),
             status: nextStatus,
             ...(body.trackingNumber ? { trackingNumber: body.trackingNumber } : {}),
             ...(body.courierName ? { courierName: body.courierName } : {}),
+            ...(expectedDateVal ? { expectedDeliveryDate: expectedDateVal } : {}),
             timeline: [
               ...prevTimeline,
               {
                 status: nextStatus,
-                note: body.note || nextStatus.replaceAll('_', ' '),
+                note: noteText,
                 timestamp: now,
               },
             ],
@@ -302,7 +311,7 @@ export async function PATCH(req: NextRequest) {
       return {
         ...o,
         ...(body.confirmPayment ? { paymentStatus: 'PAID' } : {}),
-        ...(body.expectedDeliveryDate ? { expectedDeliveryDate: body.expectedDeliveryDate } : {}),
+        ...(expectedDateVal ? { expectedDeliveryDate: expectedDateVal } : {}),
         sellerOrders: nextSos,
       };
     });

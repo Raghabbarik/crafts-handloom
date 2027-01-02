@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, PackageCheck, QrCode, RotateCcw, Star, Truck, X } from 'lucide-react';
+import { CheckCircle2, FileText, PackageCheck, QrCode, RotateCcw, Star, Truck, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ImageUploader } from '@/components/ImageUploader';
@@ -10,12 +10,97 @@ import { apiFetch } from '@/lib/api';
 import { openOrderInvoicePrint, openStoryCardPrint } from '@/lib/order-documents';
 import { DEFAULT_PUBLIC_PAGES } from '@/lib/site-settings';
 
-const COURIER_NEXT_STATUS: Record<string, string> = {
-  LABEL_CREATED: 'PICKED_UP',
-  PICKED_UP: 'IN_TRANSIT',
-  IN_TRANSIT: 'OUT_FOR_DELIVERY',
-  OUT_FOR_DELIVERY: 'DELIVERED',
-};
+const ORDER_STEPS = [
+  'Order Placed',
+  'Confirmed',
+  'Packed',
+  'Shipped',
+  'Delivered',
+] as const;
+
+function formatBuyerOrderStatus(raw?: string): string {
+  const key = String(raw || '').toUpperCase();
+  const map: Record<string, string> = {
+    PENDING_ADMIN_VERIFY: 'Order Placed',
+    PLACED_AND_PAID: 'Order Placed',
+    PLACED: 'Order Placed',
+    LABEL_CREATED: 'Order Placed',
+    PAID: 'Order Placed',
+    COD_PENDING: 'Order Placed',
+    ACCEPTED: 'Confirmed',
+    PACKED: 'Packed',
+    PICKED_UP: 'Shipped',
+    IN_TRANSIT: 'Shipped',
+    SHIPPED: 'Shipped',
+    OUT_FOR_DELIVERY: 'Out for Delivery',
+    DELIVERING_TOMORROW: 'Arriving Tomorrow',
+    DELIVERED: 'Delivered',
+    CANCELLED: 'Cancelled',
+    REJECTED: 'Cancelled',
+  };
+  return map[key] || (key ? key.replaceAll('_', ' ') : 'Order Placed');
+}
+
+function getOrderStepIndex(raw?: string): number {
+  const key = String(raw || '').toUpperCase();
+  if (key === 'DELIVERED') return 4;
+  if (['PICKED_UP', 'IN_TRANSIT', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERING_TOMORROW'].includes(key)) return 3;
+  if (key === 'PACKED') return 2;
+  if (key === 'ACCEPTED') return 1;
+  return 0;
+}
+
+function formatDisplayDate(raw?: string | Date | null): string {
+  if (!raw) return '';
+  const d = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? new Date(`${raw}T00:00:00`)
+    : new Date(raw);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function getDeliveryDateInfo(
+  order: any,
+  so?: any,
+): { label: string; dateText: string; badge: 'arrived' | 'confirmed' | 'estimate' } {
+  const isDelivered =
+    String(so?.status || '').toUpperCase() === 'DELIVERED' || Boolean(so?.deliveredAt);
+  if (isDelivered) {
+    return {
+      label: 'Product Arrived',
+      dateText: formatDisplayDate(so?.deliveredAt || order?.expectedDeliveryDate || new Date()),
+      badge: 'arrived',
+    };
+  }
+  const actualDate =
+    so?.expectedDeliveryDate ||
+    so?.shipment?.expectedDeliveryDate ||
+    order?.expectedDeliveryDate ||
+    null;
+  if (actualDate) {
+    return {
+      label: 'Delivery Date',
+      dateText: formatDisplayDate(actualDate),
+      badge: 'confirmed',
+    };
+  }
+  // Default 15-day delivery window (e.g., placed 1 Jan -> expected 15 Jan)
+  const placedMs = new Date(order?.createdAt || Date.now()).getTime();
+  const estDate = new Date(placedMs + 14 * 86400000);
+  return {
+    label: 'Expected Delivery',
+    dateText: formatDisplayDate(estDate),
+    badge: 'estimate',
+  };
+}
+
+function formatPaymentLabel(order: any): string {
+  const method = String(order?.paymentMethod || '').toUpperCase();
+  const status = String(order?.paymentStatus || '').toUpperCase();
+  if (method === 'CASH_ON_DELIVERY' || status === 'COD_PENDING') return 'Cash on Delivery';
+  if (status === 'PAID') return 'Paid Online';
+  return status ? status.replaceAll('_', ' ') : 'Confirmed';
+}
 
 export default function BuyerOrdersPage() {
   const { user, t, formatPrice } = useApp();
@@ -34,7 +119,16 @@ export default function BuyerOrdersPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [msg, setMsg] = useState('');
+  const [placedOrderNumber, setPlacedOrderNumber] = useState<string>('');
   const [ordersCfg, setOrdersCfg] = useState(DEFAULT_PUBLIC_PAGES.orders);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('placed') === '1') {
+      setPlacedOrderNumber(params.get('order') || 'new');
+    }
+  }, []);
 
   useEffect(() => {
     fetch('/api/site-settings', { cache: 'no-store' })
@@ -78,12 +172,11 @@ export default function BuyerOrdersPage() {
     };
   }, [user]);
 
-  const simulateCourier = async (shipmentId: string, nextStatus: string) => {
-    await apiFetch(`/shipments/${shipmentId}/simulate`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    loadOrders();
+  const dismissPlacedBanner = () => {
+    setPlacedOrderNumber('');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/orders');
+    }
   };
 
   const submitReturn = async (e: React.FormEvent) => {
@@ -129,6 +222,49 @@ export default function BuyerOrdersPage() {
       <h1 className="text-2xl font-bold">{t('orders')}</h1>
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">{msg}</div>}
 
+      {/* Order Placed Confirmation Modal (shown right after successful payment / COD) */}
+      {placedOrderNumber && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#DFD1BE] max-w-md w-full p-6 text-center space-y-4 shadow-2xl">
+            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold text-[#241610]">
+                Your order has been placed successfully!
+              </h2>
+              <p className="text-xs text-[#6B5B50]">
+                {placedOrderNumber !== 'new'
+                  ? `Order ${placedOrderNumber} is confirmed. You can track your live order status below.`
+                  : 'Thank you for shopping with TruKala. You can track your live order status below.'}
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = orders.find(
+                    (o) => o.orderNumber === placedOrderNumber || o.id === placedOrderNumber,
+                  ) || orders[0];
+                  dismissPlacedBanner();
+                  if (target) setSelectedOrder(target);
+                }}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[#9C3D24] hover:bg-[#7D2E19] text-white text-sm font-semibold transition"
+              >
+                View Order Status
+              </button>
+              <button
+                type="button"
+                onClick={dismissPlacedBanner}
+                className="py-2.5 px-4 rounded-xl border border-[#DFD1BE] bg-[#FDFBF2] hover:bg-[#F5EFE0] text-[#241610] text-sm font-semibold transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div>Loading orders...</div>
       ) : orders.length === 0 ? (
@@ -144,11 +280,9 @@ export default function BuyerOrdersPage() {
                 ? allItems.map((i: any) => `${i.productName}${i.quantity > 1 ? ` ×${i.quantity}` : ''}`).join(', ')
                 : `Order ${order.orderNumber}`;
             const primarySo = order.sellerOrders?.[0];
-            const deliveryStatus = (primarySo?.status || order.paymentStatus || 'PLACED').replaceAll('_', ' ');
-            const orderDate = new Date(order.createdAt).toLocaleDateString('en-IN');
-            const deliveredDate = primarySo?.deliveredAt
-              ? new Date(primarySo.deliveredAt).toLocaleDateString('en-IN')
-              : `Est. ${new Date(new Date(order.createdAt).getTime() + 5 * 86400000).toLocaleDateString('en-IN')}`;
+            const deliveryStatus = formatBuyerOrderStatus(primarySo?.status || order.paymentStatus);
+            const orderDate = formatDisplayDate(order.createdAt);
+            const dateInfo = getDeliveryDateInfo(order, primarySo);
 
             return (
               <div
@@ -167,7 +301,10 @@ export default function BuyerOrdersPage() {
                   </div>
                   <div className="text-[10px] text-[#6B5B50] flex flex-wrap justify-between gap-1 pt-1 border-t border-[#F2E8D9]">
                     <span>Ordered: <strong>{orderDate}</strong></span>
-                    <span>{primarySo?.deliveredAt ? 'Delivered' : 'Delivery'}: <strong>{deliveredDate}</strong></span>
+                    <span className={dateInfo.badge === 'arrived' ? 'text-emerald-700' : ''}>
+                      {dateInfo.badge === 'arrived' ? 'Arrived' : dateInfo.badge === 'confirmed' ? 'Delivery' : 'Expected'}:{' '}
+                      <strong>{dateInfo.dateText}</strong>
+                    </span>
                   </div>
                 </div>
 
@@ -215,31 +352,28 @@ export default function BuyerOrdersPage() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#F2E8D9] pb-3 pr-10">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2E8D9] pb-3 pr-10">
               <div>
-                <span className="font-bold text-lg">Order {selectedOrder.orderNumber}</span>
-                <div className="text-xs text-[#6B5B50]">
-                  Placed {new Date(selectedOrder.createdAt).toLocaleDateString('en-IN')} · Payment:{' '}
-                  <strong>{selectedOrder.paymentStatus}</strong>
-                  {selectedOrder.paymentMethod ? ` (${selectedOrder.paymentMethod.replaceAll('_', ' ')})` : ''}
+                <span className="font-bold text-lg text-[#241610]">Order {selectedOrder.orderNumber}</span>
+                <div className="text-xs text-[#6B5B50] mt-0.5">
+                  Placed {new Date(selectedOrder.createdAt).toLocaleDateString('en-IN')} ·{' '}
+                  <strong className="text-emerald-700">{formatPaymentLabel(selectedOrder)}</strong>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openOrderInvoicePrint(selectedOrder)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#241610] text-white text-xs font-semibold hover:bg-[#9C3D24]"
-                >
-                  <FileText className="w-3.5 h-3.5" /> Invoice (Logo)
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => openOrderInvoicePrint(selectedOrder)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#241610] text-white text-xs font-semibold hover:bg-[#9C3D24] transition"
+              >
+                <FileText className="w-3.5 h-3.5" /> Invoice
+              </button>
             </div>
 
             {(selectedOrder.recipientName || selectedOrder.addressLine || selectedOrder.deliveryAddress) && (
-              <div className="rounded-2xl bg-[#FDFBF2] border border-[#E7DCCB] p-3.5 text-xs grid sm:grid-cols-2 gap-3">
+              <div className="rounded-xl bg-[#FDFBF2] border border-[#E7DCCB] px-3.5 py-2.5 text-xs grid sm:grid-cols-2 gap-2.5">
                 <div>
                   <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
-                    Recipient &amp; Phone Number
+                    Deliver To
                   </div>
                   <div className="font-semibold text-[#241610] mt-0.5">
                     {selectedOrder.recipientName || selectedOrder.buyer?.name || 'Customer'} ·{' '}
@@ -250,9 +384,9 @@ export default function BuyerOrdersPage() {
                 </div>
                 <div>
                   <div className="text-[10px] uppercase tracking-wider font-bold text-[#6F5E53]">
-                    Delivery Address
+                    Address
                   </div>
-                  <div className="text-[#241610] mt-0.5">
+                  <div className="text-[#241610] mt-0.5 line-clamp-2">
                     {selectedOrder.addressLine || selectedOrder.deliveryAddress?.addressLine},{' '}
                     {selectedOrder.city || selectedOrder.deliveryAddress?.city},{' '}
                     {selectedOrder.state || selectedOrder.deliveryAddress?.state} -{' '}
@@ -262,118 +396,196 @@ export default function BuyerOrdersPage() {
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {selectedOrder.sellerOrders?.map((so: any) => {
-                const nextStatus = so.shipment ? COURIER_NEXT_STATUS[so.shipment.status] : null;
+                const friendlyStatus = formatBuyerOrderStatus(so.status);
+                const stepIdx = getOrderStepIndex(so.status);
+                const isCancelled = ['CANCELLED', 'REJECTED'].includes(String(so.status || '').toUpperCase());
+                const dateInfo = getDeliveryDateInfo(selectedOrder, so);
+                const realEvents = Array.isArray(so.shipment?.timeline)
+                  ? so.shipment.timeline.filter(
+                      (ev: any) =>
+                        !String(ev?.note || '').toLowerCase().includes('parcel split') &&
+                        !String(ev?.status || '').toUpperCase().includes('LABEL_CREATED'),
+                    )
+                  : [];
                 return (
-                  <div key={so.id} className="rounded-2xl bg-[#FAF5EC] border border-[#DFD1BE] p-4 space-y-3">
+                  <div key={so.id} className="rounded-2xl bg-[#FAF5EC] border border-[#DFD1BE] p-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-bold">
-                          Parcel {so.subOrderNumber} · {so.seller?.shopName}
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#241610]">
+                          {so.seller?.shopName || `Parcel ${so.subOrderNumber}`}
                         </div>
-                        <div className="text-xs text-[#6B5B50] flex items-center gap-1.5 mt-0.5">
-                          <Truck className="w-3.5 h-3.5 text-[#1E3557]" />
-                          {so.shipment?.courierName}: <code>{so.shipment?.trackingNumber}</code>
-                        </div>
+                        {so.shipment?.trackingNumber && (
+                          <div className="text-[11px] text-[#6B5B50] flex items-center gap-1 mt-0.5">
+                            <Truck className="w-3 h-3 text-[#1E3557]" />
+                            <span>Tracking:</span>{' '}
+                            <code className="font-mono text-[#241610]">{so.shipment.trackingNumber}</code>
+                          </div>
+                        )}
                       </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white border border-[#DFD1BE]">
-                        {so.status.replaceAll('_', ' ')}
+                      <span
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                          isCancelled
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        }`}
+                      >
+                        {friendlyStatus}
                       </span>
                     </div>
 
-                    {so.items?.map((item: any) => (
-                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 text-sm bg-white p-2.5 rounded-xl border border-[#DFD1BE]">
-                        <div>
-                          <div className="font-medium">{item.productName}</div>
-                          <div className="text-xs text-[#6B5B50]">
-                            Qty {item.quantity} · <span data-no-translate>{formatPrice(item.priceInr)}</span>
-                          </div>
+                    {!isCancelled && (
+                      <div
+                        className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                          dateInfo.badge === 'arrived'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : dateInfo.badge === 'confirmed'
+                              ? 'bg-sky-50 border-sky-200 text-sky-900'
+                              : 'bg-white border-[#E7DCCB] text-[#241610]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <Truck className="w-3.5 h-3.5 shrink-0" />
+                          <span>{dateInfo.label}:</span>
+                          <strong>{dateInfo.dateText}</strong>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openStoryCardPrint({
-                                productName: item.productName,
-                                productImage: item.product?.images?.[0],
-                                makerName:
-                                  item.product?.makingStory?.makerName ||
-                                  so.seller?.makerName ||
-                                  'TruKala Artisan',
-                                makerImage:
-                                  item.product?.makingStory?.makerPhotoUrl ||
-                                  so.seller?.photoUrl,
-                                village:
-                                  item.product?.makingStory?.village || so.seller?.village,
-                                district:
-                                  item.product?.makingStory?.district || so.seller?.district,
-                                materials: item.product?.makingStory?.material,
-                                daysTaken: item.product?.makingStory?.daysTaken,
-                                storyText: item.product?.makingStory?.processSummary,
-                                storyCode: item.product?.makingStory?.storyCode,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF5EC] border border-[#DFD1BE] text-[#241610] font-medium hover:bg-[#F2E8D9]"
-                          >
-                            <QrCode className="w-3 h-3 text-[#9C3D24]" /> Story Card (QR)
-                          </button>
-                          {so.status === 'DELIVERED' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReviewTarget({
-                                  productId: item.productId || item.product?.id,
-                                  productName: item.productName,
-                                  location: selectedOrder.city || selectedOrder.state || 'India',
-                                });
-                                setRevRating(5);
-                                setRevComment('');
-                                setRevPhotoUrl('');
-                                setRevVideoUrl('');
-                              }}
-                              className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-[#9C3D24] text-white font-medium hover:bg-[#7D2E19]"
-                            >
-                              <Star className="w-3 h-3 fill-current" /> Write Review (Photo / Video)
-                            </button>
-                          )}
-                          {so.status === 'DELIVERED' && (!item.returns || item.returns.length === 0) && (
-                            <button
-                              onClick={() => setReturnTarget(item)}
-                              className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-[#A33B20] text-[#A33B20] font-medium"
-                            >
-                              <RotateCcw className="w-3 h-3" /> Return (7-day window)
-                            </button>
-                          )}
-                        </div>
-                        {item.returns?.length > 0 && (
-                          <span className="text-xs font-semibold text-[#C98A1E]">
-                            Return: {item.returns[0].status}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-
-                    {Array.isArray(so.shipment?.timeline) && (
-                      <div className="space-y-1.5 pt-1">
-                        <div className="text-xs font-semibold text-[#6B5B50]">Tracking Timeline</div>
-                        {so.shipment.timeline.map((ev: any, idx: number) => (
-                          <div key={idx} className="flex items-center gap-2 text-xs">
-                            <PackageCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                            <span className="font-medium">{ev.status}</span>
-                            <span className="text-[#6B5B50]">— {ev.note}</span>
-                          </div>
-                        ))}
+                        <span className="text-[10px] font-bold uppercase tracking-wide opacity-80">
+                          {dateInfo.badge === 'arrived'
+                            ? 'Delivered'
+                            : dateInfo.badge === 'confirmed'
+                              ? 'Updated by Courier'
+                              : '15-Day Estimate'}
+                        </span>
                       </div>
                     )}
 
-                    {nextStatus && (
-                      <button
-                        onClick={() => simulateCourier(so.shipment.id, nextStatus)}
-                        className="text-xs px-3 py-1.5 rounded-lg bg-[#1E3557] text-white font-medium"
-                      >
-                        [Test Courier] Advance to {nextStatus.replaceAll('_', ' ')}
-                      </button>
+                    {!isCancelled && (
+                      <div className="bg-white rounded-xl border border-[#E7DCCB] px-3 py-3">
+                        <div className="flex items-center justify-between gap-1">
+                          {ORDER_STEPS.map((label, idx) => {
+                            const done = idx <= stepIdx;
+                            return (
+                              <div key={label} className="flex-1 flex flex-col items-center relative">
+                                {idx > 0 && (
+                                  <div
+                                    className={`absolute top-2.5 right-1/2 w-full h-0.5 -z-0 ${
+                                      done ? 'bg-emerald-600' : 'bg-[#E7DCCB]'
+                                    }`}
+                                  />
+                                )}
+                                <div
+                                  className={`relative z-10 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold border ${
+                                    done
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : 'bg-white text-[#9C8B7A] border-[#DFD1BE]'
+                                  }`}
+                                >
+                                  {done ? '✓' : idx + 1}
+                                </div>
+                                <span
+                                  className={`mt-1.5 text-[10px] text-center leading-tight ${
+                                    done ? 'font-bold text-[#241610]' : 'text-[#8C7B6B]'
+                                  }`}
+                                >
+                                  {label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      {so.items?.map((item: any) => (
+                        <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm bg-white p-2.5 rounded-xl border border-[#DFD1BE]">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-xs sm:text-sm text-[#241610] truncate">
+                              {item.productName}
+                            </div>
+                            <div className="text-[11px] text-[#6B5B50]">
+                              Qty {item.quantity} · <span data-no-translate>{formatPrice(item.priceInr)}</span>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openStoryCardPrint({
+                                  productName: item.productName,
+                                  productImage: item.product?.images?.[0],
+                                  makerName:
+                                    item.product?.makingStory?.makerName ||
+                                    so.seller?.makerName ||
+                                    'TruKala Artisan',
+                                  makerImage:
+                                    item.product?.makingStory?.makerPhotoUrl ||
+                                    so.seller?.photoUrl,
+                                  village:
+                                    item.product?.makingStory?.village || so.seller?.village,
+                                  district:
+                                    item.product?.makingStory?.district || so.seller?.district,
+                                  materials: item.product?.makingStory?.material,
+                                  daysTaken: item.product?.makingStory?.daysTaken,
+                                  storyText: item.product?.makingStory?.processSummary,
+                                  storyCode: item.product?.makingStory?.storyCode,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-[#FAF5EC] border border-[#DFD1BE] text-[#241610] font-semibold hover:bg-[#F2E8D9]"
+                            >
+                              <QrCode className="w-3 h-3 text-[#9C3D24]" /> Story Card
+                            </button>
+                            {so.status === 'DELIVERED' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReviewTarget({
+                                    productId: item.productId || item.product?.id,
+                                    productName: item.productName,
+                                    location: selectedOrder.city || selectedOrder.state || 'India',
+                                  });
+                                  setRevRating(5);
+                                  setRevComment('');
+                                  setRevPhotoUrl('');
+                                  setRevVideoUrl('');
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-[#9C3D24] text-white font-semibold hover:bg-[#7D2E19]"
+                              >
+                                <Star className="w-3 h-3 fill-current" /> Review
+                              </button>
+                            )}
+                            {so.status === 'DELIVERED' && (!item.returns || item.returns.length === 0) && (
+                              <button
+                                onClick={() => setReturnTarget(item)}
+                                className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg border border-[#A33B20] text-[#A33B20] font-semibold"
+                              >
+                                <RotateCcw className="w-3 h-3" /> Return
+                              </button>
+                            )}
+                          </div>
+                          {item.returns?.length > 0 && (
+                            <span className="text-[11px] font-semibold text-[#C98A1E]">
+                              Return: {item.returns[0].status}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {realEvents.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        <div className="text-[11px] font-semibold text-[#6B5B50]">Latest Updates</div>
+                        {realEvents.map((ev: any, idx: number) => (
+                          <div key={idx} className="flex items-center gap-2 text-[11px]">
+                            <PackageCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            <span className="font-semibold text-[#241610]">
+                              {formatBuyerOrderStatus(ev.status)}
+                            </span>
+                            {ev.note && <span className="text-[#6B5B50]">— {ev.note}</span>}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 );

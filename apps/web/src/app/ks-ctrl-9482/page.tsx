@@ -5209,9 +5209,14 @@ export default function AdminConsolePage() {
 
                       {/* Admin Delivery Milestone & Expected Date Controls */}
                       {(() => {
+                        const savedExpected =
+                          so.expectedDeliveryDate ||
+                          so.order?.expectedDeliveryDate ||
+                          so.shipment?.expectedDeliveryDate ||
+                          '';
                         const draft = orderStatusDrafts[so.id] || {
                           status: so.status || 'OUT_FOR_DELIVERY',
-                          expectedDate: '',
+                          expectedDate: savedExpected ? String(savedExpected).slice(0, 10) : '',
                         };
                         return (
                           <div className="pt-2 border-t border-zinc-100 flex flex-wrap items-center gap-2 text-[11px]">
@@ -5233,7 +5238,7 @@ export default function AdminConsolePage() {
                               <option value="IN_TRANSIT">In Transit</option>
                               <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
                               <option value="DELIVERING_TOMORROW">Delivering Tomorrow</option>
-                              <option value="DELIVERED">Delivered</option>
+                              <option value="DELIVERED">Product Arrived / Delivered</option>
                               <option value="REJECTED">Rejected</option>
                             </select>
                             <input
@@ -5245,7 +5250,7 @@ export default function AdminConsolePage() {
                                   [so.id]: { ...draft, expectedDate: e.target.value },
                                 }))
                               }
-                              title="Expected Delivery Date"
+                              title="Actual Delivery Date from Shipment"
                               className="px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-zinc-50"
                             />
                             <button
@@ -5256,16 +5261,40 @@ export default function AdminConsolePage() {
                                   body: JSON.stringify({
                                     status: draft.status,
                                     expectedDate: draft.expectedDate || undefined,
+                                    orderId: so.order?.id,
                                     shipmentId: so.shipment?.id,
                                   }),
                                 });
-                                setMsg(`Order ${so.subOrderNumber} updated to ${draft.status.replaceAll('_', ' ')}!`);
+                                setMsg(
+                                  `Order ${so.subOrderNumber} updated to ${draft.status.replaceAll('_', ' ')}${draft.expectedDate ? ` (Delivery: ${draft.expectedDate})` : ''}!`,
+                                );
                                 await loadAll(true);
                               }}
                               className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-semibold hover:bg-[#9C3D24]"
                             >
                               Update Status
                             </button>
+                            {!isDelivered && !isPendingVerify && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiFetch(`/admin/orders/${so.id}/status`, {
+                                    method: 'PATCH',
+                                    body: JSON.stringify({
+                                      status: 'DELIVERED',
+                                      expectedDate: draft.expectedDate || undefined,
+                                      orderId: so.order?.id,
+                                      shipmentId: so.shipment?.id,
+                                    }),
+                                  });
+                                  setMsg(`Order ${so.subOrderNumber} marked as Product Arrived / Delivered!`);
+                                  await loadAll(true);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800"
+                              >
+                                Mark Arrived
+                              </button>
+                            )}
                           </div>
                         );
                       })()}

@@ -1905,6 +1905,7 @@ export async function apiFetch<T = any>(
               amountInr: so.amount_inr,
               status: so.status,
               createdAt: so.created_at,
+              expectedDeliveryDate: so.orders?.expected_delivery_date || null,
               acceptedAt: so.accepted_at,
               packedAt: so.packed_at,
               deliveredAt: so.delivered_at,
@@ -2051,8 +2052,21 @@ export async function apiFetch<T = any>(
     if (nextStatus === 'DELIVERED') {
       patch.delivered_at = new Date().toISOString();
     }
-    const { error } = await supabase.from('seller_orders').update(patch).eq('id', id);
+    const { data: updatedSo, error } = await supabase
+      .from('seller_orders')
+      .update(patch)
+      .eq('id', id)
+      .select('order_id')
+      .maybeSingle();
     checkErr(error);
+
+    const parentOrderId = body.orderId || updatedSo?.order_id;
+    if (body.expectedDate && parentOrderId) {
+      await supabase
+        .from('orders')
+        .update({ expected_delivery_date: body.expectedDate })
+        .eq('id', parentOrderId);
+    }
 
     if (body.shipmentId) {
       const { data: ship } = await supabase
